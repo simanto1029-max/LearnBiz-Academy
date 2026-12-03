@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   Activity,
   BarChart3,
@@ -10,9 +11,12 @@ import {
   ExternalLink,
   FileText,
   Film,
+  GraduationCap,
   LayoutDashboard,
   Link2,
+  LogOut,
   Megaphone,
+  Menu,
   Moon,
   Package,
   Plus,
@@ -26,9 +30,11 @@ import {
   Trash2,
   Upload,
   Users,
+  X,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { CourseLesson, CourseModule, OrderStatus, Product, ProductFAQ, ProductType, SiteConfig } from '../types';
+import { PREMIUM_EASE } from './MotionPrimitives';
 
 type AdminTab = 'dash' | 'items' | 'ord' | 'cp' | 'fin' | 'stu' | 'con' | 'rev' | 'ann' | 'set' | 'log';
 
@@ -121,10 +127,12 @@ export const AdminDashboard: React.FC = () => {
     deleteExpense,
     toggleSuspendUser,
     toggleAdminRole,
+    logout,
     showToast,
   } = useApp();
 
   const [tab, setTab] = useState<AdminTab>('dash');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [rangeDays, setRangeDays] = useState<number>(30);
   const [globalSearch, setGlobalSearch] = useState('');
   const [prodQuery, setProdQuery] = useState('');
@@ -421,69 +429,197 @@ export const AdminDashboard: React.FC = () => {
 
   const chartMax = Math.max(...chartDays.map((d) => d.total), 1);
 
-  return (
-    <div className="min-h-screen grid grid-cols-1 lg:grid-cols-[260px_1fr] bg-[var(--bg)] text-[var(--ink)]">
-      {/* Sidebar */}
-      <aside className="bg-[#101014] text-[#c9c5c1] p-4 lg:sticky lg:top-0 lg:h-screen overflow-y-auto flex lg:flex-col gap-2">
+  const renderAdminSidebarInner = (isDrawer = false) => (
+    <>
+      <div className="flex items-center justify-between gap-2 pb-4 border-b border-white/10 shrink-0">
         <a
           href="#home"
           onClick={(e) => {
             e.preventDefault();
+            setMobileMenuOpen(false);
             navigate('#home');
           }}
-          className="hidden lg:flex items-center gap-2.5 text-white font-display font-bold text-lg px-3 pb-4 border-b border-white/10"
+          className="flex items-center gap-2.5 text-white font-display font-bold text-lg px-1"
         >
-          <span className="w-7 h-7 rounded-md bg-[var(--red)] text-white grid place-items-center text-sm">
-            {(site.sn || 'L').charAt(0)}
+          <span className="w-7 h-7 rounded-md bg-[var(--red)] text-white grid place-items-center shrink-0">
+            <ShieldCheck className="w-4 h-4" />
           </span>
           <span>{site.sn} Admin</span>
         </a>
 
-        <div className="flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible w-full">
-          {navGroups.map((g) => (
-            <React.Fragment key={g.group}>
-              <div className="hidden lg:block text-[11px] uppercase tracking-wider text-neutral-500 px-3 pt-4 pb-1">
-                {g.group}
-              </div>
-              {g.items.map((item) => {
-                const active = tab === item.key;
-                return (
-                  <button
-                    key={item.key}
-                    type="button"
-                    onClick={() => {
-                      setTab(item.key);
-                      setEditing(null);
-                      if (item.key === 'con' || item.key === 'set' || item.key === 'ann') {
-                        setSiteDraft(site);
-                        setFaqDraftText(site.faq.map((q) => `${q.q} | ${q.a}`).join('\n'));
-                      }
-                    }}
-                    className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition-colors cursor-pointer ${
-                      active
-                        ? 'bg-gradient-to-r from-[var(--red)] to-[#ff5c1a] text-white'
-                        : 'text-[#b8b3af] hover:bg-[#1b1b21] hover:text-white'
-                    }`}
-                  >
-                    {item.icon}
-                    <span>{item.label}</span>
-                    {item.badge ? (
-                      <span className="ml-auto px-2 py-0.5 rounded-full bg-white text-[#101014] text-[11px] font-bold tabular-nums">
-                        {item.badge}
-                      </span>
-                    ) : null}
-                  </button>
-                );
-              })}
-            </React.Fragment>
-          ))}
+        {isDrawer && (
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(false)}
+            aria-label="Close admin menu"
+            className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/15 text-white grid place-items-center cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
+      </div>
+
+      <div className="flex flex-col gap-1 flex-1 overflow-y-auto pr-0.5">
+        {navGroups.map((g) => (
+          <React.Fragment key={g.group}>
+            <div className="text-[11px] uppercase tracking-wider text-neutral-500 px-3 pt-3 pb-1">
+              {g.group}
+            </div>
+            {g.items.map((item) => {
+              const active = tab === item.key;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => {
+                    setTab(item.key);
+                    setEditing(null);
+                    setMobileMenuOpen(false);
+                    if (item.key === 'con' || item.key === 'set' || item.key === 'ann') {
+                      setSiteDraft(site);
+                      setFaqDraftText(site.faq.map((q) => `${q.q} | ${q.a}`).join('\n'));
+                    }
+                  }}
+                  className={`min-h-[42px] flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
+                    active
+                      ? 'bg-gradient-to-r from-[var(--red)] to-[#ff5c1a] text-white'
+                      : 'text-[#b8b3af] hover:bg-[#1b1b21] hover:text-white'
+                  }`}
+                >
+                  {item.icon}
+                  <span>{item.label}</span>
+                  {item.badge ? (
+                    <span className="ml-auto px-2 py-0.5 rounded-full bg-white text-[#101014] text-[11px] font-bold tabular-nums">
+                      {item.badge}
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </React.Fragment>
+        ))}
+      </div>
+
+      <div className="flex flex-col gap-1.5 pt-3 border-t border-white/10 shrink-0">
+        <button
+          type="button"
+          onClick={() => {
+            setMobileMenuOpen(false);
+            navigate('#dashboard');
+          }}
+          className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium text-[#b8b3af] hover:bg-[#1b1b21] hover:text-white transition-colors cursor-pointer"
+        >
+          <GraduationCap className="w-4 h-4 text-[var(--red)]" />
+          <span>Student Dashboard</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setMobileMenuOpen(false);
+            navigate('#home');
+          }}
+          className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium text-[#b8b3af] hover:bg-[#1b1b21] hover:text-white transition-colors cursor-pointer"
+        >
+          <ExternalLink className="w-4 h-4" />
+          <span>ওয়েবসাইটে ফিরুন</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setMobileMenuOpen(false);
+            logout();
+          }}
+          className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium text-[#b8b3af] hover:bg-[#1b1b21] hover:text-white transition-colors cursor-pointer"
+        >
+          <LogOut className="w-4 h-4" />
+          <span>Logout</span>
+        </button>
+      </div>
+    </>
+  );
+
+  return (
+    <div className="min-h-screen grid grid-cols-1 lg:grid-cols-[260px_1fr] bg-[#f6f7f9] dark:bg-[var(--bg)] text-[var(--ink)]">
+      {/* Mobile Top Menu Bar (Matches PC Sidebar Navigation on Phone) */}
+      <div className="lg:hidden sticky top-0 z-30 bg-[#101014] text-white border-b border-white/10 px-4 h-14 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(true)}
+            aria-label="Open admin menu"
+            className="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/15 text-white grid place-items-center cursor-pointer shrink-0"
+          >
+            <Menu className="w-5 h-5" />
+          </button>
+
+          <a
+            href="#home"
+            onClick={(e) => {
+              e.preventDefault();
+              navigate('#home');
+            }}
+            className="flex items-center gap-2 font-display font-bold text-base truncate"
+          >
+            <span className="w-6 h-6 rounded-md bg-[var(--red)] text-white grid place-items-center shrink-0">
+              <ShieldCheck className="w-3.5 h-3.5" />
+            </span>
+            <span className="truncate">{site.sn} Admin</span>
+          </a>
         </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => navigate('#dashboard')}
+            className="px-2.5 py-1.5 rounded-lg bg-white/10 text-white text-xs font-semibold cursor-pointer"
+          >
+            Student
+          </button>
+          <button
+            type="button"
+            onClick={openNewProduct}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[var(--red)] text-white text-xs font-semibold cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Add</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Mobile Slide-Over Dark Sidebar Drawer */}
+      <AnimatePresence>
+        {mobileMenuOpen && (
+          <>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              onClick={() => setMobileMenuOpen(false)}
+              className="fixed inset-0 z-40 bg-black/60 backdrop-blur-xs lg:hidden"
+            />
+            <motion.aside
+              initial={{ x: '-100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '-100%' }}
+              transition={{ duration: 0.25, ease: PREMIUM_EASE }}
+              className="fixed inset-y-0 left-0 z-50 w-[275px] max-w-[85vw] bg-[#101014] text-[#c9c5c1] p-4 flex flex-col gap-3 shadow-2xl lg:hidden"
+            >
+              {renderAdminSidebarInner(true)}
+            </motion.aside>
+          </>
+        )}
+      </AnimatePresence>
+
+      {/* Desktop Sidebar */}
+      <aside className="hidden lg:flex lg:flex-col bg-[#101014] text-[#c9c5c1] p-4 lg:sticky lg:top-0 lg:h-screen overflow-y-auto gap-3">
+        {renderAdminSidebarInner(false)}
       </aside>
 
       {/* Main Content */}
       <div className="min-w-0 px-4 md:px-7 pb-16">
         {/* Sticky Admin Top Bar */}
-        <div className="sticky top-0 z-20 bg-[var(--bg)] border-b border-[var(--line)] py-3.5 mb-6 flex flex-wrap items-center gap-3">
+        <div className="sticky top-14 lg:top-0 z-20 bg-[#f6f7f9]/95 dark:bg-[var(--bg)]/95 backdrop-blur-md border-b border-[var(--line)] py-3.5 mb-6 flex flex-wrap items-center gap-3">
           <div className="relative flex-1 min-w-[220px] max-w-md">
             <Search className="w-4 h-4 text-[var(--mute)] absolute left-3.5 top-3" />
             <input
