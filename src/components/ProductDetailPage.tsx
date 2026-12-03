@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowRight,
   ChevronDown,
@@ -12,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { CourseLesson } from '../types';
+import { PREMIUM_EASE, Reveal, StaggerGrid, StaggerItem } from './MotionPrimitives';
 import { PremiumFAQ } from './PremiumFAQ';
 import { ProductCard } from './ProductCard';
 import { ReviewSection } from './ReviewSection';
@@ -47,10 +49,12 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
   const product = useMemo(() => products.find((p) => p.id === id), [products, id]);
   const [previewLesson, setPreviewLesson] = useState<CourseLesson | null>(null);
   const [imgError, setImgError] = useState(false);
+  const [openModuleIdx, setOpenModuleIdx] = useState<number | null>(0);
 
   useEffect(() => {
     setImgError(false);
     setPreviewLesson(null);
+    setOpenModuleIdx(0);
   }, [id]);
 
   if (!product) {
@@ -62,7 +66,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
           <button
             type="button"
             onClick={() => navigate('#courses')}
-            className="px-5 py-2.5 rounded-lg bg-[var(--red)] text-white text-sm font-semibold cursor-pointer"
+            className="lb-btn-shine px-5 py-2.5 rounded-lg bg-[var(--red)] text-white text-sm font-semibold cursor-pointer"
           >
             কোর্সগুলোতে ফিরুন
           </button>
@@ -145,7 +149,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
                 alt={product.title}
                 referrerPolicy="no-referrer"
                 onError={() => setImgError(true)}
-                className="w-full h-full object-cover"
+                className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.02]"
               />
             ) : (
               <div className="w-full h-full bg-gradient-to-br from-[#ff3b00] to-[#111827] p-6 sm:p-8 flex items-end">
@@ -164,7 +168,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
                 <button
                   type="button"
                   onClick={() => setPreviewLesson(firstPreviewLesson)}
-                  className="inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl bg-white text-[#111827] hover:bg-[var(--red)] hover:text-white text-xs font-bold transition-colors cursor-pointer shrink-0 shadow-md"
+                  className="lb-press inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl bg-white text-[#111827] hover:bg-[var(--red)] hover:text-white text-xs font-bold transition-colors cursor-pointer shrink-0 shadow-md"
                 >
                   <PlayCircle className="w-4 h-4" />
                   <span>ফ্রি প্রিভিউ দেখুন</span>
@@ -176,7 +180,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
 
         {/* 2. Digital File Delivery & Course Curriculum */}
         {(!isCourse || (product.modules.length > 0 && isSectionOn('cur'))) && (
-          <div className="space-y-8 min-w-0 lg:col-start-1 lg:row-start-2">
+          <Reveal className="space-y-8 min-w-0 lg:col-start-1 lg:row-start-2">
             {/* Digital File Delivery Showcase for eBooks / Templates */}
             {!isCourse && (
               <div className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -200,7 +204,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
                 <button
                   type="button"
                   onClick={handleEnrollClick}
-                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-[var(--line)] hover:border-[var(--red)] text-xs font-bold text-[var(--ink)] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                  className="lb-press inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-[var(--line)] hover:border-[var(--red)] text-xs font-bold text-[var(--ink)] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                 >
                   <Download className="w-4 h-4 text-[var(--red)]" />
                   <span>{userEnrollment ? 'ড্যাশবোর্ডে ডাউনলোড করুন' : 'সংগ্রহ করুন'}</span>
@@ -208,7 +212,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
               </div>
             )}
 
-            {/* Neat & Clean Course Curriculum */}
+            {/* Neat & Smooth Animated Course Curriculum */}
             {product.modules.length > 0 && isSectionOn('cur') && (
               <div className="space-y-4">
                 <h2 className="text-xl sm:text-2xl font-bold text-[var(--ink)]">
@@ -216,84 +220,112 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
                 </h2>
 
                 <div className="bg-[var(--card)] border border-[var(--line)] rounded-2xl divide-y divide-[var(--line)] overflow-hidden">
-                  {product.modules.map((mod, mIdx) => (
-                    <details key={mIdx} open={mIdx === 0} className="group">
-                      <summary className="flex items-center justify-between gap-3 px-4 sm:px-6 py-4 cursor-pointer list-none select-none hover:bg-[var(--bg)]/70 transition-colors">
-                        <div className="flex items-center gap-3.5 min-w-0">
-                          <span className="w-8 h-8 rounded-lg bg-[var(--soft)] text-[var(--red)] grid place-items-center font-display font-bold text-xs shrink-0 tabular-nums">
-                            {String(mIdx + 1).padStart(2, '0')}
-                          </span>
-                          <span className="font-semibold text-[15px] sm:text-base text-[var(--ink)] leading-snug">
-                            {mod.title}
-                          </span>
-                        </div>
-
-                        <div className="flex items-center gap-3 shrink-0">
-                          <span className="hidden sm:inline text-xs text-[var(--mute)] tabular-nums">
-                            {mod.lessons.length}টি লেসন
-                          </span>
-                          <ChevronDown className="w-4 h-4 text-[var(--mute)] group-open:rotate-180 transition-transform" />
-                        </div>
-                      </summary>
-
-                      <ul className="border-t border-[var(--line)] bg-[var(--bg)]/40 divide-y divide-[var(--line)]">
-                        {mod.lessons.map((lesson, lIdx) => {
-                          const canPlay = Boolean(userEnrollment) || Boolean(lesson.preview) || (mIdx === 0 && lIdx === 0);
-                          return (
-                            <li
-                              key={lesson.id || lIdx}
-                              className="px-4 sm:px-6 py-3 sm:py-3.5 flex items-center justify-between gap-3 text-sm"
+                  {product.modules.map((mod, mIdx) => {
+                    const isOpen = openModuleIdx === mIdx;
+                    return (
+                      <div key={mIdx}>
+                        <button
+                          type="button"
+                          onClick={() => setOpenModuleIdx(isOpen ? null : mIdx)}
+                          aria-expanded={isOpen}
+                          className="w-full flex items-center justify-between gap-3 px-4 sm:px-6 py-4 cursor-pointer text-left hover:bg-[var(--bg)]/70 transition-colors"
+                        >
+                          <div className="flex items-center gap-3.5 min-w-0">
+                            <span
+                              className={`w-8 h-8 rounded-lg grid place-items-center font-display font-bold text-xs shrink-0 tabular-nums transition-colors ${
+                                isOpen ? 'bg-[var(--red)] text-white' : 'bg-[var(--soft)] text-[var(--red)]'
+                              }`}
                             >
-                              <div className="flex items-start sm:items-center gap-3 min-w-0">
-                                <span
-                                  className={`mt-0.5 sm:mt-0 w-6 h-6 rounded-full grid place-items-center shrink-0 ${
-                                    canPlay
-                                      ? 'bg-[var(--soft)] text-[var(--red)]'
-                                      : 'bg-[var(--card)] border border-[var(--line)] text-[var(--mute)]'
-                                  }`}
-                                >
-                                  {canPlay ? <Play className="w-3 h-3 fill-current" /> : <Lock className="w-3 h-3" />}
-                                </span>
-                                <span className="text-[var(--ink)] leading-snug break-words">{lesson.title}</span>
-                              </div>
+                              {String(mIdx + 1).padStart(2, '0')}
+                            </span>
+                            <span className="font-semibold text-[15px] sm:text-base text-[var(--ink)] leading-snug">
+                              {mod.title}
+                            </span>
+                          </div>
 
-                              <div className="flex items-center gap-3 shrink-0 tabular-nums">
-                                {lesson.duration > 0 && (
-                                  <span className="hidden xs:inline sm:inline text-xs text-[var(--mute)]">
-                                    {formatDuration(lesson.duration)}
-                                  </span>
-                                )}
-                                {canPlay && (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      if (userEnrollment) {
-                                        navigate(`#dashboard?play=${product.id}`);
-                                      } else {
-                                        setPreviewLesson(lesson);
-                                      }
-                                    }}
-                                    className="px-2.5 py-1 rounded-lg bg-[var(--soft)] text-xs font-semibold text-[var(--red)] hover:bg-[var(--red)] hover:text-white transition-colors cursor-pointer whitespace-nowrap"
-                                  >
-                                    {userEnrollment ? 'দেখুন' : 'প্রিভিউ'}
-                                  </button>
-                                )}
-                              </div>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    </details>
-                  ))}
+                          <div className="flex items-center gap-3 shrink-0">
+                            <span className="hidden sm:inline text-xs text-[var(--mute)] tabular-nums">
+                              {mod.lessons.length}টি লেসন
+                            </span>
+                            <ChevronDown
+                              className={`w-4 h-4 text-[var(--mute)] transition-transform duration-200 ${
+                                isOpen ? 'rotate-180 text-[var(--red)]' : ''
+                              }`}
+                            />
+                          </div>
+                        </button>
+
+                        <AnimatePresence initial={false}>
+                          {isOpen && (
+                            <motion.div
+                              initial={{ opacity: 0, height: 0 }}
+                              animate={{ opacity: 1, height: 'auto' }}
+                              exit={{ opacity: 0, height: 0 }}
+                              transition={{ duration: 0.25, ease: PREMIUM_EASE }}
+                              className="overflow-hidden"
+                            >
+                              <ul className="border-t border-[var(--line)] bg-[var(--bg)]/40 divide-y divide-[var(--line)]">
+                                {mod.lessons.map((lesson, lIdx) => {
+                                  const canPlay = Boolean(userEnrollment) || Boolean(lesson.preview) || (mIdx === 0 && lIdx === 0);
+                                  return (
+                                    <li
+                                      key={lesson.id || lIdx}
+                                      className="px-4 sm:px-6 py-3 sm:py-3.5 flex items-center justify-between gap-3 text-sm"
+                                    >
+                                      <div className="flex items-start sm:items-center gap-3 min-w-0">
+                                        <span
+                                          className={`mt-0.5 sm:mt-0 w-6 h-6 rounded-full grid place-items-center shrink-0 ${
+                                            canPlay
+                                              ? 'bg-[var(--soft)] text-[var(--red)]'
+                                              : 'bg-[var(--card)] border border-[var(--line)] text-[var(--mute)]'
+                                          }`}
+                                        >
+                                          {canPlay ? <Play className="w-3 h-3 fill-current" /> : <Lock className="w-3 h-3" />}
+                                        </span>
+                                        <span className="text-[var(--ink)] leading-snug break-words">{lesson.title}</span>
+                                      </div>
+
+                                      <div className="flex items-center gap-3 shrink-0 tabular-nums">
+                                        {lesson.duration > 0 && (
+                                          <span className="hidden xs:inline sm:inline text-xs text-[var(--mute)]">
+                                            {formatDuration(lesson.duration)}
+                                          </span>
+                                        )}
+                                        {canPlay && (
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              if (userEnrollment) {
+                                                navigate(`#dashboard?play=${product.id}`);
+                                              } else {
+                                                setPreviewLesson(lesson);
+                                              }
+                                            }}
+                                            className="lb-press px-2.5 py-1 rounded-lg bg-[var(--soft)] text-xs font-semibold text-[var(--red)] hover:bg-[var(--red)] hover:text-white transition-colors cursor-pointer whitespace-nowrap"
+                                          >
+                                            {userEnrollment ? 'দেখুন' : 'প্রিভিউ'}
+                                          </button>
+                                        )}
+                                      </div>
+                                    </li>
+                                  );
+                                })}
+                              </ul>
+                            </motion.div>
+                          )}
+                        </AnimatePresence>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             )}
-          </div>
+          </Reveal>
         )}
 
-        {/* 3. Sticky Checkout Card (Sits right below Course Curriculum on mobile; pinned right column on desktop) */}
+        {/* 3. Sticky Checkout Card */}
         <aside className="lg:col-start-2 lg:row-start-1 lg:row-span-3 lg:sticky lg:top-24">
-          <div className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-5 sm:p-6 space-y-5 shadow-sm">
+          <div className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-5 sm:p-6 space-y-5 shadow-[0_18px_40px_-24px_rgba(15,23,42,0.18)]">
             {/* Spec Rows at Top */}
             <table className="w-full text-sm">
               <tbody className="divide-y divide-[var(--line)]">
@@ -324,7 +356,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
                 <button
                   type="button"
                   onClick={handleEnrollClick}
-                  className="mt-4 w-full py-3.5 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-base inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  className="lb-btn-shine mt-4 w-full py-3.5 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-base inline-flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <span>ড্যাশবোর্ডে শিখুন ({userEnrollment.progressPct}%)</span>
                   <ArrowRight className="w-4 h-4" />
@@ -333,7 +365,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
                 <button
                   type="button"
                   onClick={() => navigate('#dashboard?tab=orders')}
-                  className="mt-4 w-full py-3.5 px-5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-base inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  className="lb-btn-shine mt-4 w-full py-3.5 px-5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-base inline-flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <span>পেমেন্ট যাচাই অপেক্ষমাণ</span>
                 </button>
@@ -341,7 +373,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
                 <button
                   type="button"
                   onClick={handleEnrollClick}
-                  className="mt-4 w-full py-3.5 px-5 rounded-xl bg-gradient-to-r from-[var(--red)] to-[#ff5c1a] hover:opacity-95 text-white font-bold text-base tracking-wide inline-flex items-center justify-center gap-2 shadow-[0_12px_24px_-10px_rgba(255,59,0,0.55)] transition-all cursor-pointer"
+                  className="lb-btn-shine mt-4 w-full py-3.5 px-5 rounded-xl bg-gradient-to-r from-[var(--red)] to-[#ff5c1a] text-white font-bold text-base tracking-wide inline-flex items-center justify-center gap-2 shadow-[0_14px_28px_-10px_rgba(255,59,0,0.6)] cursor-pointer"
                 >
                   <span>{isCourse ? 'এখনই ভর্তি হন (ENROLL)' : 'এখনই সংগ্রহ করুন'}</span>
                   <ArrowRight className="w-4 h-4" />
@@ -358,87 +390,105 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
 
         {/* 4. Centered Premium FAQ */}
         {faqItems.length > 0 && isSectionOn('faq') && (
-          <div className="min-w-0 lg:col-start-1">
+          <Reveal className="min-w-0 lg:col-start-1">
             <PremiumFAQ
               items={faqItems}
               compact
               subtitle="এই প্রোগ্রাম ও এনরোলমেন্ট সংক্রান্ত সাধারণ প্রশ্নের উত্তর"
             />
-          </div>
+          </Reveal>
         )}
       </div>
 
       {/* Product Reviews */}
       {isSectionOn('fb') && (
-        <ReviewSection filterItemId={product.id} headingNoun={isCourse ? 'কোর্সের' : 'প্রোডাক্টের'} />
+        <Reveal>
+          <ReviewSection filterItemId={product.id} headingNoun={isCourse ? 'কোর্সের' : 'প্রোডাক্টের'} />
+        </Reveal>
       )}
 
       {/* Related Products */}
       {isSectionOn('rel') && related.length > 0 && (
         <div className="max-w-[1360px] mx-auto px-4 md:px-7 py-10">
           <section>
-            <h2 className="text-2xl md:text-3xl font-bold text-center mb-8">
-              সম্পর্কিত <span className="text-[var(--red)]">প্রোগ্রাম</span>
-            </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            <Reveal>
+              <h2 className="text-2xl md:text-3xl font-bold text-center mb-8">
+                সম্পর্কিত <span className="text-[var(--red)]">প্রোগ্রাম</span>
+              </h2>
+            </Reveal>
+            <StaggerGrid className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
               {related.map((r) => (
-                <ProductCard key={r.id} product={r} />
+                <StaggerItem key={r.id}>
+                  <ProductCard product={r} />
+                </StaggerItem>
               ))}
-            </div>
+            </StaggerGrid>
           </section>
         </div>
       )}
 
-      {/* Free Preview Lesson Modal (Plays Real Video URL if Configured) */}
-      {previewLesson && (
-        <div
-          className="fixed inset-0 z-50 bg-black/70 grid place-items-center p-4"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setPreviewLesson(null);
-          }}
-        >
-          <div className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-5 sm:p-6 max-w-2xl w-full relative space-y-4 max-h-[92vh] overflow-y-auto">
-            <button
-              type="button"
-              onClick={() => setPreviewLesson(null)}
-              aria-label="Close"
-              className="absolute right-4 top-4 text-[var(--mute)] hover:text-[var(--ink)] cursor-pointer"
+      {/* Free Preview Lesson Modal */}
+      <AnimatePresence>
+        {previewLesson && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs grid place-items-center p-4"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setPreviewLesson(null);
+            }}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 8 }}
+              transition={{ duration: 0.24, ease: PREMIUM_EASE }}
+              className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-5 sm:p-6 max-w-2xl w-full relative space-y-4 max-h-[92vh] overflow-y-auto shadow-2xl"
             >
-              <X className="w-5 h-5" />
-            </button>
-            <div className="text-xs font-bold uppercase tracking-wider text-emerald-600">ফ্রি প্রিভিউ লেসন</div>
-            <h3 className="text-lg sm:text-xl font-bold text-[var(--ink)] pr-8">{previewLesson.title}</h3>
-            <div className="rounded-xl overflow-hidden border border-[var(--line)]">
-              <VideoPlayer
-                videoUrl={previewLesson.videoUrl}
-                title={previewLesson.title}
-                summary={previewLesson.summary}
-                duration={previewLesson.duration}
-                courseTitle={product.title}
-              />
-            </div>
-            <div className="flex flex-wrap justify-end gap-2.5 sm:gap-3">
               <button
                 type="button"
                 onClick={() => setPreviewLesson(null)}
-                className="px-4 py-2 rounded-lg border border-[var(--line)] text-sm font-medium cursor-pointer"
+                aria-label="Close"
+                className="lb-press absolute right-4 top-4 text-[var(--mute)] hover:text-[var(--ink)] cursor-pointer"
               >
-                বন্ধ করুন
+                <X className="w-5 h-5" />
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setPreviewLesson(null);
-                  handleEnrollClick();
-                }}
-                className="px-5 py-2 rounded-lg bg-[var(--red)] text-white text-sm font-semibold cursor-pointer"
-              >
-                সম্পূর্ণ কোর্সে ভর্তি হন
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+              <div className="text-xs font-bold uppercase tracking-wider text-emerald-600">ফ্রি প্রিভিউ লেসন</div>
+              <h3 className="text-lg sm:text-xl font-bold text-[var(--ink)] pr-8">{previewLesson.title}</h3>
+              <div className="rounded-xl overflow-hidden border border-[var(--line)]">
+                <VideoPlayer
+                  videoUrl={previewLesson.videoUrl}
+                  title={previewLesson.title}
+                  summary={previewLesson.summary}
+                  duration={previewLesson.duration}
+                  courseTitle={product.title}
+                />
+              </div>
+              <div className="flex flex-wrap justify-end gap-2.5 sm:gap-3">
+                <button
+                  type="button"
+                  onClick={() => setPreviewLesson(null)}
+                  className="lb-press px-4 py-2 rounded-lg border border-[var(--line)] text-sm font-medium cursor-pointer"
+                >
+                  বন্ধ করুন
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPreviewLesson(null);
+                    handleEnrollClick();
+                  }}
+                  className="lb-btn-shine px-5 py-2 rounded-lg bg-[var(--red)] text-white text-sm font-semibold cursor-pointer"
+                >
+                  সম্পূর্ণ কোর্সে ভর্তি হন
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

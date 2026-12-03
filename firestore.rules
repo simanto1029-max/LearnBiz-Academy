@@ -62,7 +62,14 @@ service cloud.firestore {
         && d.keys().hasOnly(['uid', 'displayName', 'photoURL', 'role', 'suspended', 'createdAt', 'updatedAt'])
         && isValidId(d.uid)
         && isStringBounded(d.displayName, 1, 120)
-        && (!('photoURL' in d) || isStringBounded(d.photoURL, 0, 500))
+        && (!('photoURL' in d) || (
+          isStringBounded(d.photoURL, 0, 50000)
+          && (
+            d.photoURL == ''
+            || d.photoURL.matches('^https?://.*')
+            || d.photoURL.matches('^data:image/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$')
+          )
+        ))
         && d.role in ['student', 'admin']
         && d.suspended is bool
         && d.createdAt is timestamp

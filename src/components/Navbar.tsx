@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   BookOpen,
   LayoutDashboard,
@@ -12,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { PREMIUM_EASE } from './MotionPrimitives';
 
 export const Navbar: React.FC = () => {
   const { user, isAdmin, theme, toggleTheme, route, navigate, site, setAuthPromptOpen, logout } = useApp();
@@ -64,12 +66,7 @@ export const Navbar: React.FC = () => {
         </div>
       )}
 
-      <header className="sticky top-0 z-40 bg-[var(--card)]/95 backdrop-blur-md border-b border-[var(--line)] overflow-hidden">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[520px] h-24 rounded-full blur-2xl opacity-35"
-          style={{ background: 'radial-gradient(circle, rgba(255,59,0,0.32), rgba(255,106,43,0.08) 60%, transparent)' }}
-        />
+      <header className="sticky top-0 z-40 bg-[var(--card)]/90 backdrop-blur-lg border-b border-[var(--line)] overflow-hidden transition-colors">
         <div className="max-w-[1360px] mx-auto px-3.5 sm:px-4 md:px-7 h-14 sm:h-16 md:h-[72px] flex items-center justify-between gap-2.5 sm:gap-4 md:gap-8 relative z-10">
           {/* Zone 1: Brand Wordmark */}
           <a
@@ -78,7 +75,7 @@ export const Navbar: React.FC = () => {
               e.preventDefault();
               navigate('#home');
             }}
-            className="flex items-center gap-2 sm:gap-2.5 font-display font-bold text-lg sm:text-xl tracking-tight text-[var(--ink)] whitespace-nowrap shrink-0"
+            className="lb-press flex items-center gap-2 sm:gap-2.5 font-display font-bold text-lg sm:text-xl tracking-tight text-[var(--ink)] whitespace-nowrap shrink-0"
           >
             {site.logo ? (
               <img src={site.logo} alt={brandName} referrerPolicy="no-referrer" className="h-6 sm:h-7 w-auto object-contain" />
@@ -90,7 +87,7 @@ export const Navbar: React.FC = () => {
             <span>{brandName}</span>
           </a>
 
-          {/* Zone 2: Clean Single-Line Nav Links */}
+          {/* Zone 2: Clean Single-Line Nav Links with Sliding Active Bar */}
           <nav aria-label="Primary Navigation" className="hidden md:flex items-center gap-7 text-[15px] font-medium text-[var(--mute)]">
             {navItems.map((item) => {
               const active = currentKey === item.key;
@@ -102,11 +99,18 @@ export const Navbar: React.FC = () => {
                     e.preventDefault();
                     navigate(item.href);
                   }}
-                  className={`whitespace-nowrap shrink-0 py-1 transition-colors hover:text-[var(--ink)] ${
-                    active ? 'text-[var(--ink)] font-semibold border-b-2 border-[var(--red)]' : ''
+                  className={`relative whitespace-nowrap shrink-0 py-1.5 transition-colors hover:text-[var(--ink)] ${
+                    active ? 'text-[var(--ink)] font-semibold' : ''
                   }`}
                 >
-                  {item.label}
+                  <span>{item.label}</span>
+                  {active && (
+                    <motion.span
+                      layoutId="nav-active-underline"
+                      transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                      className="absolute left-0 right-0 bottom-0 h-[2px] rounded-full bg-[var(--red)]"
+                    />
+                  )}
                 </a>
               );
             })}
@@ -117,7 +121,7 @@ export const Navbar: React.FC = () => {
                   e.preventDefault();
                   navigate('#admin');
                 }}
-                className="whitespace-nowrap shrink-0 py-1 text-[var(--red)] font-semibold hover:opacity-80 transition-opacity"
+                className="whitespace-nowrap shrink-0 py-1.5 text-[var(--red)] font-semibold hover:opacity-80 transition-opacity"
               >
                 Admin
               </a>
@@ -130,7 +134,7 @@ export const Navbar: React.FC = () => {
               type="button"
               onClick={toggleTheme}
               aria-label="Toggle dark mode"
-              className="hidden sm:grid w-9 h-9 rounded-lg border border-[var(--line)] bg-transparent text-[var(--ink)] place-items-center hover:border-[var(--red)] transition-colors cursor-pointer"
+              className="lb-press hidden sm:grid w-9 h-9 rounded-lg border border-[var(--line)] bg-transparent text-[var(--ink)] place-items-center hover:border-[var(--red)] transition-colors cursor-pointer"
             >
               {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
@@ -139,7 +143,7 @@ export const Navbar: React.FC = () => {
               <button
                 type="button"
                 onClick={() => navigate('#dashboard')}
-                className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl bg-gradient-to-r from-[var(--red)] to-[#ff5c1a] hover:opacity-95 text-white text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 shadow-[0_8px_18px_-6px_rgba(255,59,0,0.55)] transition-all cursor-pointer"
+                className="lb-btn-shine inline-flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-4.5 py-1.5 sm:py-2 rounded-full bg-gradient-to-r from-[var(--red)] to-[#ff5c1a] text-white text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 shadow-[0_8px_18px_-6px_rgba(255,59,0,0.5)] cursor-pointer"
               >
                 <LayoutDashboard className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 <span>Dashboard</span>
@@ -148,7 +152,7 @@ export const Navbar: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setAuthPromptOpen(true)}
-                className="inline-flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-5 py-1.5 sm:py-2 rounded-xl bg-gradient-to-r from-[var(--red)] to-[#ff5c1a] hover:opacity-95 text-white text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 shadow-[0_8px_18px_-6px_rgba(255,59,0,0.55)] transition-all cursor-pointer"
+                className="lb-btn-shine inline-flex items-center gap-1.5 sm:gap-2 px-4 sm:px-5 py-1.5 sm:py-2 rounded-full bg-gradient-to-r from-[var(--red)] to-[#ff5c1a] text-white text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 shadow-[0_8px_18px_-6px_rgba(255,59,0,0.5)] cursor-pointer"
               >
                 <UserIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 <span>Login</span>
@@ -160,98 +164,108 @@ export const Navbar: React.FC = () => {
               onClick={() => setMobileOpen((prev) => !prev)}
               aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
               aria-expanded={mobileOpen}
-              className="md:hidden w-9 h-9 sm:w-10 sm:h-10 rounded-lg border border-[var(--line)] bg-[var(--bg)] text-[var(--ink)] grid place-items-center cursor-pointer"
+              className="lb-press md:hidden w-9 h-9 sm:w-10 sm:h-10 rounded-lg border border-[var(--line)] bg-[var(--bg)] text-[var(--ink)] grid place-items-center cursor-pointer"
             >
               {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
           </div>
         </div>
 
-        {/* Responsive Mobile Drawer Menu */}
-        {mobileOpen && (
-          <div className="md:hidden border-t border-[var(--line)] bg-[var(--card)] px-4 py-4 space-y-2 shadow-lg max-h-[calc(100vh-3.5rem)] overflow-y-auto">
-            <div className="grid gap-1">
-              {navItems.map((item) => {
-                const active = currentKey === item.key;
-                return (
-                  <a
-                    key={item.key}
-                    href={item.href}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      navigate(item.href);
-                    }}
-                    className={`flex items-center justify-between px-4 py-3 rounded-xl text-base font-medium transition-colors ${
-                      active
-                        ? 'bg-[var(--soft)] text-[var(--red)] font-semibold'
-                        : 'text-[var(--ink)] hover:bg-[var(--bg)]'
-                    }`}
+        {/* Animated Responsive Mobile Drawer Menu */}
+        <AnimatePresence>
+          {mobileOpen && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ duration: 0.24, ease: PREMIUM_EASE }}
+              className="md:hidden overflow-hidden border-t border-[var(--line)] bg-[var(--card)] shadow-lg"
+            >
+              <div className="px-4 py-4 space-y-2 max-h-[calc(100vh-3.5rem)] overflow-y-auto">
+                <div className="grid gap-1">
+                  {navItems.map((item) => {
+                    const active = currentKey === item.key;
+                    return (
+                      <a
+                        key={item.key}
+                        href={item.href}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          navigate(item.href);
+                        }}
+                        className={`lb-press flex items-center justify-between px-4 py-3 rounded-xl text-base font-medium transition-colors ${
+                          active
+                            ? 'bg-[var(--soft)] text-[var(--red)] font-semibold'
+                            : 'text-[var(--ink)] hover:bg-[var(--bg)]'
+                        }`}
+                      >
+                        <span>{item.label}</span>
+                        {item.key === 'courses' && <BookOpen className="w-4 h-4 opacity-70" />}
+                        {item.key === 'shop' && <ShoppingBag className="w-4 h-4 opacity-70" />}
+                      </a>
+                    );
+                  })}
+
+                  {user && (
+                    <button
+                      type="button"
+                      onClick={() => navigate('#dashboard')}
+                      className="lb-press flex items-center justify-between w-full px-4 py-3 rounded-xl text-base font-medium text-[var(--ink)] hover:bg-[var(--bg)] cursor-pointer text-left"
+                    >
+                      <span>Student Dashboard</span>
+                      <LayoutDashboard className="w-4 h-4 text-[var(--red)]" />
+                    </button>
+                  )}
+
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => navigate('#admin')}
+                      className="lb-press flex items-center justify-between w-full px-4 py-3 rounded-xl text-base font-semibold text-[var(--red)] bg-[var(--soft)] cursor-pointer text-left"
+                    >
+                      <span>Admin Panel</span>
+                      <ShieldCheck className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+
+                <div className="pt-3 mt-2 border-t border-[var(--line)] flex items-center justify-between gap-3">
+                  <button
+                    type="button"
+                    onClick={toggleTheme}
+                    className="lb-press flex items-center gap-2 px-4 py-2.5 rounded-xl border border-[var(--line)] text-sm font-medium text-[var(--ink)] cursor-pointer"
                   >
-                    <span>{item.label}</span>
-                    {item.key === 'courses' && <BookOpen className="w-4 h-4 opacity-70" />}
-                    {item.key === 'shop' && <ShoppingBag className="w-4 h-4 opacity-70" />}
-                  </a>
-                );
-              })}
+                    {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+                    <span>{theme === 'dark' ? 'Light Mode' : 'Dark Mode'}</span>
+                  </button>
 
-              {user && (
-                <button
-                  type="button"
-                  onClick={() => navigate('#dashboard')}
-                  className="flex items-center justify-between w-full px-4 py-3 rounded-xl text-base font-medium text-[var(--ink)] hover:bg-[var(--bg)] cursor-pointer text-left"
-                >
-                  <span>Student Dashboard</span>
-                  <LayoutDashboard className="w-4 h-4 text-[var(--red)]" />
-                </button>
-              )}
-
-              {isAdmin && (
-                <button
-                  type="button"
-                  onClick={() => navigate('#admin')}
-                  className="flex items-center justify-between w-full px-4 py-3 rounded-xl text-base font-semibold text-[var(--red)] bg-[var(--soft)] cursor-pointer text-left"
-                >
-                  <span>Admin Panel</span>
-                  <ShieldCheck className="w-4 h-4" />
-                </button>
-              )}
-            </div>
-
-            <div className="pt-3 mt-2 border-t border-[var(--line)] flex items-center justify-between gap-3">
-              <button
-                type="button"
-                onClick={toggleTheme}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-[var(--line)] text-sm font-medium text-[var(--ink)] cursor-pointer"
-              >
-                {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-                <span>{theme === 'dark' ? 'Light Mode' : 'Dark Mode'}</span>
-              </button>
-
-              {user ? (
-                <button
-                  type="button"
-                  onClick={logout}
-                  className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-[var(--line)] text-sm font-medium text-[var(--red)] cursor-pointer"
-                >
-                  <LogOut className="w-4 h-4" />
-                  <span>Logout</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileOpen(false);
-                    setAuthPromptOpen(true);
-                  }}
-                  className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--red)] text-white text-sm font-semibold cursor-pointer"
-                >
-                  <UserIcon className="w-4 h-4" />
-                  <span>Login / Sign Up</span>
-                </button>
-              )}
-            </div>
-          </div>
-        )}
+                  {user ? (
+                    <button
+                      type="button"
+                      onClick={logout}
+                      className="lb-press flex items-center gap-2 px-4 py-2.5 rounded-xl border border-[var(--line)] text-sm font-medium text-[var(--red)] cursor-pointer"
+                    >
+                      <LogOut className="w-4 h-4" />
+                      <span>Logout</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileOpen(false);
+                        setAuthPromptOpen(true);
+                      }}
+                      className="lb-btn-shine flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--red)] text-white text-sm font-semibold cursor-pointer"
+                    >
+                      <UserIcon className="w-4 h-4" />
+                      <span>Login / Sign Up</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </header>
     </>
   );

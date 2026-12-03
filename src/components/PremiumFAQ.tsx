@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { HelpCircle, Minus, Plus } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { ProductFAQ } from '../types';
+import { PREMIUM_EASE } from './MotionPrimitives';
 
 interface PremiumFAQProps {
   items: ProductFAQ[];
@@ -39,9 +41,9 @@ export const PremiumFAQ: React.FC<PremiumFAQProps> = ({
             return (
               <div
                 key={idx}
-                className={`rounded-2xl border transition-colors duration-200 ${
+                className={`rounded-2xl border transition-all duration-200 ${
                   isOpen
-                    ? 'bg-[var(--card)] border-[var(--red)]/40 shadow-sm'
+                    ? 'bg-[var(--card)] border-[var(--red)]/40 shadow-[0_16px_36px_-22px_rgba(255,59,0,0.22)]'
                     : 'bg-[var(--card)] border-[var(--line)] hover:border-[var(--red)]/30'
                 }`}
               >
@@ -49,13 +51,13 @@ export const PremiumFAQ: React.FC<PremiumFAQProps> = ({
                   type="button"
                   onClick={() => setOpenIdx(isOpen ? null : idx)}
                   aria-expanded={isOpen}
-                  className="w-full px-4 py-3.5 sm:px-5 sm:py-4 md:px-6 flex items-center justify-between gap-3 sm:gap-4 text-left cursor-pointer"
+                  className="w-full px-4 py-3.5 sm:px-5 sm:py-4 md:px-6 flex items-center justify-between gap-3 sm:gap-4 text-left cursor-pointer active:scale-[0.995] transition-transform"
                 >
                   <div className="flex items-center gap-3 sm:gap-3.5 min-w-0">
                     <span
-                      className={`w-8 h-8 rounded-xl grid place-items-center font-display font-bold text-xs shrink-0 tabular-nums transition-colors ${
+                      className={`w-8 h-8 rounded-xl grid place-items-center font-display font-bold text-xs shrink-0 tabular-nums transition-colors duration-200 ${
                         isOpen
-                          ? 'bg-[var(--red)] text-white'
+                          ? 'bg-[var(--red)] text-white shadow-sm'
                           : 'bg-[var(--soft)] text-[var(--red)]'
                       }`}
                     >
@@ -67,9 +69,9 @@ export const PremiumFAQ: React.FC<PremiumFAQProps> = ({
                   </div>
 
                   <span
-                    className={`w-8 h-8 rounded-lg border grid place-items-center shrink-0 transition-colors ${
+                    className={`w-8 h-8 rounded-lg border grid place-items-center shrink-0 transition-all duration-200 ${
                       isOpen
-                        ? 'border-[var(--red)] bg-[var(--soft)] text-[var(--red)]'
+                        ? 'border-[var(--red)] bg-[var(--soft)] text-[var(--red)] rotate-180'
                         : 'border-[var(--line)] text-[var(--mute)]'
                     }`}
                   >
@@ -77,11 +79,21 @@ export const PremiumFAQ: React.FC<PremiumFAQProps> = ({
                   </span>
                 </button>
 
-                {isOpen && (
-                  <div className="px-4 pb-4 sm:px-5 sm:pb-5 md:px-6 sm:pl-[64px] md:pl-[72px] text-sm md:text-[15px] text-[var(--mute)] leading-relaxed">
-                    {item.a}
-                  </div>
-                )}
+                <AnimatePresence initial={false}>
+                  {isOpen && (
+                    <motion.div
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: 'auto' }}
+                      exit={{ opacity: 0, height: 0 }}
+                      transition={{ duration: 0.25, ease: PREMIUM_EASE }}
+                      className="overflow-hidden"
+                    >
+                      <div className="px-4 pb-4 sm:px-5 sm:pb-5 md:px-6 sm:pl-[64px] md:pl-[72px] text-sm md:text-[15px] text-[var(--mute)] leading-relaxed">
+                        {item.a}
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </div>
             );
           })}
@@ -96,7 +108,7 @@ export const PremiumFAQ: React.FC<PremiumFAQProps> = ({
             <button
               type="button"
               onClick={() => navigate('#contact')}
-              className="px-4 py-2 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+              className="lb-btn-shine px-4 py-2 rounded-xl bg-[var(--red)] text-white text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
             >
               {site.ph ? `হেল্পলাইন: ${site.ph}` : 'যোগাযোগ করুন'}
             </button>

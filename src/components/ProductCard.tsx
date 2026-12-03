@@ -32,7 +32,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
           handleOpen();
         }
       }}
-      className="group bg-[var(--card)] border border-[var(--line)] hover:border-[var(--red)] rounded-2xl overflow-hidden flex flex-col cursor-pointer shadow-[0_12px_30px_-18px_rgba(15,23,42,0.12)] transition-all duration-200 hover:-translate-y-0.5"
+      className="group bg-[var(--card)] border border-[var(--line)] hover:border-[var(--red)]/60 rounded-2xl overflow-hidden flex flex-col cursor-pointer shadow-[0_10px_28px_-18px_rgba(15,23,42,0.12)] hover:shadow-[0_26px_48px_-22px_rgba(255,59,0,0.22)] transition-all duration-300 ease-out hover:-translate-y-1.5 active:scale-[0.985]"
     >
       <div className="relative aspect-video bg-neutral-900 overflow-hidden">
         {!imgError && product.img ? (
@@ -41,7 +41,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
             alt={product.title}
             referrerPolicy="no-referrer"
             onError={() => setImgError(true)}
-            className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+            className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-500 ease-out"
           />
         ) : (
           <div className="w-full h-full bg-gradient-to-br from-[#ff3b00] to-[#111827] p-5 flex items-end">
@@ -51,7 +51,9 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
       </div>
 
       <div className="p-5 flex flex-col gap-4 flex-1">
-        <h3 className="text-lg font-bold text-[var(--ink)] leading-snug line-clamp-2">{product.title}</h3>
+        <h3 className="text-lg font-bold text-[var(--ink)] leading-snug line-clamp-2 group-hover:text-[var(--red)] transition-colors duration-200">
+          {product.title}
+        </h3>
 
         <div className="mt-auto pt-3.5 border-t border-[var(--line)] flex items-center justify-between gap-3">
           <div className="space-y-0.5 tabular-nums">
@@ -70,9 +72,9 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
             </div>
           </div>
 
-          <span className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[var(--red)] to-[#ff5c1a] group-hover:opacity-95 text-white text-sm font-bold whitespace-nowrap shrink-0 shadow-[0_8px_18px_-6px_rgba(255,59,0,0.5)] transition-all">
+          <span className="lb-btn-shine inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[var(--red)] to-[#ff5c1a] text-white text-sm font-bold whitespace-nowrap shrink-0 shadow-[0_10px_20px_-8px_rgba(255,59,0,0.55)]">
             <span>{enrolled ? 'Continue' : product.type === 'ebook' ? 'Get eBook' : 'Enroll'}</span>
-            <ArrowRight className="w-4 h-4" />
+            <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5" />
           </span>
         </div>
       </div>

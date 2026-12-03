@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Search } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { ProductType } from '../types';
+import { Reveal, StaggerGrid, StaggerItem } from './MotionPrimitives';
 import { ProductCard } from './ProductCard';
 
 interface CatalogPageProps {
@@ -38,49 +39,55 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
 
   return (
     <div className="max-w-[1360px] mx-auto px-4 md:px-7 py-10 md:py-14">
-      <div className="text-center mb-8">
-        <h1 className="text-3xl md:text-5xl font-bold">
-          {title} <span className="text-[var(--red)]">{highlight}</span>
-        </h1>
-        <p className="text-[var(--mute)] mt-2 text-base">{subtitle}</p>
-      </div>
-
-      <div className="max-w-2xl mx-auto mb-10 flex flex-col sm:flex-row gap-3">
-        <div className="relative flex-1">
-          <Search className="w-4 h-4 text-[var(--mute)] absolute left-3.5 top-3.5" />
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="শিরোনাম বা বিষয় লিখে খুঁজুন..."
-            className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] text-sm focus:outline-none focus:border-[var(--red)]"
-          />
+      <Reveal>
+        <div className="text-center mb-8">
+          <h1 className="text-3xl md:text-5xl font-bold tracking-tight">
+            {title} <span className="text-[var(--red)]">{highlight}</span>
+          </h1>
+          <p className="text-[var(--mute)] mt-2 text-base">{subtitle}</p>
         </div>
-        {!types && (
-          <select
-            value={catFilter}
-            onChange={(e) => setCatFilter(e.target.value)}
-            className="px-4 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] text-sm"
-          >
-            <option value="">সব ক্যাটাগরি</option>
-            <option value="course">Courses</option>
-            <option value="master">Masterclass</option>
-            <option value="ebook">eBooks</option>
-            <option value="template">Templates</option>
-          </select>
-        )}
-      </div>
+      </Reveal>
+
+      <Reveal delay={0.05}>
+        <div className="max-w-2xl mx-auto mb-10 flex flex-col sm:flex-row gap-3">
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 text-[var(--mute)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="শিরোনাম বা বিষয় লিখে খুঁজুন..."
+              className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] text-sm focus:outline-none focus:border-[var(--red)] transition-colors"
+            />
+          </div>
+          {!types && (
+            <select
+              value={catFilter}
+              onChange={(e) => setCatFilter(e.target.value)}
+              className="px-4 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] text-sm focus:outline-none focus:border-[var(--red)] transition-colors"
+            >
+              <option value="">সব ক্যাটাগরি</option>
+              <option value="course">Courses</option>
+              <option value="master">Masterclass</option>
+              <option value="ebook">eBooks</option>
+              <option value="template">Templates</option>
+            </select>
+          )}
+        </div>
+      </Reveal>
 
       {items.length === 0 ? (
         <div className="p-12 rounded-2xl border border-dashed border-[var(--line)] bg-[var(--card)] text-center text-[var(--mute)]">
           এই বিভাগে কোনো প্রোগ্রাম পাওয়া যায়নি।
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        <StaggerGrid className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {items.map((item) => (
-            <ProductCard key={item.id} product={item} />
+            <StaggerItem key={item.id}>
+              <ProductCard product={item} />
+            </StaggerItem>
           ))}
-        </div>
+        </StaggerGrid>
       )}
     </div>
   );

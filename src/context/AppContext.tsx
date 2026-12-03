@@ -1,5 +1,17 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { User, onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
+import {
+  EmailAuthProvider,
+  User,
+  linkWithCredential,
+  onAuthStateChanged,
+  reauthenticateWithCredential,
+  reauthenticateWithPopup,
+  sendPasswordResetEmail,
+  signInWithPopup,
+  signOut,
+  updatePassword,
+  updateProfile,
+} from 'firebase/auth';
 import {
   collection,
   deleteDoc,
@@ -43,7 +55,7 @@ export type RouteView =
   | { name: 'shop' }
   | { name: 'search'; q: string; cat: string }
   | { name: 'detail'; id: string }
-  | { name: 'dashboard'; tab?: 'learning' | 'orders' | 'reviews'; playId?: string }
+  | { name: 'dashboard'; tab?: 'learning' | 'orders' | 'reviews' | 'profile'; playId?: string }
   | { name: 'admin' };
 
 interface AppContextValue {
@@ -67,8 +79,12 @@ interface AppContextValue {
   logs: ActivityLog[];
   toastMsg: string | null;
   showToast: (msg: string) => void;
+  hasPasswordProvider: boolean;
   loginWithGoogle: () => Promise<User | null>;
   logout: () => Promise<void>;
+  updateUserProfile: (params: { displayName: string; photoURL: string }) => Promise<void>;
+  changeUserPassword: (params: { currentPassword?: string; newPassword: string }) => Promise<void>;
+  sendResetPasswordEmail: () => Promise<void>;
   formatPrice: (amount: number) => string;
   getEnrolledCount: (itemId: string, baseCount: number) => number;
   getUserEnrollment: (itemId: string) => Enrollment | undefined;
@@ -133,6 +149,13 @@ function tsToMs(v: unknown): number {
   return Date.now();
 }
 
+function isSafeAvatarUrl(val: string): boolean {
+  if (!val) return true;
+  if (val.length > 48000) return false;
+  if (/^https?:\/\//i.test(val)) return val.length <= 2000;
+  return /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(val);
+}
+
 function parseHash(): RouteView {
   const raw = window.location.hash.replace(/^#/, '') || 'home';
   const [pathPart, queryPart] = raw.split('?');
@@ -150,7 +173,8 @@ function parseHash(): RouteView {
   if (pathPart === 'dashboard') {
     const tabParam = params.get('tab');
     const playId = params.get('play') || undefined;
-    const tab = tabParam === 'orders' || tabParam === 'reviews' ? tabParam : 'learning';
+    const tab =
+      tabParam === 'orders' || tabParam === 'reviews' || tabParam === 'profile' ? tabParam : 'learning';
     return { name: 'dashboard', tab, playId };
   }
   if (pathPart === 'admin') return { name: 'admin' };
@@ -161,6 +185,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [role, setRole] = useState<UserRole | null>(null);
+  const [hasPasswordProvider, setHasPasswordProvider] = useState(false);
   const [authReady, setAuthReady] = useState(false);
 
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
@@ -261,6 +286,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (!fbUser) {
         setProfile(null);
         setRole(null);
+        setHasPasswordProvider(false);
         setOrders([]);
         setEnrollments([]);
         setCoupons([]);
@@ -307,11 +333,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         let suspended = false;
         let createdAtMs = Date.now();
 
+        const initialPhoto =
+          fbUser.photoURL && isSafeAvatarUrl(fbUser.photoURL) ? fbUser.photoURL.slice(0, 2000) : '';
+
         if (!userSnap.exists()) {
           await setDoc(userRef, {
             uid: fbUser.uid,
             displayName: (fbUser.displayName || 'Student').slice(0, 120),
-            photoURL: (fbUser.photoURL || '').slice(0, 500),
+            photoURL: initialPhoto,
             role: resolvedRole,
             suspended: false,
             createdAt: serverTimestamp(),
@@ -338,12 +367,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           phone = String(privSnap.data().phone || '');
         }
 
+        const savedData = userSnap.exists() ? userSnap.data() : null;
+        const savedDisplayName =
+          typeof savedData?.displayName === 'string' && savedData.displayName.trim()
+            ? savedData.displayName.trim()
+            : fbUser.displayName || 'Student';
+        const savedPhotoURL = typeof savedData?.photoURL === 'string' ? savedData.photoURL : initialPhoto;
+
+        setHasPasswordProvider(fbUser.providerData.some((p) => p.providerId === 'password'));
         setProfile({
           uid: fbUser.uid,
-          displayName: fbUser.displayName || userSnap.data()?.displayName || 'Student',
+          displayName: savedDisplayName,
           email: fbUser.email || '',
           phone,
-          photoURL: fbUser.photoURL || '',
+          photoURL: savedPhotoURL,
           role: resolvedRole,
           suspended,
           createdAtMs,
@@ -662,6 +699,146 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     navigate('#home');
   }, [navigate, showToast]);
 
+  const updateUserProfile = useCallback(
+    async ({ displayName, photoURL }: { displayName: string; photoURL: string }) => {
+      const current = auth.currentUser;
+      if (!current) {
+        setAuthPromptOpen(true);
+        throw new Error('অনুগ্রহ করে প্রথমে লগইন করুন।');
+      }
+      const cleanName = displayName.trim();
+      if (cleanName.length < 1 || cleanName.length > 120) {
+        throw new Error('ডিসপ্লে নাম ১ থেকে ১২০ অক্ষরের মধ্যে হতে হবে।');
+      }
+      const cleanPhoto = photoURL.trim();
+      if (!isSafeAvatarUrl(cleanPhoto)) {
+        throw new Error('সঠিক HTTPS ইমেজ লিংক অথবা সংযুক্ত ছবি ব্যবহার করুন।');
+      }
+
+      await updateDoc(doc(db, 'users', current.uid), {
+        displayName: cleanName,
+        photoURL: cleanPhoto,
+        updatedAt: serverTimestamp(),
+      });
+
+      try {
+        const authPayload: { displayName: string; photoURL?: string } = { displayName: cleanName };
+        if (cleanPhoto === '') {
+          authPayload.photoURL = '';
+        } else if (/^https?:\/\//i.test(cleanPhoto) && cleanPhoto.length <= 1800) {
+          authPayload.photoURL = cleanPhoto;
+        }
+        await updateProfile(current, authPayload);
+        await current.reload();
+      } catch (authErr) {
+        console.warn('Auth profile sync note:', authErr);
+      }
+
+      setProfile((prev) =>
+        prev
+          ? { ...prev, displayName: cleanName, photoURL: cleanPhoto }
+          : {
+              uid: current.uid,
+              displayName: cleanName,
+              email: current.email || '',
+              phone: '',
+              photoURL: cleanPhoto,
+              role: role || 'student',
+              suspended: false,
+              createdAtMs: Date.now(),
+            }
+      );
+      showToast('প্রোফাইল সফলভাবে আপডেট হয়েছে!');
+    },
+    [role, showToast]
+  );
+
+  const changeUserPassword = useCallback(
+    async ({ currentPassword, newPassword }: { currentPassword?: string; newPassword: string }) => {
+      const current = auth.currentUser;
+      if (!current || !current.email) {
+        setAuthPromptOpen(true);
+        throw new Error('পাসওয়ার্ড পরিবর্তন করতে প্রথমে লগইন করুন।');
+      }
+      if (newPassword.length < 8 || newPassword.length > 128) {
+        throw new Error('নতুন পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।');
+      }
+
+      const hasPwd = current.providerData.some((p) => p.providerId === 'password');
+
+      try {
+        if (hasPwd) {
+          if (!currentPassword) {
+            throw new Error('বর্তমান পাসওয়ার্ডটি লিখুন।');
+          }
+          if (currentPassword === newPassword) {
+            throw new Error('নতুন পাসওয়ার্ডটি বর্তমান পাসওয়ার্ডের চেয়ে আলাদা হতে হবে।');
+          }
+          const cred = EmailAuthProvider.credential(current.email, currentPassword);
+          await reauthenticateWithCredential(current, cred);
+          await updatePassword(current, newPassword);
+          showToast('পাসওয়ার্ড সফলভাবে পরিবর্তন হয়েছে!');
+        } else {
+          const cred = EmailAuthProvider.credential(current.email, newPassword);
+          try {
+            await linkWithCredential(current, cred);
+          } catch (err: unknown) {
+            const code = (err as { code?: string })?.code || '';
+            if (code === 'auth/requires-recent-login') {
+              await reauthenticateWithPopup(current, googleProvider);
+              await linkWithCredential(auth.currentUser || current, cred);
+            } else {
+              throw err;
+            }
+          }
+          const refreshed = auth.currentUser || current;
+          await refreshed.reload();
+          setHasPasswordProvider(refreshed.providerData.some((p) => p.providerId === 'password'));
+          showToast('অ্যাকাউন্টে পাসওয়ার্ড সফলভাবে সেট হয়েছে!');
+        }
+      } catch (err: unknown) {
+        const code = (err as { code?: string })?.code || '';
+        if (code === 'auth/wrong-password' || code === 'auth/invalid-credential') {
+          throw new Error('বর্তমান পাসওয়ার্ডটি সঠিক নয়।');
+        }
+        if (code === 'auth/weak-password') {
+          throw new Error('পাসওয়ার্ডটি খুব দুর্বল। অন্তত ৮ অক্ষরের শক্তিশালী পাসওয়ার্ড দিন।');
+        }
+        if (code === 'auth/operation-not-allowed') {
+          throw new Error(
+            'Firebase Console-এ Email/Password Sign-in চালু নেই। অ্যাডমিনকে Firebase Authentication > Sign-in method থেকে Email/Password Enable করতে হবে।'
+          );
+        }
+        if (code === 'auth/too-many-requests') {
+          throw new Error('অনেকবার ভুল চেষ্টা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।');
+        }
+        if (code === 'auth/popup-closed-by-user') {
+          throw new Error('নিরাপত্তা যাচাইয়ের পপআপ বন্ধ করা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।');
+        }
+        if (err instanceof Error) throw err;
+        throw new Error('পাসওয়ার্ড আপডেট করা যায়নি।');
+      }
+    },
+    [showToast]
+  );
+
+  const sendResetPasswordEmail = useCallback(async () => {
+    const current = auth.currentUser;
+    if (!current?.email) {
+      throw new Error('ইউজার ইমেইল পাওয়া যায়নি।');
+    }
+    try {
+      await sendPasswordResetEmail(auth, current.email);
+      showToast(`পাসওয়ার্ড রিসেট লিংক ${current.email}-এ পাঠানো হয়েছে।`);
+    } catch (err: unknown) {
+      const code = (err as { code?: string })?.code || '';
+      if (code === 'auth/operation-not-allowed') {
+        throw new Error('Firebase Console-এ Email/Password Sign-in চালু করা নেই।');
+      }
+      throw new Error('পাসওয়ার্ড রিসেট ইমেইল পাঠানো যায়নি।');
+    }
+  }, [showToast]);
+
   const formatPrice = useCallback(
     (amount: number) => `${site.cur || '৳'}${Number(amount || 0).toLocaleString('en-US')}`,
     [site.cur]
@@ -726,7 +903,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           id: reviewId,
           itemId,
           userId: user.uid,
-          name: (user.displayName || profile?.displayName || 'শিক্ষার্থী').slice(0, 120),
+          name: (profile?.displayName || user.displayName || 'শিক্ষার্থী').slice(0, 120),
           role: 'শিক্ষার্থী',
           rating: Math.min(5, Math.max(1, Math.round(rating))),
           text: text.trim().slice(0, 600),
@@ -820,7 +997,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       batch.set(doc(db, 'orders', orderId), {
         id: orderId,
         userId: user.uid,
-        userName: (user.displayName || profile?.displayName || 'Student').slice(0, 120),
+        userName: (profile?.displayName || user.displayName || 'Student').slice(0, 120),
         userEmail: (user.email || '').toLowerCase(),
         userPhone: (params.phone || profile?.phone || '').slice(0, 40),
         itemId: params.product.id,
@@ -944,7 +1121,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         await setDoc(doc(db, 'orders', orderId), {
           id: orderId,
           userId: user.uid,
-          userName: (user.displayName || profile?.displayName || 'Student').slice(0, 120),
+          userName: (profile?.displayName || user.displayName || 'Student').slice(0, 120),
           userEmail: (user.email || '').toLowerCase(),
           userPhone: (params.phone || profile?.phone || '').slice(0, 40),
           itemId: params.product.id,
@@ -1336,8 +1513,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     logs,
     toastMsg,
     showToast,
+    hasPasswordProvider,
     loginWithGoogle,
     logout,
+    updateUserProfile,
+    changeUserPassword,
+    sendResetPasswordEmail,
     formatPrice,
     getEnrolledCount,
     getUserEnrollment,

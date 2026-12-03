@@ -136,7 +136,7 @@ export const ReviewSection: React.FC<ReviewSectionProps> = ({ filterItemId = nul
             <button
               type="button"
               onClick={handleOpenWrite}
-              className="relative overflow-hidden inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full text-sm font-bold text-white bg-gradient-to-br from-[#ff5c1a] to-[var(--red)] shadow-[0_18px_32px_-12px_rgba(255,59,0,0.65)] hover:-translate-y-0.5 transition-transform cursor-pointer w-full sm:w-auto"
+              className="lb-btn-shine inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full text-sm font-bold text-white bg-gradient-to-br from-[#ff5c1a] to-[var(--red)] shadow-[0_18px_32px_-12px_rgba(255,59,0,0.65)] cursor-pointer w-full sm:w-auto"
             >
               <Plus className="w-4 h-4 stroke-[2.6]" />
               <span>Write a Review</span>
@@ -148,7 +148,7 @@ export const ReviewSection: React.FC<ReviewSectionProps> = ({ filterItemId = nul
                   type="button"
                   aria-label="Previous review"
                   onClick={() => goTo(cur - 1)}
-                  className="w-11 h-11 rounded-full grid place-items-center bg-[var(--card)] border border-[var(--line)] text-[var(--ink)] hover:bg-[var(--red)] hover:border-transparent hover:text-white shadow-sm transition-all cursor-pointer"
+                  className="lb-press w-11 h-11 rounded-full grid place-items-center bg-[var(--card)] border border-[var(--line)] text-[var(--ink)] hover:bg-[var(--red)] hover:border-transparent hover:text-white shadow-sm cursor-pointer"
                 >
                   <ChevronLeft className="w-5 h-5" />
                 </button>
@@ -156,7 +156,7 @@ export const ReviewSection: React.FC<ReviewSectionProps> = ({ filterItemId = nul
                   type="button"
                   aria-label="Next review"
                   onClick={() => goTo(cur + 1)}
-                  className="w-11 h-11 rounded-full grid place-items-center bg-[var(--card)] border border-[var(--line)] text-[var(--ink)] hover:bg-[var(--red)] hover:border-transparent hover:text-white shadow-sm transition-all cursor-pointer"
+                  className="lb-press w-11 h-11 rounded-full grid place-items-center bg-[var(--card)] border border-[var(--line)] text-[var(--ink)] hover:bg-[var(--red)] hover:border-transparent hover:text-white shadow-sm cursor-pointer"
                 >
                   <ChevronRight className="w-5 h-5" />
                 </button>

@@ -29,7 +29,7 @@ export const AuthModal: React.FC = () => {
           type="button"
           onClick={() => !busy && setAuthPromptOpen(false)}
           aria-label="Close"
-          className="absolute right-4 top-4 text-[var(--mute)] hover:text-[var(--ink)] cursor-pointer"
+          className="lb-press absolute right-4 top-4 text-[var(--mute)] hover:text-[var(--ink)] cursor-pointer"
         >
           <X className="w-5 h-5" />
         </button>
@@ -49,7 +49,7 @@ export const AuthModal: React.FC = () => {
           type="button"
           disabled={busy}
           onClick={handleGoogleLogin}
-          className="w-full py-3 px-4 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white font-semibold text-sm flex items-center justify-center gap-2.5 transition-colors cursor-pointer disabled:opacity-60"
+          className="lb-btn-shine w-full py-3 px-4 rounded-xl bg-gradient-to-r from-[var(--red)] to-[#ff5c1a] text-white font-semibold text-sm flex items-center justify-center gap-2.5 cursor-pointer disabled:opacity-60 shadow-[0_12px_24px_-10px_rgba(255,59,0,0.55)]"
         >
           <svg className="w-5 h-5 bg-white rounded-full p-0.5" viewBox="0 0 24 24" aria-hidden="true">
             <path

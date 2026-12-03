@@ -12,6 +12,7 @@ import {
   LogOut,
   PlayCircle,
   Receipt,
+  Settings,
   ShieldCheck,
   Star,
   X,
@@ -20,9 +21,10 @@ import { useApp } from '../context/AppContext';
 import { CourseLesson, Enrollment, Order, Product } from '../types';
 import { getDigitalFileUrls } from '../utils/media';
 import { VideoPlayer } from './VideoPlayer';
+import { ProfileSettingsPanel } from './ProfileSettingsPanel';
 
 interface StudentDashboardProps {
-  initialTab?: 'learning' | 'orders' | 'reviews';
+  initialTab?: 'learning' | 'orders' | 'reviews' | 'profile';
   initialPlayId?: string;
 }
 
@@ -44,11 +46,19 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ initialTab =
     showToast,
   } = useApp();
 
-  const [tab, setTab] = useState<'learning' | 'orders' | 'reviews'>(initialTab);
+  const [tab, setTab] = useState<'learning' | 'orders' | 'reviews' | 'profile'>(initialTab);
   const [activeCourseId, setActiveCourseId] = useState<string | null>(initialPlayId || null);
   const [activeLesson, setActiveLesson] = useState<CourseLesson | null>(null);
   const [receiptOrder, setReceiptOrder] = useState<Order | null>(null);
   const [showPdfReader, setShowPdfReader] = useState(false);
+  const [headerImgBroken, setHeaderImgBroken] = useState(false);
+
+  const headerPhotoUrl = profile?.photoURL ?? user?.photoURL ?? '';
+  const headerDisplayName = profile?.displayName || user?.displayName || 'Student';
+
+  useEffect(() => {
+    setHeaderImgBroken(false);
+  }, [headerPhotoUrl]);
 
   useEffect(() => {
     setTab(initialTab);
@@ -385,22 +395,23 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ initialTab =
       {/* Header Banner */}
       <div className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
-          {user.photoURL ? (
+          {headerPhotoUrl && !headerImgBroken ? (
             <img
-              src={user.photoURL}
-              alt={user.displayName || 'Student'}
+              src={headerPhotoUrl}
+              alt={headerDisplayName}
               referrerPolicy="no-referrer"
+              onError={() => setHeaderImgBroken(true)}
               className="w-12 h-12 sm:w-14 sm:h-14 rounded-full object-cover border border-[var(--line)] shrink-0"
             />
           ) : (
             <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-[var(--red)] text-white grid place-items-center font-display font-bold text-xl shrink-0">
-              {(user.displayName || 'S').charAt(0)}
+              {headerDisplayName.charAt(0).toUpperCase()}
             </div>
           )}
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <h1 className="text-xl sm:text-2xl font-bold text-[var(--ink)] truncate">
-                স্বাগতম, {profile?.displayName || user.displayName}
+                স্বাগতম, {headerDisplayName}
               </h1>
               <span className="text-xs font-semibold text-[var(--red)]">
                 · {isAdmin ? 'Administrator' : 'Student Account'}
@@ -415,7 +426,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ initialTab =
             <button
               type="button"
               onClick={() => navigate('#admin')}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#1c1b1a] text-white text-sm font-semibold hover:opacity-90 cursor-pointer"
+              className="lb-press inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#1c1b1a] text-white text-sm font-semibold hover:opacity-90 cursor-pointer"
             >
               <ShieldCheck className="w-4 h-4 text-[var(--red)]" />
               <span>Admin Panel</span>
@@ -423,8 +434,23 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ initialTab =
           )}
           <button
             type="button"
+            onClick={() => {
+              setActiveCourseId(null);
+              setTab('profile');
+            }}
+            className={`lb-press inline-flex items-center gap-2 px-4 py-2 rounded-lg border text-sm font-medium cursor-pointer ${
+              tab === 'profile' && !activePair
+                ? 'border-[var(--red)] bg-[var(--soft)] text-[var(--red)]'
+                : 'border-[var(--line)] text-[var(--ink)] hover:border-[var(--red)]'
+            }`}
+          >
+            <Settings className="w-4 h-4" />
+            <span>Profile Settings</span>
+          </button>
+          <button
+            type="button"
             onClick={logout}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-[var(--line)] text-sm font-medium text-[var(--ink)] hover:border-[var(--red)] cursor-pointer"
+            className="lb-press inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-[var(--line)] text-sm font-medium text-[var(--ink)] hover:border-[var(--red)] cursor-pointer"
           >
             <LogOut className="w-4 h-4" />
             <span>Logout</span>
@@ -441,7 +467,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ initialTab =
             { label: 'সফল পেমেন্ট', val: myOrders.filter((o) => o.status === 'paid').length },
             { label: 'অপেক্ষমাণ অর্ডার', val: pendingCount },
           ].map((k) => (
-            <div key={k.label} className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-5">
+            <div key={k.label} className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-5 transition-transform duration-200 hover:-translate-y-0.5">
               <div className="text-xs text-[var(--mute)]">{k.label}</div>
               <div className="font-display font-bold text-2xl md:text-3xl text-[var(--ink)] mt-1 tabular-nums">
                 {k.val}
@@ -458,21 +484,22 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ initialTab =
           {/* Dashboard Tabs */}
           <div className="flex flex-wrap gap-2 border-b border-[var(--line)] pb-3">
             {[
-              { key: 'learning' as const, label: 'আমার কোর্স ও রিসোর্স', count: myEnrollments.length },
-              { key: 'orders' as const, label: 'অর্ডার ও পেমেন্ট হিস্ট্রি', count: myOrders.length },
-              { key: 'reviews' as const, label: 'আমার রিভিউ', count: myReviews.length },
+              { key: 'learning' as const, label: `আমার কোর্স ও রিসোর্স (${myEnrollments.length})` },
+              { key: 'orders' as const, label: `অর্ডার ও পেমেন্ট হিস্ট্রি (${myOrders.length})` },
+              { key: 'reviews' as const, label: `আমার রিভিউ (${myReviews.length})` },
+              { key: 'profile' as const, label: 'প্রোফাইল সেটিংস' },
             ].map((t) => (
               <button
                 key={t.key}
                 type="button"
                 onClick={() => setTab(t.key)}
-                className={`px-4 py-2 rounded-xl text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                className={`lb-press px-4 py-2 rounded-xl text-sm font-semibold whitespace-nowrap cursor-pointer ${
                   tab === t.key
-                    ? 'bg-[var(--red)] text-white'
+                    ? 'bg-[var(--red)] text-white shadow-[0_8px_18px_-6px_rgba(255,59,0,0.45)]'
                     : 'bg-[var(--card)] border border-[var(--line)] text-[var(--ink)] hover:border-[var(--red)]'
                 }`}
               >
-                {t.label} ({t.count})
+                {t.label}
               </button>
             ))}
           </div>
@@ -701,6 +728,8 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ initialTab =
               )}
             </div>
           )}
+
+          {tab === 'profile' && <ProfileSettingsPanel />}
         </>
       )}
 
