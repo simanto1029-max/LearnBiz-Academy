@@ -2,12 +2,17 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import {
   EmailAuthProvider,
   User,
+  createUserWithEmailAndPassword,
+  getRedirectResult,
   linkWithCredential,
   onAuthStateChanged,
   reauthenticateWithCredential,
   reauthenticateWithPopup,
+  sendEmailVerification,
   sendPasswordResetEmail,
+  signInWithEmailAndPassword,
   signInWithPopup,
+  signInWithRedirect,
   signOut,
   updatePassword,
   updateProfile,
@@ -80,7 +85,12 @@ interface AppContextValue {
   toastMsg: string | null;
   showToast: (msg: string) => void;
   hasPasswordProvider: boolean;
+  authError: string | null;
+  clearAuthError: () => void;
   loginWithGoogle: () => Promise<User | null>;
+  loginWithEmail: (params: { email: string; password: string }) => Promise<User | null>;
+  registerWithEmail: (params: { name: string; email: string; password: string }) => Promise<User | null>;
+  sendForgotPasswordEmail: (email: string) => Promise<void>;
   logout: () => Promise<void>;
   updateUserProfile: (params: { displayName: string; photoURL: string }) => Promise<void>;
   changeUserPassword: (params: { currentPassword?: string; newPassword: string }) => Promise<void>;
@@ -156,6 +166,50 @@ function isSafeAvatarUrl(val: string): boolean {
   return /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(val);
 }
 
+function mapFirebaseAuthError(error: unknown, mode: 'google' | 'login' | 'register' | 'reset'): string {
+  const code = (error as { code?: string })?.code || '';
+  const host = typeof window !== 'undefined' ? window.location.hostname : '';
+
+  if (code === 'auth/unauthorized-domain') {
+    return `এই ডোমেইনটি (${host}) Firebase Authentication-এ অনুমোদিত নয়। Firebase Console → Authentication → Settings → Authorized domains-এ "${host}" যুক্ত করুন।`;
+  }
+  if (code === 'auth/operation-not-allowed') {
+    return mode === 'google'
+      ? 'Firebase Console-এ Google Sign-in চালু করা নেই।'
+      : 'Firebase Console → Authentication → Sign-in method থেকে Email/Password চালু করুন।';
+  }
+  if (code === 'auth/popup-blocked') {
+    return 'ব্রাউজারে পপআপ ব্লক করা আছে। রিডাইরেক্টের মাধ্যমে লগইন শুরু হচ্ছে...';
+  }
+  if (code === 'auth/network-request-failed') {
+    return 'ইন্টারনেট সংযোগে সমস্যা হয়েছে। সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।';
+  }
+  if (code === 'auth/email-already-in-use') {
+    return 'এই ইমেইল দিয়ে আগেই অ্যাকাউন্ট খোলা আছে। অনুগ্রহ করে লগইন করুন বা Google ব্যবহার করুন।';
+  }
+  if (code === 'auth/invalid-email') {
+    return 'সঠিক ইমেইল অ্যাড্রেস লিখুন।';
+  }
+  if (code === 'auth/weak-password') {
+    return 'পাসওয়ার্ডটি খুব দুর্বল। কমপক্ষে ৮ অক্ষরের শক্তিশালী পাসওয়ার্ড দিন।';
+  }
+  if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
+    return mode === 'reset'
+      ? 'এই ইমেইলে কোনো অ্যাকাউন্ট পাওয়া যায়নি।'
+      : 'ইমেইল বা পাসওয়ার্ড সঠিক নয়। (আপনি Google দিয়ে খুলে থাকলে Continue with Google ব্যবহার করুন।)';
+  }
+  if (code === 'auth/user-disabled') {
+    return 'এই অ্যাকাউন্টটি সাময়িকভাবে বন্ধ করা হয়েছে। সাপোর্টে যোগাযোগ করুন।';
+  }
+  if (code === 'auth/too-many-requests') {
+    return 'অনেকবার ভুল চেষ্টা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।';
+  }
+  if (error instanceof Error && error.message && !error.message.includes('Firebase:')) {
+    return error.message;
+  }
+  return 'লগইন বা রেজিস্ট্রেশনে সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।';
+}
+
 function parseHash(): RouteView {
   const raw = window.location.hash.replace(/^#/, '') || 'home';
   const [pathPart, queryPart] = raw.split('?');
@@ -215,7 +269,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const toastTimer = useRef<number | null>(null);
   const [checkoutTarget, setCheckoutTarget] = useState<Product | null>(null);
   const [authPromptOpen, setAuthPromptOpen] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
   const seededOnceRef = useRef(false);
+  const pendingDisplayNameRef = useRef<string | null>(null);
+
+  const clearAuthError = useCallback(() => setAuthError(null), []);
 
   const showToast = useCallback((msg: string) => {
     setToastMsg(msg);
@@ -275,7 +333,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   useEffect(() => {
     testConnection();
-  }, []);
+    getRedirectResult(auth)
+      .then((res) => {
+        if (res?.user) {
+          setAuthPromptOpen(false);
+          setAuthError(null);
+          showToast(`স্বাগতম, ${res.user.displayName || 'শিক্ষার্থী'}!`);
+        }
+      })
+      .catch((err) => {
+        const msg = mapFirebaseAuthError(err, 'google');
+        setAuthError(msg);
+      });
+  }, [showToast]);
 
   const isAdmin = role === 'admin';
 
@@ -336,10 +406,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const initialPhoto =
           fbUser.photoURL && isSafeAvatarUrl(fbUser.photoURL) ? fbUser.photoURL.slice(0, 2000) : '';
 
+        const pendingName = pendingDisplayNameRef.current;
+        const resolvedName = (pendingName || fbUser.displayName || 'Student').slice(0, 120);
+
         if (!userSnap.exists()) {
           await setDoc(userRef, {
             uid: fbUser.uid,
-            displayName: (fbUser.displayName || 'Student').slice(0, 120),
+            displayName: resolvedName,
             photoURL: initialPhoto,
             role: resolvedRole,
             suspended: false,
@@ -369,9 +442,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
         const savedData = userSnap.exists() ? userSnap.data() : null;
         const savedDisplayName =
-          typeof savedData?.displayName === 'string' && savedData.displayName.trim()
+          pendingName ||
+          (typeof savedData?.displayName === 'string' && savedData.displayName.trim()
             ? savedData.displayName.trim()
-            : fbUser.displayName || 'Student';
+            : fbUser.displayName || 'Student');
+        pendingDisplayNameRef.current = null;
         const savedPhotoURL = typeof savedData?.photoURL === 'string' ? savedData.photoURL : initialPhoto;
 
         setHasPasswordProvider(fbUser.providerData.some((p) => p.providerId === 'password'));
@@ -679,19 +754,137 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   const loginWithGoogle = useCallback(async () => {
+    setAuthError(null);
     try {
       const cred = await signInWithPopup(auth, googleProvider);
       setAuthPromptOpen(false);
       showToast(`স্বাগতম, ${cred.user.displayName || 'শিক্ষার্থী'}!`);
       return cred.user;
     } catch (error: unknown) {
-      const msg = error instanceof Error ? error.message : '';
-      if (!msg.includes('popup-closed-by-user')) {
-        showToast('লগইন করতে সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।');
+      const code = (error as { code?: string })?.code || '';
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        return null;
       }
+      if (code === 'auth/popup-blocked') {
+        try {
+          await signInWithRedirect(auth, googleProvider);
+          return null;
+        } catch (redirErr) {
+          const msg = mapFirebaseAuthError(redirErr, 'google');
+          setAuthError(msg);
+          showToast(msg);
+          return null;
+        }
+      }
+      console.error('Google Sign-In error:', error);
+      const msg = mapFirebaseAuthError(error, 'google');
+      setAuthError(msg);
+      showToast(msg);
       return null;
     }
   }, [showToast]);
+
+  const loginWithEmail = useCallback(
+    async ({ email, password }: { email: string; password: string }) => {
+      setAuthError(null);
+      const cleanEmail = email.trim().toLowerCase();
+      if (!cleanEmail || !password) {
+        const msg = 'ইমেইল এবং পাসওয়ার্ড লিখুন।';
+        setAuthError(msg);
+        throw new Error(msg);
+      }
+      try {
+        const cred = await signInWithEmailAndPassword(auth, cleanEmail, password);
+        setAuthPromptOpen(false);
+        showToast(`স্বাগতম, ${cred.user.displayName || 'শিক্ষার্থী'}!`);
+        return cred.user;
+      } catch (error: unknown) {
+        console.error('Email Login error:', error);
+        const msg = mapFirebaseAuthError(error, 'login');
+        setAuthError(msg);
+        throw new Error(msg);
+      }
+    },
+    [showToast]
+  );
+
+  const registerWithEmail = useCallback(
+    async ({ name, email, password }: { name: string; email: string; password: string }) => {
+      setAuthError(null);
+      const cleanName = name.trim();
+      const cleanEmail = email.trim().toLowerCase();
+      if (cleanName.length < 2 || cleanName.length > 120) {
+        const msg = 'অনুগ্রহ করে আপনার পূর্ণ নাম লিখুন।';
+        setAuthError(msg);
+        throw new Error(msg);
+      }
+      if (!cleanEmail) {
+        const msg = 'সঠিক ইমেইল অ্যাড্রেস লিখুন।';
+        setAuthError(msg);
+        throw new Error(msg);
+      }
+      if (password.length < 8 || password.length > 128) {
+        const msg = 'পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।';
+        setAuthError(msg);
+        throw new Error(msg);
+      }
+
+      pendingDisplayNameRef.current = cleanName;
+      try {
+        const cred = await createUserWithEmailAndPassword(auth, cleanEmail, password);
+        try {
+          await updateProfile(cred.user, { displayName: cleanName });
+        } catch {
+          // ignore
+        }
+        try {
+          await updateDoc(doc(db, 'users', cred.user.uid), {
+            displayName: cleanName,
+            updatedAt: serverTimestamp(),
+          });
+        } catch {
+          // doc may have just been created with pendingDisplayNameRef
+        }
+        try {
+          await sendEmailVerification(cred.user);
+        } catch {
+          // optional verification email
+        }
+        setProfile((prev) => (prev ? { ...prev, displayName: cleanName } : prev));
+        setAuthPromptOpen(false);
+        showToast(`রেজিস্ট্রেশন সফল! স্বাগতম, ${cleanName}!`);
+        return cred.user;
+      } catch (error: unknown) {
+        pendingDisplayNameRef.current = null;
+        console.error('Email Register error:', error);
+        const msg = mapFirebaseAuthError(error, 'register');
+        setAuthError(msg);
+        throw new Error(msg);
+      }
+    },
+    [showToast]
+  );
+
+  const sendForgotPasswordEmail = useCallback(
+    async (email: string) => {
+      setAuthError(null);
+      const cleanEmail = email.trim().toLowerCase();
+      if (!cleanEmail) {
+        const msg = 'পাসওয়ার্ড রিসেট করতে প্রথমে আপনার ইমেইল লিখুন।';
+        setAuthError(msg);
+        throw new Error(msg);
+      }
+      try {
+        await sendPasswordResetEmail(auth, cleanEmail);
+        showToast(`পাসওয়ার্ড রিসেট লিংক ${cleanEmail}-এ পাঠানো হয়েছে।`);
+      } catch (error: unknown) {
+        const msg = mapFirebaseAuthError(error, 'reset');
+        setAuthError(msg);
+        throw new Error(msg);
+      }
+    },
+    [showToast]
+  );
 
   const logout = useCallback(async () => {
     await signOut(auth);
@@ -1514,7 +1707,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     toastMsg,
     showToast,
     hasPasswordProvider,
+    authError,
+    clearAuthError,
     loginWithGoogle,
+    loginWithEmail,
+    registerWithEmail,
+    sendForgotPasswordEmail,
     logout,
     updateUserProfile,
     changeUserPassword,
