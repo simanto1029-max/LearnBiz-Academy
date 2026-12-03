@@ -1,0 +1,6 @@
+{
+  "name": "LearnBiz Academy",
+  "description": "প্রিমিয়াম অনলাইন কোর্স, মাস্টারক্লাস, ই-বুক এবং ডিজিটাল রিসোর্স প্ল্যাটফর্ম — LearnBiz Academy।",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

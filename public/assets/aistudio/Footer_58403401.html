@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One Agent BD - Footer</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+@property --a{syntax:'<angle>';initial-value:0deg;inherits:false}
+:root{--ink:#0e1629;--muted:#5a6781;--soft:#8b94ad;--violet:#7c3aed;color-scheme:light}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:#fff;color:var(--ink);font-family:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',sans-serif}
+a{color:inherit;text-decoration:none}
+.ft{position:relative;overflow:hidden;isolation:isolate;background:#fff;padding:clamp(40px,5vw,72px) clamp(14px,4vw,56px) clamp(18px,2.5vw,30px)}
+/* soft violet beams on white */
+.beams{position:absolute;inset:0 0 auto 0;height:60%;z-index:-3;pointer-events:none;
+  background:repeating-linear-gradient(90deg,rgba(124,58,237,.05) 0 clamp(60px,8vw,130px),transparent 0 clamp(72px,9.4vw,152px));
+  -webkit-mask-image:linear-gradient(180deg,#000,transparent);mask-image:linear-gradient(180deg,#000,transparent)}
+.glow{position:absolute;inset:0 0 auto 0;height:70%;z-index:-2;pointer-events:none;
+  background:linear-gradient(90deg,rgba(124,58,237,.22),rgba(168,85,247,.08) 45%,transparent 72%);
+  -webkit-mask-image:linear-gradient(180deg,transparent,#000 65%,transparent);mask-image:linear-gradient(180deg,transparent,#000 65%,transparent);
+  animation:drift 9s ease-in-out infinite alternate}
+@keyframes drift{from{transform:translateX(-6%);opacity:.7}to{transform:translateX(10%);opacity:1}}
+.ft::after{content:"";position:absolute;left:50%;bottom:-240px;width:min(1000px,130vw);aspect-ratio:1.5;transform:translateX(-50%);background:radial-gradient(closest-side,rgba(124,58,237,.14),transparent);z-index:-1}
+.wrap{max-width:1240px;margin:0 auto}
+.box{position:relative;border-radius:34px;background:rgba(255,255,255,.8);border:1px solid rgba(124,58,237,.14);box-shadow:0 50px 100px -56px rgba(91,33,182,.5);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);padding:clamp(24px,3.6vw,48px) clamp(20px,3.6vw,52px) 0;overflow:hidden}
+.spot{position:absolute;inset:0;pointer-events:none;background:radial-gradient(380px circle at var(--mx,70%) var(--my,0%),rgba(124,58,237,.09),transparent 70%)}
+.grid{position:relative;display:grid;grid-template-columns:1.3fr .6fr .6fr .6fr 1.15fr;gap:clamp(22px,3vw,44px);align-items:start}
+.lead{font-size:clamp(20px,2vw,26px);font-weight:800;letter-spacing:-.03em;line-height:1.25;max-width:300px}
+.follow{margin-top:26px;font-size:12px;font-weight:800;letter-spacing:.12em;color:#97a0b8}
+.soc{display:flex;gap:10px;margin-top:14px}
+.soc a{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#fff;box-shadow:0 12px 22px -10px rgba(14,22,41,.45);transition:transform .3s cubic-bezier(.2,.8,.2,1),box-shadow .3s}
+.soc a svg{width:20px;height:20px;fill:currentColor}
+.soc a:hover{transform:translateY(-5px) scale(1.06);box-shadow:0 18px 28px -10px rgba(14,22,41,.5)}
+.fb{background:#1877f2}.wa{background:#25d366}.em{background:#38a8f5}
+.col h4{font-size:12px;font-weight:800;letter-spacing:.12em;color:#97a0b8;margin-bottom:18px}
+.col ul{list-style:none;display:grid;gap:13px}
+.col a{position:relative;display:inline-block;font-size:14.5px;font-weight:600;color:#2a3652;transition:color .25s,transform .25s}
+.col a::after{content:"";position:absolute;left:0;right:0;bottom:-3px;height:2px;border-radius:2px;background:linear-gradient(90deg,#7c3aed,#c026d3);transform:scaleX(0);transform-origin:left;transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+.col a:hover{color:var(--violet);transform:translateX(3px)}
+.col a:hover::after{transform:scaleX(1)}
+a:focus-visible{outline:2px solid var(--violet);outline-offset:3px;border-radius:8px}
+.sup{position:relative;padding:22px;border-radius:24px;background:#fff;box-shadow:0 26px 50px -30px rgba(91,33,182,.5)}
+.sup::before{content:"";position:absolute;inset:-1px;border-radius:25px;padding:1.5px;pointer-events:none;background:conic-gradient(from var(--a),#7c3aed,#e0cfff,#6366f1,#c026d3,#7c3aed);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);animation:spin 6s linear infinite}
+@keyframes spin{to{--a:360deg}}
+.live{display:inline-flex;align-items:center;gap:8px;padding:5px 12px;border-radius:999px;font-size:11.5px;font-weight:800;letter-spacing:.06em;color:#6d28d9;background:rgba(124,58,237,.08);border:1px solid rgba(124,58,237,.22)}
+.live i{width:7px;height:7px;border-radius:50%;background:#10b981;box-shadow:0 0 10px #10b981;animation:ping 2.4s ease-in-out infinite}
+@keyframes ping{50%{opacity:.35;transform:scale(.7)}}
+.sup h5{margin-top:14px;font-size:17px;font-weight:800;letter-spacing:-.02em}
+.sup p{margin-top:3px;font-size:13.5px;color:var(--muted)}
+.cta{position:relative;overflow:hidden;display:flex;justify-content:center;margin-top:18px;padding:13px;border-radius:14px;font-size:14px;font-weight:700;color:#fff;background:linear-gradient(135deg,#8b3dff,#6d28d9);box-shadow:0 18px 34px -12px rgba(109,40,217,.7),inset 0 1px 0 rgba(255,255,255,.35);transition:transform .3s}
+.cta:hover{transform:translateY(-3px)}
+.cta::after{content:"";position:absolute;top:0;bottom:0;width:46px;left:-70px;background:linear-gradient(100deg,transparent,rgba(255,255,255,.6),transparent);transform:skewX(-20deg);animation:shine 4s ease-in-out 2.6s infinite}
+@keyframes shine{0%{left:-70px}40%,100%{left:125%}}
+.bar{position:relative;margin-top:clamp(26px,3.6vw,44px);padding:18px 0;border-top:1px solid rgba(14,22,41,.08);text-align:center;font-size:13.5px;color:var(--muted)}
+/* giant wordmark */
+.word{margin:0 -8px;text-align:center;white-space:nowrap;line-height:.86;font-weight:800;letter-spacing:-.055em;font-size:min(11.4vw,150px);user-select:none;overflow:hidden;padding:.02em 0 0;height:.74em;-webkit-mask-image:linear-gradient(180deg,#000 38%,transparent 96%);mask-image:linear-gradient(180deg,#000 38%,transparent 96%)}
+.word span{display:inline-block;background:linear-gradient(180deg,#8236f1,#b98bff);-webkit-background-clip:text;background-clip:text;color:transparent;transform:translateY(105%);opacity:0}
+.word .sp{width:.26em}
+.in .word span{animation:letter 1s cubic-bezier(.2,.9,.2,1) forwards;animation-delay:calc(.3s + var(--k)*.06s)}
+@keyframes letter{to{transform:none;opacity:1}}
+.fade{opacity:0;transform:translateY(16px)}
+.in .fade{animation:up .8s cubic-bezier(.2,.8,.2,1) forwards;animation-delay:calc(var(--d)*1s)}
+@keyframes up{to{opacity:1;transform:none}}
+.in .box{animation:pop 1s ease backwards}
+@keyframes pop{from{opacity:0;transform:scale(.975)}}
+@media (max-width:1020px){.grid{grid-template-columns:repeat(3,1fr)}.brand,.sup{grid-column:1/-1}.sup{max-width:420px}}
+@media (max-width:520px){.grid{grid-template-columns:1fr 1fr;gap:26px 16px}}
+@media (prefers-reduced-motion:reduce){.in *,.glow,.sup::before,.cta::after,.live i{animation-duration:.01s!important;animation-delay:0s!important;animation-iteration-count:1!important}}
+</style>
+</head>
+<body>
+<footer class="ft" id="ft">
+  <div class="beams"></div><div class="glow"></div>
+  <div class="wrap">
+    <div class="box" id="box">
+      <div class="spot"></div>
+      <div class="grid">
+        <div class="brand fade" style="--d:.1">
+          <p class="lead">Simple AI support for chats, leads, and sales.</p>
+          <div class="follow">FOLLOW US</div>
+          <div class="soc">
+            <a href="#" class="fb" aria-label="Facebook"><svg viewBox="0 0 24 24"><path d="M13.5 21v-7.6h2.6l.4-3h-3V8.5c0-.9.3-1.5 1.5-1.5h1.6V4.3c-.3 0-1.2-.1-2.3-.1-2.3 0-3.8 1.4-3.8 3.9v2.3H8v3h2.5V21h3z"/></svg></a>
+            <a href="#" class="wa" aria-label="WhatsApp"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 00-7.8 13.5L3 21l4.6-1.2A9 9 0 1012 3zm0 1.7a7.3 7.3 0 11-3.8 13.6l-.3-.2-2.7.7.7-2.6-.2-.3A7.3 7.3 0 0112 4.700zM8.900 7.800c-.2 0-.5.100-.7.400-.3.300-.9.900-.9 2.100s.9 2.400 1 2.600c.1.200 1.800 2.800 4.400 3.800 2.200.9 2.600.700 3.100.600.500 0 1.500-.600 1.700-1.200.2-.600.200-1.100.1-1.200-.1-.1-.2-.2-.5-.3l-1.600-.8c-.2-.1-.4-.1-.5.100l-.7.900c-.1.200-.3.200-.5.100-.3-.1-1-.4-1.900-1.200-.7-.6-1.200-1.400-1.300-1.600-.1-.2 0-.4.100-.5l.4-.4.200-.4c.1-.1 0-.3 0-.4l-.7-1.700c-.2-.4-.4-.4-.5-.4z"/></svg></a>
+            <a href="#" class="em" aria-label="Email"><svg viewBox="0 0 24 24"><path d="M4 5.500h16A1.500 1.500 0 0121.500 7v10a1.500 1.500 0 01-1.500 1.500H4A1.500 1.500 0 012.500 17V7A1.500 1.500 0 014 5.500zm.6 1.700l7.400 5.300 7.400-5.300zm14.900 1.800l-7.100 5.100a.7.7 0 01-.8 0L4.500 9v8h15z"/></svg></a>
+          </div>
+        </div>
+        <nav class="col fade" style="--d:.18" aria-label="Product"><h4>PRODUCT</h4><ul><li><a href="#channels">Channels</a></li><li><a href="#features">Features</a></li><li><a href="#pricing">Pricing</a></li></ul></nav>
+        <nav class="col fade" style="--d:.26" aria-label="Company"><h4>COMPANY</h4><ul><li><a href="#reviews">Reviews</a></li><li><a href="#faq">FAQ</a></li><li><a href="#contact">Contact</a></li></ul></nav>
+        <nav class="col fade" style="--d:.34" aria-label="Legal"><h4>LEGAL</h4><ul><li><a href="#privacy">Privacy policy</a></li><li><a href="#terms">Terms of service</a></li></ul></nav>
+        <div class="sup fade" style="--d:.42">
+          <span class="live"><i></i>OFFICIAL SUPPORT</span>
+          <h5>One Agent BD</h5>
+          <p>Official support in Bangladesh</p>
+          <a href="#" class="cta">Start 2-day free trial</a>
+        </div>
+      </div>
+      <div class="bar fade" style="--d:.55">&copy; 2026 One Agent BD. All rights reserved.</div>
+    </div>
+    <div class="word" id="word" aria-label="One Agent BD"></div>
+  </div>
+</footer>
+<script>
+var root=document.getElementById('ft'),box=document.getElementById('box'),word=document.getElementById('word'),t='One Agent BD',h='';
+for(var i=0;i<t.length;i++){var c=t[i];h+=c===' '?'<span class="sp" style="--k:'+i+'">&nbsp;</span>':'<span style="--k:'+i+'" aria-hidden="true">'+c+'</span>'}
+word.innerHTML=h;
+box.addEventListener('pointermove',function(e){var r=box.getBoundingClientRect();box.style.setProperty('--mx',e.clientX-r.left+'px');box.style.setProperty('--my',e.clientY-r.top+'px')});
+if('IntersectionObserver' in window){new IntersectionObserver(function(e,o){if(e[0].isIntersecting){root.classList.add('in');o.disconnect()}},{threshold:.2}).observe(root)}else root.classList.add('in');
+</script>
+</body>
+</html>

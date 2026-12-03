@@ -1,0 +1,258 @@
+import React, { useEffect, useState } from 'react';
+import {
+  BookOpen,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Moon,
+  ShieldCheck,
+  ShoppingBag,
+  Sun,
+  User as UserIcon,
+  X,
+} from 'lucide-react';
+import { useApp } from '../context/AppContext';
+
+export const Navbar: React.FC = () => {
+  const { user, isAdmin, theme, toggleTheme, route, navigate, site, setAuthPromptOpen, logout } = useApp();
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [route]);
+
+  if (route.name === 'admin') return null;
+
+  const currentKey =
+    route.name === 'detail'
+      ? 'courses'
+      : route.name === 'home' || route.name === 'courses' || route.name === 'ebooks' || route.name === 'shop'
+        ? route.name
+        : '';
+
+  const navItems = [
+    { key: 'home', label: 'Home', href: '#home' },
+    { key: 'courses', label: 'Courses', href: '#courses' },
+    { key: 'ebooks', label: 'eBooks', href: '#ebooks' },
+    { key: 'shop', label: 'Shop', href: '#shop' },
+  ];
+
+  const brandName = site.sn || 'LearnBiz';
+
+  return (
+    <>
+      {site.ann?.on && site.ann?.text && (
+        <div className="bg-[var(--red)] text-white text-center text-xs sm:text-sm py-2 px-3 sm:px-4 font-medium leading-snug">
+          <div className="max-w-[1360px] mx-auto break-words">
+            {site.ann.link ? (
+              <a
+                href={site.ann.link}
+                onClick={(e) => {
+                  if (site.ann.link.startsWith('#')) {
+                    e.preventDefault();
+                    navigate(site.ann.link);
+                  }
+                }}
+                className="underline underline-offset-4 hover:opacity-90"
+              >
+                {site.ann.text}
+              </a>
+            ) : (
+              <span>{site.ann.text}</span>
+            )}
+          </div>
+        </div>
+      )}
+
+      <header className="sticky top-0 z-40 bg-[var(--card)]/95 backdrop-blur-md border-b border-[var(--line)] overflow-hidden">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[520px] h-24 rounded-full blur-2xl opacity-35"
+          style={{ background: 'radial-gradient(circle, rgba(255,59,0,0.32), rgba(255,106,43,0.08) 60%, transparent)' }}
+        />
+        <div className="max-w-[1360px] mx-auto px-3.5 sm:px-4 md:px-7 h-14 sm:h-16 md:h-[72px] flex items-center justify-between gap-2.5 sm:gap-4 md:gap-8 relative z-10">
+          {/* Zone 1: Brand Wordmark */}
+          <a
+            href="#home"
+            onClick={(e) => {
+              e.preventDefault();
+              navigate('#home');
+            }}
+            className="flex items-center gap-2 sm:gap-2.5 font-display font-bold text-lg sm:text-xl tracking-tight text-[var(--ink)] whitespace-nowrap shrink-0"
+          >
+            {site.logo ? (
+              <img src={site.logo} alt={brandName} referrerPolicy="no-referrer" className="h-6 sm:h-7 w-auto object-contain" />
+            ) : (
+              <span className="w-7 h-7 rounded-md bg-gradient-to-br from-[#ff5a1f] to-[var(--red)] text-white grid place-items-center text-sm font-bold shadow-sm">
+                {brandName.charAt(0)}
+              </span>
+            )}
+            <span>{brandName}</span>
+          </a>
+
+          {/* Zone 2: Clean Single-Line Nav Links */}
+          <nav aria-label="Primary Navigation" className="hidden md:flex items-center gap-7 text-[15px] font-medium text-[var(--mute)]">
+            {navItems.map((item) => {
+              const active = currentKey === item.key;
+              return (
+                <a
+                  key={item.key}
+                  href={item.href}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigate(item.href);
+                  }}
+                  className={`whitespace-nowrap shrink-0 py-1 transition-colors hover:text-[var(--ink)] ${
+                    active ? 'text-[var(--ink)] font-semibold border-b-2 border-[var(--red)]' : ''
+                  }`}
+                >
+                  {item.label}
+                </a>
+              );
+            })}
+            {isAdmin && (
+              <a
+                href="#admin"
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigate('#admin');
+                }}
+                className="whitespace-nowrap shrink-0 py-1 text-[var(--red)] font-semibold hover:opacity-80 transition-opacity"
+              >
+                Admin
+              </a>
+            )}
+          </nav>
+
+          {/* Zone 3: Primary Action + Mobile Toggle */}
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label="Toggle dark mode"
+              className="hidden sm:grid w-9 h-9 rounded-lg border border-[var(--line)] bg-transparent text-[var(--ink)] place-items-center hover:border-[var(--red)] transition-colors cursor-pointer"
+            >
+              {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            </button>
+
+            {user ? (
+              <button
+                type="button"
+                onClick={() => navigate('#dashboard')}
+                className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl bg-gradient-to-r from-[var(--red)] to-[#ff5c1a] hover:opacity-95 text-white text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 shadow-[0_8px_18px_-6px_rgba(255,59,0,0.55)] transition-all cursor-pointer"
+              >
+                <LayoutDashboard className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                <span>Dashboard</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setAuthPromptOpen(true)}
+                className="inline-flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-5 py-1.5 sm:py-2 rounded-xl bg-gradient-to-r from-[var(--red)] to-[#ff5c1a] hover:opacity-95 text-white text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 shadow-[0_8px_18px_-6px_rgba(255,59,0,0.55)] transition-all cursor-pointer"
+              >
+                <UserIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                <span>Login</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setMobileOpen((prev) => !prev)}
+              aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-expanded={mobileOpen}
+              className="md:hidden w-9 h-9 sm:w-10 sm:h-10 rounded-lg border border-[var(--line)] bg-[var(--bg)] text-[var(--ink)] grid place-items-center cursor-pointer"
+            >
+              {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            </button>
+          </div>
+        </div>
+
+        {/* Responsive Mobile Drawer Menu */}
+        {mobileOpen && (
+          <div className="md:hidden border-t border-[var(--line)] bg-[var(--card)] px-4 py-4 space-y-2 shadow-lg max-h-[calc(100vh-3.5rem)] overflow-y-auto">
+            <div className="grid gap-1">
+              {navItems.map((item) => {
+                const active = currentKey === item.key;
+                return (
+                  <a
+                    key={item.key}
+                    href={item.href}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      navigate(item.href);
+                    }}
+                    className={`flex items-center justify-between px-4 py-3 rounded-xl text-base font-medium transition-colors ${
+                      active
+                        ? 'bg-[var(--soft)] text-[var(--red)] font-semibold'
+                        : 'text-[var(--ink)] hover:bg-[var(--bg)]'
+                    }`}
+                  >
+                    <span>{item.label}</span>
+                    {item.key === 'courses' && <BookOpen className="w-4 h-4 opacity-70" />}
+                    {item.key === 'shop' && <ShoppingBag className="w-4 h-4 opacity-70" />}
+                  </a>
+                );
+              })}
+
+              {user && (
+                <button
+                  type="button"
+                  onClick={() => navigate('#dashboard')}
+                  className="flex items-center justify-between w-full px-4 py-3 rounded-xl text-base font-medium text-[var(--ink)] hover:bg-[var(--bg)] cursor-pointer text-left"
+                >
+                  <span>Student Dashboard</span>
+                  <LayoutDashboard className="w-4 h-4 text-[var(--red)]" />
+                </button>
+              )}
+
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => navigate('#admin')}
+                  className="flex items-center justify-between w-full px-4 py-3 rounded-xl text-base font-semibold text-[var(--red)] bg-[var(--soft)] cursor-pointer text-left"
+                >
+                  <span>Admin Panel</span>
+                  <ShieldCheck className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+
+            <div className="pt-3 mt-2 border-t border-[var(--line)] flex items-center justify-between gap-3">
+              <button
+                type="button"
+                onClick={toggleTheme}
+                className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-[var(--line)] text-sm font-medium text-[var(--ink)] cursor-pointer"
+              >
+                {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+                <span>{theme === 'dark' ? 'Light Mode' : 'Dark Mode'}</span>
+              </button>
+
+              {user ? (
+                <button
+                  type="button"
+                  onClick={logout}
+                  className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-[var(--line)] text-sm font-medium text-[var(--red)] cursor-pointer"
+                >
+                  <LogOut className="w-4 h-4" />
+                  <span>Logout</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileOpen(false);
+                    setAuthPromptOpen(true);
+                  }}
+                  className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--red)] text-white text-sm font-semibold cursor-pointer"
+                >
+                  <UserIcon className="w-4 h-4" />
+                  <span>Login / Sign Up</span>
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+      </header>
+    </>
+  );
+};

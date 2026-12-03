@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LearnBiz Academy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Sora:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f7f7f8;--card:#fff;--ink:#1c1b1a;--mute:#6a6663;--line:#e7e4e1;--red:#c4111d;--red-d:#9e0d17;--soft:#fdeceb;--sh:0 2px 10px rgba(0,0,0,.06);box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141313;--card:#1d1c1b;--ink:#f2efec;--mute:#a39e9a;--line:#2e2c2a;--red:#e04652;--red-d:#c8343f;--soft:#2b1a1b;--sh:none;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#141313;--card:#1d1c1b;--ink:#f2efec;--mute:#a39e9a;--line:#2e2c2a;--red:#e04652;--red-d:#c8343f;--soft:#2b1a1b;--sh:none;color-scheme:dark}
+html{scroll-padding-top:calc(env(safe-area-inset-top,0px) + 90px);scroll-behavior:smooth}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hind Siliguri",system-ui,sans-serif;line-height:1.6}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:30}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.wrap{max-width:1000px;margin:0 auto;padding:0 20px}
+h1,h2,h3{font-family:"Sora","Hind Siliguri",sans-serif;line-height:1.25;margin:0}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;cursor:pointer;font:600 15px "Hind Siliguri",sans-serif;padding:11px 22px;border-radius:8px;background:var(--red);color:#fff}
+.btn:hover{background:var(--red-d)}
+.btn.ghost{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.btn.sm{padding:7px 14px;font-size:14px}
+.btn.del{background:transparent;color:var(--red);border:1px solid var(--red)}
+.top{position:sticky;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:40;margin:8px auto 0;max-width:1000px;padding:0 12px}
+.nav{background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh);display:flex;align-items:center;justify-content:space-between;height:60px;padding:0 14px 0 18px;gap:12px}
+.logo{font:700 20px "Sora",sans-serif;display:flex;align-items:center;gap:8px}
+.logo i{width:26px;height:26px;background:var(--red);border-radius:6px;display:grid;place-items:center;color:#fff;font:700 14px "Sora",sans-serif;font-style:normal}
+.nav ul{display:flex;gap:24px;list-style:none;margin:0;padding:0;font-size:14px;color:var(--mute)}
+.nav ul a[aria-current]{color:var(--ink);font-weight:600}
+.r{display:flex;gap:8px;align-items:center}
+.icon{width:36px;height:36px;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:8px;cursor:pointer;display:grid;place-items:center}
+@media(max-width:700px){.nav ul{display:none}}
+.mnav{display:none;gap:6px;overflow-x:auto;padding:10px 20px 0;max-width:1000px;margin:0 auto}
+@media(max-width:700px){.mnav{display:flex}}
+.mnav a{flex:none;font-size:14px;padding:5px 12px;border:1px solid var(--line);border-radius:999px;background:var(--card)}
+.mnav a[aria-current]{background:var(--red);color:#fff;border-color:var(--red)}
+.hero{text-align:center;padding:48px 0 32px}
+.hero h1{font-size:clamp(26px,5vw,44px);font-weight:700}
+.hero h1 b{display:block;color:var(--red)}
+.hero p{color:var(--mute);max-width:56ch;margin:16px auto 24px}
+.himg{display:block;margin:0 auto 26px;width:100%;max-width:640px;aspect-ratio:16/8;object-fit:cover;border-radius:12px;border:1px solid var(--line)}
+.cta{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh);margin:32px 0 0;text-align:left}
+.stats div{padding:18px;border-right:1px solid var(--line)}
+.stats div:last-child{border:0}
+.stats b{display:block;font:600 15px "Sora","Hind Siliguri",sans-serif}
+.stats span{font-size:13px;color:var(--mute)}
+@media(max-width:700px){.stats{grid-template-columns:1fr 1fr}.stats div:nth-child(2){border-right:0}.stats div:nth-child(-n+2){border-bottom:1px solid var(--line)}}
+section{padding:40px 0}
+.sh{text-align:center;margin-bottom:24px}
+.sh h2{font-size:clamp(24px,4vw,34px)}
+.sh h2 b{color:var(--red)}
+.sh p{margin:6px 0 0;color:var(--mute);font-size:15px}
+.tabs{display:flex;gap:4px;justify-content:center;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px;width:fit-content;max-width:100%;margin:0 auto 24px}
+.tab{border:0;background:transparent;color:var(--ink);padding:6px 16px;border-radius:999px;font:500 14px "Hind Siliguri",sans-serif;cursor:pointer}
+.tab[aria-pressed="true"]{background:var(--red);color:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh);overflow:hidden;display:flex;flex-direction:column;cursor:pointer}
+.card:hover{border-color:var(--red)}
+.th{position:relative;aspect-ratio:16/9;background:#222 center/cover}
+.th span{position:absolute;left:0;right:0;bottom:0;padding:26px 14px 12px;color:#fff;font:700 17px "Sora","Hind Siliguri",sans-serif;background:linear-gradient(transparent,rgba(0,0,0,.65))}
+.body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:8px;flex:1}
+.badges{display:flex;gap:6px;flex-wrap:wrap}
+.bd{font-size:11px;font-weight:700;border-radius:4px;padding:1px 8px;background:var(--soft);color:var(--red)}
+.bd.n{background:transparent;border:1px solid var(--line);color:var(--mute)}
+.card h3{font-size:16px}
+.meta{font-size:13px;color:var(--mute)}
+.foot{display:flex;justify-content:space-between;align-items:center;margin-top:auto;padding-top:12px;border-top:1px solid var(--line)}
+.price{font:700 18px "Sora",sans-serif;color:var(--red)}
+.price s{display:block;font:400 12px "Hind Siliguri",sans-serif;color:var(--mute)}
+.empty{padding:28px;border:1px dashed var(--line);border-radius:12px;color:var(--mute);text-align:center;background:var(--card)}
+.founder{display:grid;grid-template-columns:1.2fr .8fr;gap:24px;align-items:center}
+.founder blockquote{margin:12px 0;color:var(--mute);font-size:17px;border-left:3px solid var(--red);padding-left:14px}
+.founder h2{font-size:clamp(22px,3.5vw,30px)}
+.founder img{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:12px;border:1px solid var(--line)}
+@media(max-width:700px){.founder{grid-template-columns:1fr}}
+.slider{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px}
+.slider>*{flex:none;width:270px;scroll-snap-align:start}
+.tm{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:var(--sh)}
+.tm p{margin:8px 0;font-size:14px;color:var(--mute)}
+.tm .av{display:flex;gap:10px;align-items:center;font-weight:600;font-size:14px}
+.tm .av i{width:34px;height:34px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;font-style:normal}
+.stars{color:#e0a400;letter-spacing:2px;font-size:14px}
+.faq{background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh);max-width:680px;margin:0 auto;padding:4px 20px}
+details{border-bottom:1px solid var(--line);padding:14px 0}
+details:last-child{border:0}
+summary{cursor:pointer;font-weight:600;list-style:none;display:flex;justify-content:space-between;gap:12px;font-size:15px}
+summary::after{content:"+";color:var(--red);font-size:20px;line-height:1}
+details[open] summary::after{content:"–"}
+details p{margin:8px 0 0;color:var(--mute);font-size:15px}
+.final{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--sh);text-align:center;padding:36px 20px;max-width:520px;margin:0 auto}
+.final h2{font-size:24px}.final p{color:var(--mute);margin:8px 0 18px}
+footer{background:var(--card);border-top:1px solid var(--line);padding:40px 0 24px;font-size:14px;color:var(--mute);margin-top:30px}
+.fg{display:grid;grid-template-columns:1.4fr repeat(3,1fr) 1.3fr;gap:24px}
+.fg h4{margin:0 0 10px;color:var(--ink);font:600 12px "Hind Siliguri",sans-serif;letter-spacing:.08em}
+.fg a{display:block;margin-bottom:6px}.fg a:hover{color:var(--red)}
+.soc{display:flex;gap:8px;margin-top:12px}
+.soc span{width:30px;height:30px;border:1px solid var(--line);border-radius:6px;display:grid;place-items:center;font-size:12px;color:var(--ink)}
+.copy{margin-top:24px;padding-top:16px;border-top:1px solid var(--line);text-align:center;font-size:13px}
+@media(max-width:800px){.fg{grid-template-columns:1fr 1fr}.fg>div:first-child{grid-column:1/-1}}
+.v{display:none}.v.on{display:block}
+.det{display:grid;grid-template-columns:1fr 300px;gap:24px;align-items:start;padding:24px 0}
+.det h1{font-size:clamp(24px,4vw,34px);margin:10px 0}
+.det .cover{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:12px;border:1px solid var(--line)}
+.buy{position:sticky;top:90px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh);padding:18px}
+.buy .price{font-size:28px}
+.buy ul{list-style:none;padding:0;margin:14px 0;font-size:14px;color:var(--mute);display:grid;gap:6px}
+.det h3{margin:24px 0 10px;font-size:18px}
+.ol{padding-left:0;list-style:none;display:grid;gap:8px;margin:0}
+.ol li{padding-left:22px;position:relative}
+.ol li::before{content:"✓";position:absolute;left:0;color:var(--red);font-weight:700}
+.cur{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:2px 16px}
+.cur summary{font-size:15px}
+.cur ul{margin:8px 0 0;padding:0;list-style:none;font-size:14px;color:var(--mute)}
+.cur li{padding:5px 0;border-top:1px dashed var(--line);display:flex;justify-content:space-between;gap:8px}
+@media(max-width:800px){.det{grid-template-columns:1fr}.buy{position:static}}
+.adm{padding:24px 0}
+.note{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:12px 16px;font-size:14px;margin-bottom:16px}
+.at{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+.pn{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line);font-size:14px;flex-wrap:wrap}
+.row:first-of-type{border:0}
+.fm{display:grid;gap:12px}
+.fm label{display:grid;gap:4px;font-size:13px;font-weight:600}
+.fm input,.fm textarea,.fm select{font:400 14px "Hind Siliguri",sans-serif;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%}
+.fm textarea{min-height:90px;resize:vertical}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.pv{width:120px;aspect-ratio:16/9;object-fit:cover;border-radius:6px;border:1px solid var(--line)}
+#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 20px);transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:8px;font-size:14px;z-index:60;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;text-align:center}
+#toast.on{opacity:1}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+.pg{display:grid;grid-template-columns:1fr 320px;gap:24px;align-items:start;padding-bottom:20px}
+.crumb{font-size:13px;color:var(--mute);margin:16px 0 0}.crumb a:hover{color:var(--red)}
+.mb{background:#1c1b1a;color:#fff;border-radius:12px;padding:12px 16px;display:flex;gap:20px;align-items:center;flex-wrap:wrap;margin:12px 0 20px}
+.mb .av2{width:38px;height:38px;border-radius:50%;background:var(--red);display:grid;place-items:center;font-weight:700}
+.mb small{display:block;font-size:11px;color:#a9a39e;letter-spacing:.06em}.mb b{font-size:14px;font-weight:600}
+.mb .sh2{margin-left:auto;display:flex;gap:6px;align-items:center;font-size:12px;color:#a9a39e;flex-wrap:wrap}
+.mb .sh2 a,.mb .sh2 button{border:1px solid #4a4744;background:transparent;color:#fff;border-radius:6px;padding:4px 10px;font:500 12px "Hind Siliguri",sans-serif;cursor:pointer}
+.pg h1{font-size:clamp(24px,4vw,36px);margin:10px 0 18px}
+.pg .cover{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:12px;border:1px solid var(--line)}
+.pg h3{margin:26px 0 10px;font-size:18px}
+.pg h3 b{color:var(--red)}
+.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:14px}
+.cdw{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center;margin-bottom:12px}
+.cdw div{background:var(--red);color:#fff;border-radius:8px;padding:8px 0}.cdw b{display:block;font:700 20px Sora,sans-serif}.cdw span{font-size:11px}
+.pct{font-size:12px;font-weight:700;background:var(--soft);color:var(--red);padding:2px 8px;border-radius:4px;margin-left:8px}
+.it{width:100%;border-collapse:collapse;font-size:14px;margin-top:12px}.it td{padding:8px 0;border-top:1px solid var(--line)}.it td:last-child{text-align:right;font-weight:600}
+.dk{background:#1c1b1a;color:#fff;border-radius:12px;padding:16px;margin-bottom:14px;font-size:14px}
+.dk .btn{background:#fff;color:#1c1b1a;margin-top:10px}.dk b{font-size:18px;display:block}
+.chl{margin:10px 0 0;padding:0;list-style:none;display:grid;gap:8px;font-size:14px;color:var(--mute)}
+.chl li{padding-left:18px;position:relative}.chl li::before{content:"";position:absolute;left:0;top:9px;width:7px;height:7px;border-radius:50%;background:var(--red)}
+.aut{display:flex;gap:14px;align-items:center}.aut i{width:48px;height:48px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;font:700 18px Sora,sans-serif;font-style:normal;flex:none}
+.pay{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}.pay span{border:1px solid var(--line);background:var(--card);border-radius:6px;padding:6px 12px;font-size:13px;font-weight:600}
+@media(max-width:860px){.pg{grid-template-columns:1fr}.mb .sh2{margin-left:0}}
+body.isadm .top,body.isadm .mnav,body.isadm footer{display:none}
+body.isadm{background:#f1f0ee}
+.ad{display:grid;grid-template-columns:244px 1fr;min-height:100vh}
+.as{background:#16151a;color:#cfcac6;padding:18px 12px;position:sticky;top:0;height:100vh;overflow:auto;display:flex;flex-direction:column;gap:4px}
+.as .logo{color:#fff;padding:4px 10px 16px;font-size:18px}
+.as button,.as a.back{background:transparent;border:0;color:#b9b4b0;text-align:left;padding:10px 12px;border-radius:8px;font:500 14px "Hind Siliguri",sans-serif;cursor:pointer;white-space:nowrap}
+.as button:hover{background:#24232a;color:#fff}
+.as button[aria-pressed="true"]{background:var(--red);color:#fff}
+.as .back{margin-top:auto;font-size:13px}
+.am{padding:22px 26px;min-width:0}
+.at2{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.at2 h1{font-size:22px}
+.kg{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin-bottom:16px}
+.kp{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:var(--sh)}
+.kp small{color:var(--mute);font-size:12px;display:block}
+.kp b{font:700 24px Sora,sans-serif;display:block;margin:4px 0 2px}
+.kp span{font-size:12px;color:var(--mute)}
+.g2{display:grid;grid-template-columns:1.6fr 1fr;gap:14px;margin-bottom:16px}
+.g2 .pn{margin:0}
+.tb{width:100%;border-collapse:collapse;font-size:13.5px}
+.tb th{text-align:left;color:var(--mute);font-weight:600;font-size:12px;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.tb td{padding:10px;border-bottom:1px solid var(--line);vertical-align:middle}
+.tw{overflow-x:auto}
+.pl{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px}
+.pl.paid{background:#e3f5ea;color:#13693a}.pl.pending{background:#fff3d6;color:#8a5a00}.pl.refunded{background:#e8e8f5;color:#3a3a8a}.pl.failed{background:var(--soft);color:var(--red)}
+.hb{display:flex;align-items:center;gap:8px;font-size:12px;margin:8px 0}.hb div{height:8px;background:var(--red);border-radius:4px;min-width:3px}
+.fm .ck{display:flex;align-items:center;gap:6px;font-weight:500}.fm .ck input{width:auto}
+.cks{display:flex;gap:14px;flex-wrap:wrap}
+.soc a{width:30px;height:30px;border:1px solid var(--line);border-radius:6px;display:grid;place-items:center;font-size:12px;color:var(--ink)}
+@media(max-width:860px){.ad{grid-template-columns:1fr}.as{position:static;height:auto;flex-direction:row;overflow-x:auto;padding:10px}.as .logo{display:none}.as .back{margin:0}.g2{grid-template-columns:1fr}.am{padding:16px}}
+.ct{margin:26px 0 12px;font-size:20px}.ct b{color:var(--red)}
+.mc,.mc:last-child{background:var(--card);border:1px solid var(--line);border-radius:16px;margin-bottom:12px;padding:0}
+.mc summary{display:flex;align-items:center;gap:14px;padding:14px 16px;list-style:none;cursor:pointer}
+.mc summary::after{content:none}
+.mn{flex:none;width:48px;height:48px;border-radius:12px;background:var(--soft);color:var(--red);display:grid;place-items:center;font:700 17px Sora,sans-serif}
+.mi{flex:1;min-width:0}.mi b{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font:600 16px Sora,"Hind Siliguri",sans-serif}
+.mi small{display:flex;gap:14px;align-items:center;color:var(--mute);font-size:13px;margin-top:4px;flex-wrap:wrap}
+.mi small span{display:inline-flex;gap:5px;align-items:center}
+.mbd{font:700 10px "Hind Siliguri",sans-serif;font-style:normal;letter-spacing:.04em;text-transform:uppercase;padding:2px 10px;border-radius:99px}
+.mbd0{background:#dff5ea;color:#0b6b43;border:1px solid #b8e6cf}
+.mbd1{background:linear-gradient(90deg,#ef4444,#f97316);color:#fff}
+.mbd2{background:#fde4ea;color:#be123c;border:1px solid #f9c0cf}
+.mc .chv{transition:transform .2s;flex:none;color:var(--mute)}.mc[open] .chv{transform:rotate(180deg)}
+.mc ul{list-style:none;margin:0;padding:0 16px 12px 78px;font-size:14px}
+.mc li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px dashed var(--line);color:var(--mute)}
+@media(max-width:560px){.mc ul{padding-left:16px}}
+body.isadm #annbar{display:none}
+#annbar{background:var(--red);color:#fff;text-align:center;font-size:14px;padding:8px 14px}
+#annbar a{text-decoration:underline}
+.ax{display:grid;grid-template-columns:264px 1fr;min-height:100vh;background:var(--bg)}
+.ax-s{background:#101014;color:#c9c5c1;padding:20px 14px;position:sticky;top:0;height:100vh;overflow:auto}
+.ax-s .logo{color:#fff;padding:4px 10px 6px;font-size:19px}
+.ax-g{font-size:11px;letter-spacing:.1em;color:#6f6b68;margin:20px 10px 6px;text-transform:uppercase}
+.ax-n{display:flex;align-items:center;gap:10px;width:100%;background:transparent;border:0;color:#b8b3af;padding:9px 12px;border-radius:10px;font:500 14px Sora,'Hind Siliguri',sans-serif;cursor:pointer;text-align:left;margin-bottom:2px}
+.ax-n:hover{background:#1b1b21;color:#fff}
+.ax-n[aria-current]{background:linear-gradient(90deg,var(--red),#7a0c14);color:#fff}
+.ax-n .c{margin-left:auto;background:#fff;color:#101014;font-size:11px;font-weight:700;border-radius:99px;padding:0 7px}
+.ax-m{padding:0 28px 48px;min-width:0}
+.ax-top{position:sticky;top:0;z-index:20;display:flex;gap:12px;align-items:center;padding:14px 0;background:var(--bg);border-bottom:1px solid var(--line);margin-bottom:22px}
+.ax-search{position:relative;flex:1;max-width:440px}
+.ax-search input{width:100%;padding:10px 14px 10px 40px;border-radius:12px}
+.ax-search>svg{position:absolute;left:13px;top:11px;color:var(--mute)}
+.ax-res{position:absolute;top:46px;left:0;right:0;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 34px rgba(0,0,0,.2);z-index:30;max-height:340px;overflow:auto}
+.ax-res button{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 14px;color:var(--ink);cursor:pointer;font:14px 'Hind Siliguri',sans-serif}
+.ax-h{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.ax-h h1{font:700 26px Sora,sans-serif}.ax-h p{margin:2px 0 0;color:var(--mute);font-size:14px}
+.ax-k{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin-bottom:18px}
+.ax-c{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:16px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.ax-ct{font:600 15px Sora,sans-serif;margin:0 0 12px}
+.ax-kc{position:relative;overflow:hidden;margin:0}
+.ax-kc .i{width:34px;height:34px;border-radius:10px;background:var(--soft);color:var(--red);display:grid;place-items:center;margin-bottom:10px}
+.ax-kc small{color:var(--mute);font-size:12.5px}.ax-kc b{display:block;font:700 26px Sora,sans-serif;margin:2px 0}.ax-kc span{font-size:12px;color:var(--mute)}
+.ax-kc .sp{position:absolute;right:12px;bottom:12px}
+.ax-2{display:grid;grid-template-columns:1.7fr 1fr;gap:14px;margin-bottom:16px}.ax-2 .ax-c{margin:0}
+.ax-t{width:100%;border-collapse:collapse;font-size:13.5px}
+.ax-t th{text-align:left;color:var(--mute);font-weight:600;font-size:12px;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.ax-t td{padding:11px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+.ax-t tr:last-child td{border:0}
+.ax-pr{display:flex;gap:10px;align-items:center}
+.ax-ty{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;background:var(--soft);color:var(--red);padding:2px 8px;border-radius:6px}
+.ax-bar{height:8px;background:var(--line);border-radius:99px;overflow:hidden;margin:4px 0 10px}.ax-bar i{display:block;height:100%;background:var(--red);border-radius:99px}
+.ax-bt{display:flex;justify-content:space-between;gap:8px;font-size:13px}
+.ax-tb{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.ax input:not([type=checkbox]):not([type=file]),.ax select,.ax textarea{font:14px 'Hind Siliguri',sans-serif;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+.qr{display:grid;grid-template-columns:1fr 1.6fr auto;gap:8px;margin-bottom:8px}
+.nw{white-space:nowrap}.mu{color:var(--mute)}
+.ax-pb{border:0;cursor:pointer}
+.fm .ck-l{display:flex;align-items:center;gap:8px;font-weight:500}.fm .ck-l input{width:auto}
+@media(max-width:960px){.ax{grid-template-columns:1fr}.ax-s{position:static;height:auto;display:flex;overflow-x:auto;gap:4px;padding:10px}.ax-g,.ax-s .logo{display:none}.ax-n{width:auto;white-space:nowrap}.ax-2{grid-template-columns:1fr}.ax-m{padding:0 16px 40px}.qr{grid-template-columns:1fr}}
+body{font-size:17px}
+.wrap{max-width:1360px;padding:0 28px}
+.top{max-width:none;margin:0;padding:0;top:env(safe-area-inset-top,0px)}
+.nav{border-radius:0;border-width:0 0 1px;box-shadow:none;height:72px;padding:0 max(28px,calc((100vw - 1360px)/2 + 28px))}
+.mnav{max-width:none}
+.sh h2{font-size:clamp(28px,4vw,42px)}
+.grid{grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:24px}
+.card h3{font-size:18px}.meta{font-size:14.5px}.price{font-size:21px}
+.btn{font-size:16px;padding:12px 24px}.btn.sm{padding:9px 18px;font-size:15px}
+.pg{grid-template-columns:1fr 390px;gap:32px}.pg h1{font-size:clamp(28px,4vw,44px)}
+.hx{background:var(--soft);position:relative;overflow:hidden;border-bottom:1px solid var(--line)}
+.hx-g{display:grid;grid-template-columns:1.05fr .95fr;gap:30px;align-items:center;padding:56px 28px 76px;position:relative;z-index:1}
+.hx h1{font:500 clamp(34px,5vw,60px)/1.12 Sora,'Hind Siliguri',sans-serif;margin:0}
+.hx h2{font:700 clamp(34px,5vw,60px)/1.2 Sora,'Hind Siliguri',sans-serif;margin:8px 0 0}
+.hl{display:inline-block;color:var(--red);padding:0 16px;border:2px dashed var(--red);border-radius:999px}
+.hx p{color:var(--mute);font-size:18px;max-width:52ch;margin:22px 0 26px}
+.hx .cta{justify-content:flex-start}
+.hsr{display:flex;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,.08);margin-top:36px;max-width:640px;overflow:hidden;align-items:center}
+.hsr input{flex:1;min-width:0;border:0;padding:17px 18px;font:16px 'Hind Siliguri',sans-serif;background:transparent;color:var(--ink)}
+.hsr select{border:0;border-left:1px solid var(--line);padding:0 10px;height:30px;background:transparent;color:var(--ink);font:15px 'Hind Siliguri',sans-serif;max-width:150px}
+.hsr button{margin:8px;border-radius:10px}
+.hv{position:relative;min-height:480px;display:grid;place-items:end center}
+.hv .blob{position:absolute;inset:4% 2% 2% 8%;width:90%;height:94%}.hv .blob path{fill:var(--red)}
+.hv img{position:relative;max-height:490px;max-width:100%;object-fit:contain}
+.chip{position:absolute;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 16px;box-shadow:0 8px 24px rgba(0,0,0,.14);display:flex;gap:10px;align-items:center;font-size:13px;color:var(--mute);z-index:2}
+.chip b{display:block;font:700 19px Sora,sans-serif;color:var(--ink)}
+.chip i{width:36px;height:36px;border-radius:9px;background:var(--soft);color:var(--red);display:grid;place-items:center;font-style:normal;font-weight:700}
+.cir{position:absolute;right:6%;bottom:-8px;width:150px;height:150px;border-radius:50%;background:#1c1b1a;color:#fff;display:grid;place-items:center;text-align:center;font-size:12px;letter-spacing:.06em;z-index:2;line-height:1.3}
+.cir b{display:block;font:700 28px Sora,sans-serif}
+.star{position:absolute;color:var(--red);z-index:0}
+@media(max-width:900px){.hx-g{grid-template-columns:1fr;padding:34px 20px 48px}.hv{min-height:360px}.hsr{flex-wrap:wrap}.hsr select{display:none}}
+.rvs{padding:70px 0;background:linear-gradient(180deg,var(--bg),var(--soft))}
+.pillb{display:inline-flex;gap:8px;align-items:center;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 16px;font:600 13px Sora,sans-serif;letter-spacing:.06em;color:var(--red);text-transform:uppercase}
+.pillb::before{content:'';width:8px;height:8px;border-radius:50%;background:#16a34a}
+.rvh h2{font:700 clamp(30px,4.2vw,50px)/1.2 Sora,'Hind Siliguri',sans-serif;margin:16px 0 24px;max-width:24ch}
+.rvh h2 b{color:var(--red)}
+.rvb{display:flex;gap:12px;align-items:center;margin-bottom:34px}
+.rar{width:48px;height:48px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;font-size:22px}
+.rvt{display:grid;grid-template-columns:1fr 1.25fr 1fr;gap:20px;align-items:center}
+.rc{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:24px;opacity:.5;transform:scale(.94);transition:.25s}
+.rc.on{opacity:1;transform:none;border:2px solid var(--red);box-shadow:0 18px 50px rgba(0,0,0,.12);padding:28px}
+.rc .rt{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.rc .stars{font-size:20px}
+.vb{font-size:12px;font-weight:700;color:#0b6b43;background:#e3f5ea;border:1px solid #b8e6cf;border-radius:999px;padding:3px 12px}
+.rc p{margin:0 0 18px;font-size:17px;line-height:1.7}
+.rc .ra{display:flex;gap:12px;align-items:center;padding-top:16px;border-top:1px solid var(--line)}
+.rc .ra i{width:46px;height:46px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;font:700 18px Sora,sans-serif;font-style:normal;flex:none}
+.rc .ra b{display:block}.rc .ra small{color:var(--mute)}
+@media(max-width:900px){.rvt{grid-template-columns:1fr}.rc:not(.on){display:none}}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;place-items:center;z-index:80;padding:16px}
+#modal.on{display:grid}
+.mbox{background:var(--card);color:var(--ink);border-radius:18px;padding:26px;width:100%;max-width:470px;max-height:92vh;overflow:auto;position:relative}
+.mbox h3{font-size:22px;margin-bottom:8px}
+.mbox .x{position:absolute;right:14px;top:10px;border:0;background:none;font-size:28px;color:var(--mute);cursor:pointer}
+.dh{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.thi{width:100%;aspect-ratio:16/9;object-fit:cover;display:block}
+.grid{grid-template-columns:repeat(auto-fill,minmax(min(310px,100%),1fr))}
+.pdp{padding-top:28px;align-items:start}
+.pt{margin:22px 0 6px}.pt h1{font-size:clamp(26px,3.6vw,40px);margin:10px 0 0;line-height:1.25}
+.pdp>aside{position:sticky;top:96px}
+.pg .cover{border-radius:18px}
+.pg aside .box{border-radius:18px;padding:22px}
+.pg aside .box:last-child{border-top:4px solid var(--red)}
+.pg aside .price{font-size:36px;line-height:1.1}
+.pg aside .price s{font-size:16px;margin-left:6px}
+.pg aside .btn{font-size:17px;padding:16px;letter-spacing:.06em;font-weight:700}
+.ensure{margin:10px 0 0;text-align:center;font-size:13px;color:var(--mute)}
+.pg aside .it{margin-top:16px}.pg aside .it td{padding:12px 0;font-size:15px}.pg aside .it td:first-child{color:var(--mute)}
+@media(max-width:900px){
+.wrap{padding:0 16px}
+.nav{padding:0 16px;height:60px}
+.pg{grid-template-columns:1fr;gap:0}
+.pdp>div{display:contents}
+.pdp .cover{order:-3;margin-top:4px}.pdp .pt{order:-2}.pdp>aside{order:-1;position:static;margin:18px 0 6px}
+.hx-g{padding:28px 16px 44px}
+.hx h1,.hx h2{font-size:clamp(28px,8vw,40px)}
+.hx p{font-size:16px;margin:16px 0 20px}
+.hv{min-height:300px}.hv img{max-height:300px}
+.chip{padding:7px 10px;font-size:11px}.chip b{font-size:15px}.chip i{width:28px;height:28px}
+.cir{width:96px;height:96px;font-size:9px}.cir b{font-size:20px}
+.hsr{margin-top:24px;flex-wrap:nowrap}.hsr input{padding:14px}
+.rvs{padding:44px 0}.rvb{margin-bottom:22px}
+.rc.on{padding:22px}.rc p{font-size:16px}
+.sh h2{font-size:clamp(24px,7vw,32px)}
+section{padding:30px 0}
+.founder img{max-height:420px;object-position:top}
+.final{padding:28px 16px}
+.mi b{font-size:15px}.mn{width:42px;height:42px}
+.mc summary{padding:12px}
+.ax-top{flex-wrap:wrap}.ax-search{flex:1 1 100%;max-width:none}.ax-top>span{display:none}
+}
+@media(max-width:600px){.two{grid-template-columns:1fr}.btn{padding:12px 20px}.footer,.fg{gap:18px}}
+</style>
+</head>
+<body>
+<div class="top"><div class="nav">
+  <a class="logo" href="#home"><i>L</i><span class="bn">LearnBiz</span></a>
+  <ul id="nl"><li><a href="#home">Home</a></li><li><a href="#courses">Courses</a></li><li><a href="#ebooks">eBooks</a></li><li><a href="#shop">Shop</a></li></ul>
+  <div class="r"><button class="icon" id="theme" aria-label="Toggle dark mode"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button><button class="btn sm" id="login">Login</button></div>
+</div></div>
+<div class="mnav" id="ml"><a href="#home">Home</a><a href="#courses">Courses</a><a href="#ebooks">eBooks</a><a href="#shop">Shop</a></div>
+<main id="app"></main>
+<footer><div class="wrap"><div class="fg">
+ <div><a class="logo" href="#home"><i>L</i>LearnBiz</a><p style="max-width:30ch">প্রিমিয়াম লার্নিং, উচ্চাকাঙ্ক্ষী শিক্ষার্থীদের জন্য।</p><div class="soc"><span>f</span><span>in</span><span>yt</span><span>x</span></div></div>
+ <div><h4>LEARNING</h4><a href="#courses">Courses</a><a href="#courses">Masterclass</a><a href="#ebooks">eBooks</a><a href="#shop">Digital Shop</a></div>
+ <div><h4>COMPANY</h4><a href="#home">Dashboard</a><a href="#founder">About Us</a><a href="#contact">Contact Us</a></div>
+ <div><h4>RESOURCES</h4><a href="#home">Terms and Conditions</a><a href="#home">Privacy Policy</a><a href="#home">Refund Policy</a><a href="#admin">Admin Panel</a></div>
+ <div id="fc"></div>
+</div><div class="copy">© 2026 LearnBiz Academy. সব অধিকার সংরক্ষিত।</div></div></footer>
+<div id="toast" role="status"></div>
+<script>
+var KEY="lb-v3",$=function(s){return document.querySelector(s)};
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function uri(svg){return "data:image/svg+xml;utf8,"+encodeURIComponent(svg)}
+function art(s){var P=[["#c4111d","#3a0a0e"],["#1c1b1a","#c4111d"],["#8e0f18","#f0b429"],["#2b2a29","#e04652"],["#6d0b12","#1c1b1a"]][s%5],r=(s*37)%60,b="";
+ for(var i=0;i<5;i++)b+='<rect x="'+(60+i*38)+'" y="'+(250-i*14-r/3)+'" width="22" height="'+(40+i*14)+'" rx="3"/>';
+ return uri('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="'+P[0]+'"/><stop offset="1" stop-color="'+P[1]+'"/></linearGradient></defs><rect width="640" height="360" fill="url(#g)"/><circle cx="'+(480+r)+'" cy="'+(90+r)+'" r="150" fill="#fff" opacity=".08"/><circle cx="'+(540-r)+'" cy="300" r="90" fill="#fff" opacity=".1"/><path d="M40 300L160 '+(220-r)+'L260 260L380 '+(150+r/2)+'L520 190" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="3"/><g fill="#fff" fill-opacity=".35">'+b+'</g></svg>')}
+var portrait=uri('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 500"><rect width="400" height="500" fill="#c4111d"/><path d="M0 500V380Q200 300 400 380V500z" fill="#1c1b1a"/><circle cx="200" cy="200" r="80" fill="#e9e4df"/><path d="M110 500Q110 340 200 330Q290 340 290 500z" fill="#2b2a29"/></svg>');
+function mods(a){return a.map(function(m){return {t:m[0],l:m[1]}})}
+var DEF={items:[
+ {id:1,type:"course",title:"ই-কমার্স স্টার্টার কোর্স",desc:"প্রোডাক্ট রিসার্চ থেকে প্রথম অর্ডার পর্যন্ত ধাপে ধাপে রেকর্ডেড কোর্স। (নমুনা বিবরণ, অ্যাডমিন থেকে বদলান)",price:1999,old:3499,badges:"FULL COURSE, RECORDED",who:"আপনার নাম",out:["প্রোডাক্ট রিসার্চের পদ্ধতি","সাপ্লায়ার যাচাই করা","প্রথম অ্যাড ক্যাম্পেইন সাজানো"],m:mods([["মডিউল ১: ভিত্তি",["কোর্স পরিচিতি","মার্কেট বোঝা","প্রোডাক্ট বাছাই"]],["মডিউল ২: সেটআপ",["স্টোর তৈরি","পেমেন্ট ও ডেলিভারি"]]]),pub:1},
+ {id:2,type:"course",title:"ডিজিটাল মার্কেটিং বেসিক",desc:"কনটেন্ট, অ্যাড ও অ্যানালিটিক্সের মূল ধারণা। (নমুনা বিবরণ)",price:2499,old:null,badges:"FULL COURSE, RECORDED",who:"আপনার নাম",out:["কনটেন্ট প্ল্যান করা","ফেসবুক অ্যাডের বেসিক","রেজাল্ট মাপা"],m:mods([["মডিউল ১: পরিচিতি",["মার্কেটিং ফানেল","টার্গেট অডিয়েন্স"]],["মডিউল ২: অ্যাড",["অ্যাড অ্যাকাউন্ট","বাজেট ও রেজাল্ট"]]]),pub:1},
+ {id:3,type:"master",title:"মার্কেটিং মাস্টারক্লাস",desc:"লাইভ সেশনের রেকর্ডিং ও প্র্যাক্টিক্যাল কেস আলোচনা। (নমুনা বিবরণ)",price:2999,old:null,badges:"MASTERCLASS, LIVE RECORDED",who:"আপনার নাম",out:["লাইভ কেস স্টাডি","প্রশ্নোত্তর সেশন"],m:mods([["সেশন ১",["স্ট্র্যাটেজি","কেস আলোচনা"]],["সেশন ২",["প্রশ্নোত্তর"]]]),pub:1},
+ {id:4,type:"ebook",title:"৬০ দিনের অ্যাকশন ওয়ার্কবুক",desc:"প্রতিদিনের কাজের তালিকাসহ প্র্যাক্টিক্যাল PDF গাইড। (নমুনা বিবরণ)",price:499,old:999,badges:"PDF DOWNLOAD",who:"আপনার নাম",out:["৬০ দিনের রুটিন","চেকলিস্ট ও টেমপ্লেট"],m:[],pub:1},
+ {id:5,type:"ebook",title:"সাপ্লায়ার চেকলিস্ট গাইড",desc:"সাপ্লায়ার যাচাইয়ের ধাপগুলো এক জায়গায়। (নমুনা বিবরণ)",price:299,old:null,badges:"PDF DOWNLOAD",who:"আপনার নাম",out:["যাচাইয়ের ১০ ধাপ","প্রশ্নের তালিকা"],m:[],pub:1},
+ {id:6,type:"template",title:"বিজনেস প্ল্যান টেমপ্লেট",desc:"এডিট করার উপযোগী ডকুমেন্ট সেট। (নমুনা বিবরণ)",price:349,old:null,badges:"ZIP FILE",who:"আপনার নাম",out:["এডিটযোগ্য ফাইল","উদাহরণসহ"],m:[],pub:1}],
+ tm:[{n:"স্টুডেন্ট এক",t:"নমুনা রিভিউ: কোর্সের ধাপগুলো সহজে বুঝতে পেরেছি।"},{n:"স্টুডেন্ট দুই",t:"নমুনা রিভিউ: ওয়ার্কবুক দেখে নিয়মিত কাজ করা সহজ হয়েছে।"},{n:"স্টুডেন্ট তিন",t:"নমুনা রিভিউ: মোবাইলে দ্রুত চলে, তাই সুবিধা।"}],
+ s:{h1:"প্র্যাক্টিক্যাল স্কিল আর গাইডলাইনে শুরু হোক",h2:"আপনার পরবর্তী ধাপ",hp:"থিওরির বদলে কাজ শেখান। রেকর্ডেড কোর্স, eBook আর রিসোর্স এক জায়গায়।",fn:"প্রতিষ্ঠাতার নাম, পদবি",fm:"এখানে প্রতিষ্ঠাতার নিজের লেখা বার্তা বসবে। অ্যাডমিন প্যানেলের Content অংশ থেকে বদলানো যাবে।",ph:"+880 1XXX-XXXXXX",em:"hello@example.com",ad:"আপনার ঠিকানা, ঢাকা",himg:"",fimg:""}};
+var D;try{D=JSON.parse(localStorage.getItem(KEY))}catch(e){}if(!D||!D.items)D=JSON.parse(JSON.stringify(DEF));
+function save(){try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){toast("সেভ হয়নি: ছবি খুব বড় হতে পারে")}}
+function toast(m){var t=$("#toast");t.textContent=m;t.className="on";clearTimeout(toast.h);toast.h=setTimeout(function(){t.className=""},3200)}
+var tk=function(x){return "৳"+Number(x).toLocaleString("en-US")};
+function img(i){return i.img||art(i.id)}
+function card(i){var b=String(i.badges||"").split(",").filter(Boolean).map(function(x,k){return '<span class="bd'+(k?' n':'')+'">'+esc(x.trim())+'</span>'}).join("");
+ return '<article class="card" tabindex="0" role="link" data-go="c/'+i.id+'"><div class="th" style="background-image:url(\''+img(i)+'\')"><span>'+esc(i.title)+'</span></div><div class="body"><div class="badges">'+b+'</div><h3>'+esc(i.title)+'</h3><div class="meta">'+esc(i.desc.slice(0,70))+'…</div><div class="foot"><div class="price">'+(i.old?'<s>'+tk(i.old)+'</s>':'')+tk(i.price)+'</div><span class="btn sm">'+(i.type==="course"||i.type==="master"?"Enroll":"Get eBook")+'</span></div></div></article>'}
+function pub(f){return D.items.filter(function(i){return i.pub&&(!f||f.indexOf(i.type)>-1)})}
+function grid(l){return '<div class="grid">'+(l.length?l.map(card).join(""):'<div class="empty" style="grid-column:1/-1">এই বিভাগে এখনো কিছু যোগ হয়নি।</div>')+'</div>'}
+var FQ=[["কোর্স কেনার পর কীভাবে অ্যাক্সেস পাব?","পেমেন্ট ভেরিফাই হলে কোর্স আপনার ড্যাশবোর্ডে যোগ হয়।"],["কোর্সের ভ্যালিডিটি কতদিন?","প্রতিটি কোর্সের পেজে উল্লেখ থাকবে।"],["Refund পলিসি কী?","Refund Policy পেজে বিস্তারিত থাকবে।"],["কোন কোন পেমেন্ট মাধ্যম চলবে?","bKash, Nagad, Rocket, Visa, Mastercard (গেটওয়ে চালু হলে)।"],["eBook কীভাবে ডাউনলোড করব?","কেনার পর ড্যাশবোর্ড থেকে সীমিত-সময়ের নিরাপদ লিংকে।"]];
+var tab="all";
+function home(){var s=D.s;
+ return '<div class="wrap hero"><h1>'+esc(s.h1)+'<b>'+esc(s.h2)+'</b></h1><p>'+esc(s.hp)+'</p><img class="himg" alt="" src="'+(s.himg||art(7))+'"><div class="cta"><a class="btn" href="#programs">প্রোগ্রাম দেখুন</a><a class="btn ghost" href="#founder">আমাদের সম্পর্কে</a></div><div class="stats"><div><b>ভেরিফাইড পেমেন্ট</b><span>সার্ভারে যাচাইয়ের পর অ্যাক্সেস</span></div><div><b>সুরক্ষিত ভিডিও</b><span>সীমিত-সময়ের লিংক</span></div><div><b>প্রোগ্রেস সেভ</b><span>লগআউটের পরও থাকে</span></div><div><b>মোবাইল-ফ্রেন্ডলি</b><span>কম গতির নেটেও দ্রুত</span></div></div></div>'
+ +'<section id="programs"><div class="wrap"><div class="sh"><h2>সকল <b>প্রোগ্রাম</b></h2></div><div class="tabs">'+[["all","সব"],["course","Courses"],["master","Masterclass"],["ebook","eBooks"],["template","Templates"]].map(function(t){return '<button class="tab" data-tab="'+t[0]+'" aria-pressed="'+(tab===t[0])+'">'+t[1]+'</button>'}).join("")+'</div><div id="hg">'+grid(pub(tab==="all"?null:[tab]))+'</div></div></section>'
+ +'<section id="founder"><div class="wrap founder"><div><span class="bd">প্রতিষ্ঠাতার বার্তা</span><h2 style="margin-top:10px">প্রতিষ্ঠাতার কথা</h2><blockquote>'+esc(s.fm)+'</blockquote><b>'+esc(s.fn)+'</b></div><img alt="" src="'+(s.fimg||portrait)+'"></div></section>'
+ +'<section><div class="wrap"><div class="sh"><h2>স্টুডেন্টদের <b>ফিডব্যাক</b></h2></div><div class="slider">'+(D.tm.length?D.tm.map(function(t){return '<div class="tm"><div class="stars">★★★★★</div><p>'+esc(t.t)+'</p><div class="av"><i>'+esc(t.n.charAt(0))+'</i>'+esc(t.n)+'</div></div>'}).join(""):'<div class="empty">কোনো ফিডব্যাক নেই</div>')+'</div></div></section>'
+ +'<section><div class="wrap"><div class="sh"><h2>প্রায়শই জিজ্ঞাসিত <b>প্রশ্ন</b></h2></div><div class="faq">'+FQ.map(function(q){return '<details><summary>'+q[0]+'</summary><p>'+q[1]+'</p></details>'}).join("")+'</div></div></section>'
+ +'<section id="contact"><div class="wrap"><div class="final"><h2>শুরু করতে প্রস্তুত?</h2><p>আজই আপনার প্রথম কোর্স বেছে নিন।</p><a class="btn" href="#courses">কোর্স দেখুন</a></div></div></section>'}
+function list(t,sub,f){return '<div class="wrap"><section><div class="sh"><h2>'+t+'</h2><p>'+sub+'</p></div>'+grid(pub(f))+'</section></div>'}
+function safeUrl(u){return /^https?:\/\//.test(u||"")?u:""}
+function cp(t){try{navigator.clipboard.writeText(t)}catch(e){}toast("কপি হয়েছে")}
+function tick(){var e=$("#cd");if(!e)return;var t=Math.max(0,+e.dataset.end-Date.now()),o=[];[864e5,36e5,6e4,1e3].forEach(function(u){o.push(String(Math.floor(t/u)).padStart(2,"0"));t%=u});e.innerHTML=["দিন","ঘণ্টা","মিনিট","সেকেন্ড"].map(function(l,k){return '<div><b>'+o[k]+'</b><span>'+l+'</span></div>'}).join("")}
+setInterval(tick,1000);
+function ext(u,label,cls){u=safeUrl(u);return u?'<a class="btn sm '+cls+'" href="'+esc(u)+'" target="_blank" rel="noopener">'+label+'</a>':'<button class="btn sm '+cls+'" onclick="toast(\'লিংক এখনো যোগ করা হয়নি (অ্যাডমিন > সাইট কনটেন্ট)\')">'+label+'</button>'}
+function detail(id){var i=D.items.filter(function(x){return x.id==id})[0];if(!i)return detailOld(id);
+ var course=i.type==="course"||i.type==="master",s=D.s,n=i.m.length,ls=i.m.reduce(function(a,m){return a+m.l.length},0),link=encodeURIComponent(location.href.split("#")[0]+"#c/"+i.id),
+  pct=i.old&&i.old>i.price?Math.round((1-i.price/i.old)*100):0,live=i.end&&i.end>Date.now(),
+  tl={course:"Course",master:"Masterclass",ebook:"eBook",template:"Template"}[i.type],fmt=i.fmt||{course:"Recorded Course",master:"Masterclass",ebook:"Web Read / PDF",template:"ZIP File"}[i.type],
+  rel=pub([i.type]).filter(function(x){return x.id!==i.id}).slice(0,3),sec=""+(i.who||"");
+ return '<div class="wrap"><div class="crumb"><a href="#home">Home</a> / <a href="#'+(course?"courses":i.type==="ebook"?"ebooks":"shop")+'">'+tl+'</a> / '+esc(i.title)+'</div>'
+ +'<div class="mb"><div class="av2">'+esc((sec||"L").charAt(0))+'</div><div><small>AUTHOR</small><b>'+esc(sec||"—")+'</b></div><div><small>LEVEL</small><b>'+esc(i.level||"সব লেভেল")+'</b></div><div><small>'+(course?"CONTENT":"SIZE")+'</small><b>'+esc(i.size||(course?ls+" লেসন":"—"))+'</b></div><div><small>LANGUAGE</small><b>'+esc(i.lang||"বাংলা")+'</b></div><div class="sh2">শেয়ার <button data-t="'+esc(location.href)+'" onclick="cp(this.dataset.t)">লিংক কপি</button><a target="_blank" rel="noopener" href="https://www.facebook.com/sharer/sharer.php?u='+link+'">Facebook</a><a target="_blank" rel="noopener" href="https://wa.me/?text='+link+'">WhatsApp</a></div></div></div>'
+ +'<div class="wrap pg"><div><span class="bd">'+tl.toUpperCase()+'</span><h1>'+esc(i.title)+'</h1><img class="cover" alt="" src="'+img(i)+'">'
+ +'<h3>'+(course?"কোর্স":"এই "+tl)+' সম্পর্কে</h3>'+String(i.desc).split("\n").map(function(p){return '<p>'+esc(p)+'</p>'}).join("")
+ +'<div class="box" style="margin-top:18px"><b>যা পাবেন</b><ul class="ol" style="margin-top:10px">'+i.out.map(function(o){return '<li>'+esc(o)+'</li>'}).join("")+'</ul></div>'
+ +(n?'<h3>কোর্স <b>কারিকুলাম</b></h3><div class="cur">'+i.m.map(function(m,k){return '<details'+(k?'':' open')+'><summary>'+esc(m.t)+'</summary><ul>'+m.l.map(function(l,j){return '<li>'+esc(l)+'<span>'+(k===0&&j===0?'প্রিভিউ':'লক করা')+'</span></li>'}).join("")+'</ul></details>'}).join("")+'</div>':'')
+ +'<h3>Frequently Asked <b>Questions</b></h3><div class="faq" style="max-width:none">'+FQ.slice(0,4).map(function(q){return '<details><summary>'+q[0]+'</summary><p>'+q[1]+'</p></details>'}).join("")+'</div>'
+ +'<h3>Meet the <b>Author</b></h3><div class="box aut"><i>'+esc((sec||"L").charAt(0))+'</i><div><b>'+esc(sec||"লেখক")+'</b><div class="meta">'+esc(i.bio||"লেখক বা প্রশিক্ষকের পরিচিতি এখানে বসবে (অ্যাডমিন > এডিট)।")+'</div></div></div></div>'
+ +'<aside>'+(live?'<div class="box"><b style="font-size:14px">অফার শেষ হবে</b><div class="cdw" id="cd" data-end="'+i.end+'" style="margin-top:8px"></div></div>':'')
+ +'<div class="box"><div class="price" style="font-size:30px">'+tk(i.price)+(i.old?' <s style="display:inline;font-size:14px">'+tk(i.old)+'</s>':'')+(pct?'<span class="pct">'+pct+'% ছাড়</span>':'')+'</div><button class="btn" style="width:100%;margin-top:12px" data-buy="'+i.id+'">'+(course?"এখনই ভর্তি হন":"Buy Now")+'</button>'
+ +'<table class="it"><tr><td>ফরম্যাট</td><td>'+esc(fmt)+'</td></tr><tr><td>লেভেল</td><td>'+esc(i.level||"সব লেভেল")+'</td></tr>'+(n?'<tr><td>মডিউল / লেসন</td><td>'+n+' / '+ls+'</td></tr>':'')+'<tr><td>ভাষা</td><td>'+esc(i.lang||"বাংলা")+'</td></tr></table></div>'
+ +'<div class="box"><b>'+(n?"মডিউলসমূহ":"এই "+tl+"-এ যা থাকছে")+'</b><ul class="chl">'+(n?i.m.map(function(m){return '<li>'+esc(m.t)+'</li>'}):i.out.map(function(o){return '<li>'+esc(o)+'</li>'})).join("")+'</ul></div>'
+ +'<div class="dk">Student Helpline<b>'+esc(s.ph)+'</b><button class="btn sm" data-t="'+esc(s.ph)+'" onclick="cp(this.dataset.t)">Copy</button></div>'
+ +'<div class="box"><b>How To Purchase</b><div style="margin-top:10px">'+ext(s.howto,"Watch Now","ghost")+'</div></div>'
+ +'<div class="box"><b>Join Our Community</b><div style="margin-top:10px">'+ext(s.comm,"Join the community","ghost")+'</div></div></aside></div>'
+ +'<div class="wrap"><section><div class="sh"><h2>স্টুডেন্টদের <b>ফিডব্যাক</b></h2></div><div class="slider">'+D.tm.map(function(t){return '<div class="tm"><div class="stars">★★★★★</div><p>'+esc(t.t)+'</p><div class="av"><i>'+esc(t.n.charAt(0))+'</i>'+esc(t.n)+'</div></div>'}).join("")+'</div></section>'
+ +(rel.length?'<section><div class="sh"><h2>সম্পর্কিত <b>প্রোগ্রাম</b></h2></div>'+grid(rel)+'</section>':'')
+ +'<div class="sh" style="margin-bottom:14px"><p>সমর্থিত পেমেন্ট মাধ্যম (গেটওয়ে চালু হলে)</p></div><div class="pay"><span>bKash</span><span>Nagad</span><span>Rocket</span><span>Visa</span><span>Mastercard</span></div></div>'}
+function detailOld(id){var i=D.items.filter(function(x){return x.id==id})[0];if(!i)return '<div class="wrap"><div class="empty" style="margin:40px 0">পাওয়া যায়নি। <a href="#courses" style="color:var(--red)">কোর্সে ফিরুন</a></div></div>';
+ var n=i.m.length,ls=i.m.reduce(function(a,m){return a+m.l.length},0),rel=pub([i.type]).filter(function(x){return x.id!==i.id}).slice(0,3),course=i.type==="course"||i.type==="master";
+ return '<div class="wrap det"><div><a href="#'+(course?"courses":i.type==="ebook"?"ebooks":"shop")+'" style="color:var(--mute);font-size:14px">← ফিরে যান</a><h1>'+esc(i.title)+'</h1><img class="cover" alt="" src="'+img(i)+'"><h3>বিবরণ</h3><p>'+esc(i.desc)+'</p><h3>যা শিখবেন</h3><ul class="ol">'+i.out.map(function(o){return '<li>'+esc(o)+'</li>'}).join("")+'</ul>'
+ +(n?'<h3>কোর্স কারিকুলাম</h3><div class="cur">'+i.m.map(function(m,k){return '<details'+(k?'':' open')+'><summary>'+esc(m.t)+'</summary><ul>'+m.l.map(function(l,j){return '<li>'+esc(l)+'<span>'+(k===0&&j===0?'প্রিভিউ':'লক করা')+'</span></li>'}).join("")+'</ul></details>'}).join("")+'</div>':'')
+ +'<h3>প্রশ্নোত্তর</h3><div class="faq" style="max-width:none">'+FQ.slice(0,3).map(function(q){return '<details><summary>'+q[0]+'</summary><p>'+q[1]+'</p></details>'}).join("")+'</div></div>'
+ +'<aside><div class="buy"><div class="price">'+(i.old?'<s>'+tk(i.old)+'</s>':'')+tk(i.price)+'</div><ul>'+(n?'<li>'+n+'টি মডিউল</li><li>'+ls+'টি লেসন</li>':'<li>ডিজিটাল ডাউনলোড</li>')+'<li>প্রশিক্ষক/লেখক: '+esc(i.who)+'</li></ul><button class="btn" style="width:100%" data-buy="'+i.id+'">'+(course?"এখনই ভর্তি হন":"এখনই কিনুন")+'</button></div></aside></div>'
+ +(rel.length?'<div class="wrap"><section><div class="sh"><h2>সম্পর্কিত <b>প্রোগ্রাম</b></h2></div>'+grid(rel)+'</section></div>':'')}
+var ed=null,at="items";
+function admin(){var h='<div class="wrap adm"><h1 style="font-size:28px;margin-bottom:12px">অ্যাডমিন প্যানেল</h1><div class="note">ডেমো মোড: পরিবর্তন শুধু এই ব্রাউজারে সেভ হয় এবং অন্য কেউ দেখবে না। আসল লগইন-সুরক্ষা, শেয়ার্ড ডাটাবেস, অর্ডার ও ইউজার ম্যানেজমেন্ট Supabase ব্যাকএন্ড যুক্ত হলে কাজ করবে।</div><div class="at">'+[["items","কোর্স ও প্রোডাক্ট"],["tm","রিভিউ"],["s","সাইট কনটেন্ট"]].map(function(t){return '<button class="tab btn ghost sm" data-at="'+t[0]+'" aria-pressed="'+(at===t[0])+'">'+t[1]+'</button>'}).join("")+'</div>';
+ if(at==="items"){h+=ed?form():'<div class="pn"><div class="row"><b>মোট '+D.items.length+'টি</b><button class="btn sm" data-new>+ নতুন যোগ করুন</button></div>'+D.items.map(function(i){return '<div class="row"><span style="display:flex;gap:10px;align-items:center"><img class="pv" alt="" src="'+img(i)+'"><span>'+esc(i.title)+'<br><small style="color:var(--mute)">'+i.type+' · '+tk(i.price)+' · '+(i.pub?"প্রকাশিত":"ড্রাফট")+'</small></span></span><span style="display:flex;gap:6px"><button class="btn ghost sm" data-edit="'+i.id+'">এডিট</button><button class="btn del sm" data-rm="'+i.id+'">মুছুন</button></span></div>'}).join("")+'</div>'}
+ if(at==="tm"){h+='<div class="pn"><form class="fm" id="tf"><div class="two"><label>নাম<input name="n" required></label><label>রিভিউ<input name="t" required></label></div><button class="btn sm" style="width:fit-content">রিভিউ যোগ করুন</button></form>'+D.tm.map(function(t,k){return '<div class="row"><span>'+esc(t.n)+': '+esc(t.t)+'</span><button class="btn del sm" data-rt="'+k+'">মুছুন</button></div>'}).join("")+'</div>'}
+ if(at==="s"){var s=D.s;h+='<div class="pn"><form class="fm" id="sf">'+[["h1","হিরো হেডলাইন (প্রথম লাইন)"],["h2","হিরো হেডলাইন (লাল লাইন)"],["hp","হিরো বর্ণনা"],["fn","প্রতিষ্ঠাতার নাম ও পদবি"],["fm","প্রতিষ্ঠাতার বার্তা"],["ph","ফোন"],["em","ইমেইল"],["ad","ঠিকানা"],["howto","কীভাবে কিনবেন ভিডিও লিংক (https://...)"],["comm","কমিউনিটি গ্রুপ লিংক (https://...)"]].map(function(f){return '<label>'+f[1]+'<input name="'+f[0]+'" value="'+esc(s[f[0]])+'"></label>'}).join("")+'<label>হিরো ছবি<input type="file" accept="image/*" name="himg"></label><label>প্রতিষ্ঠাতার ছবি<input type="file" accept="image/*" name="fimg"></label><button class="btn sm" style="width:fit-content">সেভ করুন</button></form></div><button class="btn del sm" data-reset>সব ডিফল্টে ফেরান</button>'}
+ return h+'</div>'}
+function form(){var i=ed;return '<div class="pn"><form class="fm" id="pf"><div class="two"><label>ধরন<select name="type">'+["course","master","ebook","template"].map(function(t){return '<option'+(i.type===t?' selected':'')+'>'+t+'</option>'}).join("")+'</select></label><label>নাম<input name="title" required value="'+esc(i.title)+'"></label></div><label>বিবরণ<textarea name="desc">'+esc(i.desc)+'</textarea></label><div class="two"><label>দাম (৳)<input type="number" min="0" name="price" required value="'+i.price+'"></label><label>আগের দাম (ঐচ্ছিক)<input type="number" min="0" name="old" value="'+(i.old||"")+'"></label></div><div class="two"><label>ব্যাজ (কমা দিয়ে)<input name="badges" value="'+esc(i.badges)+'"></label><label>প্রশিক্ষক/লেখক<input name="who" value="'+esc(i.who)+'"></label></div><div class="two"><label>লেভেল<input name="level" value="'+esc(i.level||"")+'" placeholder="যেমন: শুরুর জন্য"></label><label>সাইজ (পৃষ্ঠা/ঘণ্টা)<input name="size" value="'+esc(i.size||"")+'" placeholder="যেমন: ২১২ পৃষ্ঠা"></label></div><div class="two"><label>ভাষা<input name="lang" value="'+esc(i.lang||"")+'" placeholder="বাংলা"></label><label>অফার শেষ হবে (ঐচ্ছিক, কাউন্টডাউন চালু হবে)<input type="datetime-local" name="end" value="'+(i.end?new Date(i.end-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16):"")+'"></label></div><label>লেখক/প্রশিক্ষকের পরিচিতি<textarea name="bio">'+esc(i.bio||"")+'</textarea></label><label>যা শিখবেন (প্রতি লাইনে একটি)<textarea name="out">'+esc(i.out.join("\n"))+'</textarea></label><label>কারিকুলাম (মডিউল # দিয়ে শুরু, নিচে লেসন)<textarea name="m">'+esc(i.m.map(function(m){return "# "+m.t+"\n"+m.l.join("\n")}).join("\n"))+'</textarea></label><label>থাম্বনেইল ছবি<input type="file" accept="image/*" name="img"></label><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="pub" style="width:auto"'+(i.pub?' checked':'')+'> প্রকাশিত</label><div style="display:flex;gap:8px"><button class="btn sm">সেভ করুন</button><button type="button" class="btn ghost sm" data-cancel>বাতিল</button></div></form></div>'}
+function shrink(file,cb){if(!file)return cb(null);var r=new FileReader();r.onload=function(){var im=new Image();im.onload=function(){var w=Math.min(800,im.width),c=document.createElement("canvas");c.width=w;c.height=im.height*w/im.width;c.getContext("2d").drawImage(im,0,0,c.width,c.height);cb(c.toDataURL("image/jpeg",.78))};im.src=r.result};r.readAsDataURL(file)}
+function render(){var h=location.hash.slice(1)||"home",v;
+ if(h.indexOf("c/")===0)v=detail(h.slice(2));else if(h==="courses")v=list("আমাদের <b>কোর্স</b>","কোর্স ও মাস্টারক্লাস",["course","master"]);else if(h==="ebooks")v=list("প্রিমিয়াম <b>eBooks</b>","ড্যাশবোর্ডে পড়ুন বা ডাউনলোড করুন",["ebook"]);else if(h==="shop")v=list("ডিজিটাল <b>শপ</b>","টেমপ্লেট ও রিসোর্স",["template"]);else if(h==="admin")v=admin();else v=home();
+ $("#app").innerHTML=v;var k=["courses","ebooks","shop"].indexOf(h)>-1?h:(h.indexOf("c/")===0?"courses":h==="home"||!h?"home":"");
+ document.querySelectorAll("#nl a,#ml a").forEach(function(a){a.getAttribute("href")==="#"+k?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current")});
+ $("#fc").innerHTML='<h4>CONTACT</h4><div>'+esc(D.s.ph)+'</div><div>'+esc(D.s.em)+'</div><div>'+esc(D.s.ad)+'</div>'}
+function nav(){var h=location.hash.slice(1);if(["programs","founder","contact"].indexOf(h)>-1){if(!$("#hg"))location.hash="#home";setTimeout(function(){var e=document.getElementById(h);e&&e.scrollIntoView()},30);return}render();window.scrollTo(0,0)}
+addEventListener("hashchange",nav);
+document.addEventListener("click",function(e){var t=e.target,x;
+ if(x=t.closest("[data-go]")){location.hash="#"+x.dataset.go;return}
+ if(x=t.closest("[data-tab]")){tab=x.dataset.tab;render();return}
+ if(x=t.closest("[data-buy]")){toast("পেমেন্ট গেটওয়ে এখনো যুক্ত হয়নি। ব্যাকএন্ড বিল্ডে SSLCommerz/aamarPay যুক্ত হবে।");return}
+ if(x=t.closest("[data-at]")){at=x.dataset.at;ed=null;render();return}
+ if(t.closest("[data-new]")){ed={id:Date.now()%1e6,type:"course",title:"",desc:"",price:0,old:null,badges:"",who:"",out:[],m:[],pub:0,fresh:1};render();return}
+ if(x=t.closest("[data-edit]")){ed=JSON.parse(JSON.stringify(D.items.filter(function(i){return i.id==x.dataset.edit})[0]));render();return}
+ if(t.closest("[data-cancel]")){ed=null;render();return}
+ if(x=t.closest("[data-rm]")){if(confirm("মুছে ফেলবেন?")){D.items=D.items.filter(function(i){return i.id!=x.dataset.rm});save();render()}return}
+ if(x=t.closest("[data-rt]")){D.tm.splice(+x.dataset.rt,1);save();render();return}
+ if(t.closest("[data-reset]")){if(confirm("সব ডিফল্টে ফিরবে")){localStorage.removeItem(KEY);D=JSON.parse(JSON.stringify(DEF));render()}}});
+document.addEventListener("keydown",function(e){if(e.key==="Enter"&&e.target.dataset&&e.target.dataset.go)location.hash="#"+e.target.dataset.go});
+document.addEventListener("submit",function(e){e.preventDefault();var f=e.target,d=new FormData(f);
+ if(f.id==="pf"){shrink(d.get("img").size?d.get("img"):null,function(u){var i=ed;i.type=d.get("type");i.title=d.get("title");i.desc=d.get("desc");i.price=+d.get("price")||0;i.old=+d.get("old")||null;i.badges=d.get("badges");i.who=d.get("who");i.out=String(d.get("out")).split("\n").map(function(x){return x.trim()}).filter(Boolean);i.pub=d.get("pub")?1:0;i.level=d.get("level");i.size=d.get("size");i.lang=d.get("lang");i.bio=d.get("bio");i.end=d.get("end")?new Date(d.get("end")).getTime():null;
+  var m=[];String(d.get("m")).split("\n").forEach(function(l){l=l.trim();if(!l)return;if(l[0]==="#")m.push({t:l.replace(/^#\s*/,""),l:[]});else{if(!m.length)m.push({t:"মডিউল ১",l:[]});m[m.length-1].l.push(l)}});i.m=m;if(u)i.img=u;delete i.fresh;
+  var k=D.items.findIndex(function(x){return x.id===i.id});k>-1?D.items[k]=i:D.items.push(i);save();ed=null;render();toast("সেভ হয়েছে")})}
+ if(f.id==="tf"){D.tm.push({n:d.get("n"),t:d.get("t")});save();render()}
+ if(f.id==="sf"){["h1","h2","hp","fn","fm","ph","em","ad","howto","comm"].forEach(function(k){D.s[k]=d.get(k)});shrink(d.get("himg").size?d.get("himg"):null,function(a){if(a)D.s.himg=a;shrink(d.get("fimg").size?d.get("fimg"):null,function(b){if(b)D.s.fimg=b;save();render();toast("সেভ হয়েছে")})})}});
+$("#login").onclick=function(){toast("লগইন সিস্টেম ব্যাকএন্ড (Supabase Auth) যুক্ত হলে চালু হবে।")};
+var root=document.documentElement;try{var th=localStorage.getItem("lb-theme");if(th)root.setAttribute("data-theme",th)}catch(e){}
+$("#theme").onclick=function(){var d=root.getAttribute("data-theme")==="dark"||(!root.getAttribute("data-theme")&&matchMedia("(prefers-color-scheme: dark)").matches),n=d?"light":"dark";root.setAttribute("data-theme",n);try{localStorage.setItem("lb-theme",n)}catch(e){}};
+nav();
+</script>
+<script>
+(function(){
+var $$=function(s){return document.querySelectorAll(s)},E=esc,oq="",os="",sq="";
+var IP='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M10 8.5l5 3.5-5 3.5z"/></svg>',CL='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',CH='<svg class="chv" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>';
+function nm(i){i.m=(i.m||[]).map(function(m){return {t:m.t,b:m.b||"",l:(m.l||[]).map(function(l){return typeof l==="string"?{t:l,d:0}:l})}});i.sec=i.sec||{};return i}
+function fix(){D.orders=D.orders||[];D.st=D.st||[];D.cp=D.cp||[];D.ex=D.ex||[];D.log=D.log||[];D.s=Object.assign({sn:"LearnBiz",cur:"৳",fee:0,color:"",seo:"",fb:"",ig:"",yt:"",tt:"",logo:""},D.s);D.items.forEach(nm);
+ if(!D.v4){D.v4=1;D.items.forEach(function(i){if(i.id<=3)i.m.forEach(function(m,k){m.l.forEach(function(l,j){if(!l.d)l.d=[18,25,32,14][(k+j)%4]});if(i.id===1&&!m.b)m.b=k===0?"BASIC TO ADVANCED":"MOST POWERFUL"})});save()}
+ if(D.fq)FQ=D.fq}
+fix();at="dash";
+window.tk=function(x){return (D.s.cur||"৳")+Number(x).toLocaleString("en-US")};
+window.cp=function(t){var ok=false;try{var a=document.createElement("textarea");a.value=t;a.style.cssText="position:fixed;opacity:0";document.body.appendChild(a);a.select();ok=document.execCommand("copy");a.remove()}catch(e){}
+ if(!ok&&navigator.clipboard){navigator.clipboard.writeText(t).then(function(){toast("কপি হয়েছে")},function(){toast("কপি করা যায়নি")});return}toast(ok?"কপি হয়েছে":"কপি করা যায়নি")};
+function dur(m){m=+m||0;if(!m)return"";var h=Math.floor(m/60),r=m%60;return((h?h+" ঘণ্টা ":"")+(r?r+" মিনিট":"")).trim()}
+function stats(i){var L=0,T=0;i.m.forEach(function(m){L+=m.l.length;m.l.forEach(function(l){T+=+l.d||0})});return {L:L,T:T}}
+function enr(id){return D.orders.filter(function(o){return o.item==id&&o.st==="paid"}).length}
+function fd(t){return new Date(t).toLocaleDateString("en-GB")}
+function lg(a){D.log.unshift({ts:Date.now(),a:a});D.log=D.log.slice(0,200)}
+function brand(){var s=D.s,n=s.sn||"LearnBiz";if(/^#[0-9a-f]{6}$/i.test(s.color))document.documentElement.style.setProperty("--red",s.color);else document.documentElement.style.removeProperty("--red");
+ $$(".logo").forEach(function(a){a.innerHTML=(s.logo?'<img alt="" src="'+s.logo+'" style="height:26px">':'<i>'+E(n.charAt(0))+'</i>')+E(n)});
+ var so=[["fb","f"],["ig","ig"],["yt","yt"],["tt","tt"]].filter(function(x){return safeUrl(s[x[0]])});if(so.length)$$(".soc").forEach(function(e){e.innerHTML=so.map(function(x){return '<a href="'+E(s[x[0]])+'" target="_blank" rel="noopener">'+x[1]+'</a>'}).join("")});
+ var c=$(".copy");if(c)c.textContent="© 2026 "+n+". সব অধিকার সংরক্ষিত।";document.title=s.seo||n}
+var _r=render;window.render=function(){fix();_r();document.body.classList.toggle("isadm",location.hash==="#admin");brand()};
+
+/* ---------- product page ---------- */
+window.detail=function(id){var i=D.items.filter(function(x){return x.id==id})[0];if(!i)return '<div class="wrap"><div class="empty" style="margin:40px 0">পাওয়া যায়নি। <a href="#courses" style="color:var(--red)">ফিরুন</a></div></div>';
+ var c=i.type==="course"||i.type==="master",s=D.s,sc=stats(i),sec=i.sec||{},on=function(k){return sec[k]!==0},tl={course:"Course",master:"Masterclass",ebook:"eBook",template:"Template"}[i.type],n=enr(i.id),
+  pct=i.old&&i.old>i.price?Math.round((1-i.price/i.old)*100):0,live=i.end&&i.end>Date.now(),who=i.who||"",
+  rows=c?[["মোট ক্লাস",sc.L+"টি"],["মোট সময়",dur(sc.T)||"—"],["ভর্তি হয়েছেন",n+" জন"]]:(i.size?[["সাইজ",i.size]]:[]).concat([["ক্রেতা",n+" জন"]]),
+  rel=pub([i.type]).filter(function(x){return x.id!==i.id}).slice(0,3);
+ var cur=i.m.length&&on("cur")?'<h3 class="ct">কোর্স <b>কারিকুলাম</b></h3>'+i.m.map(function(m,k){var T=m.l.reduce(function(a,l){return a+(+l.d||0)},0);
+  return '<details class="mc"'+(k?'':' open')+'><summary><span class="mn">'+String(k+1).padStart(2,"0")+'</span><span class="mi"><b>'+E(m.t)+(m.b?'<em class="mbd mbd'+(k%3)+'">'+E(m.b)+'</em>':'')+'</b><small><span>'+IP+m.l.length+' lessons</span>'+(T?'<span>'+CL+dur(T)+'</span>':'')+'</small></span>'+CH+'</summary><ul>'+m.l.map(function(l,j){return '<li><span>'+E(l.t)+'</span><span>'+(l.d?dur(l.d):'')+(k===0&&j===0?' · প্রিভিউ':'')+'</span></li>'}).join("")+'</ul></details>'}).join(""):"";
+ return '<div class="wrap pg" style="padding-top:22px"><div><span class="bd">'+tl.toUpperCase()+'</span><h1>'+E(i.title)+'</h1><img class="cover" alt="" src="'+img(i)+'">'+cur
+ +(on("faq")&&i.faq&&i.faq.length?'<h3>Frequently Asked <b>Questions</b></h3><div class="faq" style="max-width:none">'+i.faq.map(function(q){return '<details><summary>'+E(q[0])+'</summary><p>'+E(q[1])+'</p></details>'}).join("")+'</div>':'')
+ +(on("author")&&(who||i.bio)?'<h3>Meet the <b>Author</b></h3><div class="box aut"><i>'+E((who||"L").charAt(0))+'</i><div><b>'+E(who)+'</b><div class="meta">'+E(i.bio||"")+'</div></div></div>':'')+'</div>'
+ +'<aside>'+(live?'<div class="box"><b style="font-size:14px">অফার শেষ হবে</b><div class="cdw" id="cd" data-end="'+i.end+'" style="margin-top:8px"></div></div>':'')
+ +'<div class="box"><div class="price" style="font-size:30px">'+tk(i.price)+(i.old?' <s style="display:inline;font-size:14px">'+tk(i.old)+'</s>':'')+(pct?'<span class="pct">'+pct+'% ছাড়</span>':'')+'</div><button class="btn" style="width:100%;margin-top:12px" data-buy="'+i.id+'">'+(c?"এখনই ভর্তি হন":"Buy Now")+'</button><table class="it">'+rows.map(function(r){return '<tr><td>'+r[0]+'</td><td>'+E(r[1])+'</td></tr>'}).join("")+'</table></div>'
+ +(on("help")&&s.ph?'<div class="dk">Student Helpline<b>'+E(s.ph)+'</b><button class="btn sm" data-t="'+E(s.ph)+'" onclick="cp(this.dataset.t)">Copy</button></div>':'')
+ +(on("how")?'<div class="box"><b>How To Purchase</b><div style="margin-top:10px">'+ext(s.howto,"Watch Now","ghost")+'</div></div>':'')
+ +(on("comm")?'<div class="box"><b>Join Our Community</b><div style="margin-top:10px">'+ext(s.comm,"Join the community","ghost")+'</div></div>':'')+'</aside></div>'
+ +'<div class="wrap">'+(on("fb")&&D.tm.length?'<section><div class="sh"><h2>স্টুডেন্টদের <b>ফিডব্যাক</b></h2></div><div class="slider">'+D.tm.map(function(t){return '<div class="tm"><div class="stars">★★★★★</div><p>'+E(t.t)+'</p><div class="av"><i>'+E(t.n.charAt(0))+'</i>'+E(t.n)+'</div></div>'}).join("")+'</div></section>':'')
+ +(on("rel")&&rel.length?'<section><div class="sh"><h2>সম্পর্কিত <b>প্রোগ্রাম</b></h2></div>'+grid(rel)+'</section>':'')
+ +(on("pay")?'<div class="pay" style="margin:10px 0 30px"><span>bKash</span><span>Nagad</span><span>Rocket</span><span>Visa</span><span>Mastercard</span></div>':'')+'</div>'};
+
+/* ---------- admin ---------- */
+function calc(){var paid=D.orders.filter(function(o){return o.st==="paid"}),rev=paid.reduce(function(a,o){return a+o.amt},0),fee=rev*(+D.s.fee||0)/100,ex=D.ex.reduce(function(a,x){return a+x.amt},0),m=new Date();m.setDate(1);m.setHours(0,0,0,0);
+ return {paid:paid,rev:rev,fee:fee,ex:ex,gp:rev-fee,np:rev-fee-ex,mo:paid.filter(function(o){return o.ts>=+m}).reduce(function(a,o){return a+o.amt},0),pend:D.orders.filter(function(o){return o.st==="pending"}).length,ref:D.orders.filter(function(o){return o.st==="refunded"}).reduce(function(a,o){return a+o.amt},0)}}
+function kp(l,v,s){return '<div class="kp"><small>'+l+'</small><b>'+v+'</b><span>'+(s||"")+'</span></div>'}
+function chart(){var now=new Date();now.setHours(0,0,0,0);var days=[];for(var k=13;k>=0;k--)days.push({d:new Date(+now-k*864e5),v:0});
+ D.orders.filter(function(o){return o.st==="paid"}).forEach(function(o){var t=new Date(o.ts);t.setHours(0,0,0,0);days.forEach(function(y){if(+y.d===+t)y.v+=o.amt})});
+ var mx=Math.max.apply(null,days.map(function(y){return y.v}));if(!mx)return '<div class="empty">গত ১৪ দিনে কোনো বিক্রি নেই</div>';
+ return '<svg viewBox="0 0 560 170" width="100%" role="img" aria-label="Revenue">'+days.map(function(y,k){var h=Math.max(2,y.v/mx*120);return '<rect x="'+(k*40+6)+'" y="'+(135-h)+'" width="28" height="'+h+'" rx="4" fill="var(--red)"><title>'+fd(y.d)+': '+tk(y.v)+'</title></rect><text x="'+(k*40+20)+'" y="158" font-size="10" text-anchor="middle" fill="var(--mute)">'+y.d.getDate()+'</text>'}).join("")+'</svg>'}
+function oRow(o){var it=D.items.filter(function(x){return x.id==o.item})[0];return '<tr><td>'+o.id+'<br><small style="color:var(--mute)">'+fd(o.ts)+'</small></td><td>'+E(o.name)+'<br><small style="color:var(--mute)">'+E(o.email)+'</small></td><td>'+E(it?it.title:"(মুছে ফেলা)")+'</td><td>'+tk(o.amt)+'</td><td>'+E(o.method)+'<br><small style="color:var(--mute)">'+E(o.note||"")+'</small></td><td><select data-os="'+o.id+'" class="pl '+o.st+'">'+["paid","pending","refunded","failed"].map(function(s){return '<option'+(o.st===s?' selected':'')+'>'+s+'</option>'}).join("")+'</select></td></tr>'}
+function oRows(){var q=oq.toLowerCase(),l=D.orders.filter(function(o){return(!os||o.st===os)&&(!q||(o.id+o.name+o.email+o.phone+(o.note||"")).toLowerCase().indexOf(q)>-1)}).sort(function(a,b){return b.ts-a.ts});
+ return l.length?l.map(oRow).join(""):'<tr><td colspan="6"><div class="empty">কোনো অর্ডার নেই। ম্যানুয়াল এনরোলমেন্ট যোগ করুন; গেটওয়ে চালু হলে অর্ডার অটো আসবে।</div></td></tr>'}
+function sRows(){var q=sq.toLowerCase(),l=D.st.filter(function(s){return!q||(s.name+s.email+(s.phone||"")).toLowerCase().indexOf(q)>-1});
+ return l.length?l.map(function(s){var po=D.orders.filter(function(o){return o.email===s.email&&o.st==="paid"}),sp=po.reduce(function(a,o){return a+o.amt},0),nn=po.map(function(o){var it=D.items.filter(function(x){return x.id==o.item})[0];return it?E(it.title):""}).join(", ");
+  return '<tr><td><b>'+E(s.name)+'</b><br><small style="color:var(--mute)">'+(nn||"কোনো কোর্স নেই")+'</small></td><td>'+E(s.email)+'<br>'+E(s.phone||"")+'</td><td>'+fd(s.ts)+'</td><td>'+po.length+'</td><td>'+tk(sp)+'</td><td><span class="pl '+(s.sus?"failed":"paid")+'">'+(s.sus?"সাসপেন্ড":"সক্রিয়")+'</span></td><td style="white-space:nowrap"><button class="btn ghost sm" data-sus="'+E(s.email)+'">'+(s.sus?"রিস্টোর":"সাসপেন্ড")+'</button> <button class="btn del sm" data-dst="'+E(s.email)+'">মুছুন</button></td></tr>'}).join(""):'<tr><td colspan="7"><div class="empty">এখনো কোনো স্টুডেন্ট নেই।</div></td></tr>'}
+function tDash(){var c=calc(),top=D.items.map(function(i){return {t:i.title,n:enr(i.id)}}).sort(function(a,b){return b.n-a.n}).slice(0,5),mx=Math.max.apply(null,top.map(function(x){return x.n}).concat([1]));
+ return '<div class="kg">'+kp("মোট বিক্রি (Revenue)",tk(c.rev),c.paid.length+"টি পেইড অর্ডার")+kp("এই মাসের বিক্রি",tk(c.mo))+kp("মোট এনরোলমেন্ট",c.paid.length)+kp("মোট স্টুডেন্ট",D.st.length)+kp("গ্রস প্রফিট",tk(c.gp),"রেভিনিউ − গেটওয়ে ফি")+kp("নেট প্রফিট",tk(c.np),"খরচ বাদে")+kp("পেন্ডিং অর্ডার",c.pend)+kp("প্রকাশিত প্রোডাক্ট",D.items.filter(function(i){return i.pub}).length+" / "+D.items.length)+'</div>'
+ +'<div class="g2"><div class="pn"><b>গত ১৪ দিনের বিক্রি</b>'+chart()+'</div><div class="pn"><b>সবচেয়ে বেশি এনরোলড</b>'+top.map(function(x){return '<div class="hb"><div style="width:'+(x.n/mx*100)+'px"></div>'+x.n+' · '+E(x.t)+'</div>'}).join("")+'</div></div>'
+ +'<div class="pn"><div class="row"><b>সাম্প্রতিক অর্ডার</b><button class="btn ghost sm" data-at="ord">সব দেখুন</button></div><div class="tw"><table class="tb"><tr><th>অর্ডার</th><th>কাস্টমার</th><th>প্রোডাক্ট</th><th>পরিমাণ</th><th>পেমেন্ট</th><th>স্ট্যাটাস</th></tr>'+(D.orders.length?D.orders.slice().sort(function(a,b){return b.ts-a.ts}).slice(0,5).map(oRow).join(""):'<tr><td colspan="6"><div class="empty">এখনো অর্ডার নেই</div></td></tr>')+'</table></div></div>'
+ +'<div class="pn"><b>সিস্টেম স্ট্যাটাস</b><div class="row"><span>শেয়ার্ড ডাটাবেস ও লগইন (Supabase)</span><span class="pl pending">সংযুক্ত নয়</span></div><div class="row"><span>পেমেন্ট গেটওয়ে</span><span class="pl pending">সংযুক্ত নয়</span></div><div class="row"><span>ইমেইল প্রবিধান</span><span class="pl pending">সংযুক্ত নয়</span></div></div>'}
+function SKs(){return [["cur","কারিকুলাম"],["faq","FAQ"],["author","লেখক/প্রশিক্ষক"],["fb","স্টুডেন্ট ফিডব্যাক"],["rel","সম্পর্কিত প্রোগ্রাম"],["help","হেল্পলাইন"],["how","How To Purchase"],["comm","কমিউনিটি"],["pay","পেমেন্ট মাধ্যম"]]}
+function curText(m){return m.map(function(x){return "# "+x.t+(x.b?" | "+x.b:"")+"\n"+x.l.map(function(l){return l.t+" | "+(l.d||0)}).join("\n")}).join("\n")}
+function pform(i){var sec=i.sec||{};return '<div class="pn"><form class="fm" id="pf2"><div class="two"><label>ধরন<select name="type">'+["course","master","ebook","template"].map(function(t){return '<option'+(i.type===t?' selected':'')+'>'+t+'</option>'}).join("")+'</select></label><label>নাম<input name="title" required value="'+E(i.title)+'"></label></div><label>ছোট বিবরণ (কার্ডে দেখায়)<textarea name="desc">'+E(i.desc)+'</textarea></label><div class="two"><label>দাম<input type="number" min="0" name="price" required value="'+i.price+'"></label><label>আগের দাম (ঐচ্ছিক)<input type="number" min="0" name="old" value="'+(i.old||"")+'"></label></div><div class="two"><label>ব্যাজ (কমা দিয়ে)<input name="badges" value="'+E(i.badges)+'"></label><label>সাইজ (eBook: পৃষ্ঠা)<input name="size" value="'+E(i.size||"")+'"></label></div><div class="two"><label>লেখক/প্রশিক্ষকের নাম<input name="who" value="'+E(i.who||"")+'"></label><label>অফার শেষ হবে (ঐচ্ছিক)<input type="datetime-local" name="end" value="'+(i.end?new Date(i.end-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,16):"")+'"></label></div><label>পরিচিতি (Author box)<textarea name="bio">'+E(i.bio||"")+'</textarea></label><label>কারিকুলাম: মডিউল = "# নাম | ব্যাজ", লেসন = "নাম | মিনিট"<textarea name="m" style="min-height:160px">'+E(curText(i.m))+'</textarea></label><label>থাম্বনেইল<input type="file" accept="image/*" name="img"></label><label>PDF/ZIP ফাইল (eBook/টেমপ্লেট, ১.২MB পর্যন্ত ডেমোতে)'+(i.file?' — বর্তমান: '+E(i.file.name):'')+'<input type="file" name="file"></label><b style="font-size:13px">পেজে যা যা দেখাবে (টিক সরিয়ে লুকান)</b><div class="cks">'+SKs().map(function(k){return '<label class="ck"><input type="checkbox" name="sec_'+k[0]+'"'+(sec[k[0]]===0?'':' checked')+'>'+k[1]+'</label>'}).join("")+'</div><label class="ck"><input type="checkbox" name="pub"'+(i.pub?' checked':'')+'> প্রকাশিত</label><div style="display:flex;gap:8px"><button class="btn sm">সেভ করুন</button><button type="button" class="btn ghost sm" data-cancel>বাতিল</button></div></form></div>'}
+function tItems(){if(ed)return pform(ed);return '<div class="pn"><div class="row"><b>মোট '+D.items.length+'টি</b><button class="btn sm" data-new>+ নতুন যোগ করুন</button></div><div class="tw"><table class="tb"><tr><th>প্রোডাক্ট</th><th>ধরন</th><th>দাম</th><th>ক্লাস</th><th>এনরোলড</th><th>স্ট্যাটাস</th><th></th></tr>'+D.items.map(function(i){return '<tr><td><span style="display:flex;gap:10px;align-items:center"><img class="pv" alt="" src="'+img(i)+'">'+E(i.title)+'</span></td><td>'+i.type+'</td><td>'+tk(i.price)+'</td><td>'+stats(i).L+'</td><td>'+enr(i.id)+'</td><td><button class="tab" data-pub="'+i.id+'" style="border:1px solid var(--line)">'+(i.pub?"প্রকাশিত":"ড্রাফট")+'</button></td><td style="white-space:nowrap"><button class="btn ghost sm" data-edit="'+i.id+'">এডিট</button> <button class="btn del sm" data-rm="'+i.id+'">মুছুন</button></td></tr>'}).join("")+'</table></div></div>'}
+function tOrd(){return '<div class="pn"><b>ম্যানুয়াল এনরোলমেন্ট (অফলাইন/ব্যাংক/বিকাশ পেমেন্ট)</b><form class="fm" id="enf" style="margin-top:10px"><div class="two"><label>প্রোডাক্ট<select name="item">'+D.items.map(function(i){return '<option value="'+i.id+'">'+E(i.title)+' ('+tk(i.price)+')</option>'}).join("")+'</select></label><label>নাম<input name="name" required></label></div><div class="two"><label>ইমেইল<input type="email" name="email" required></label><label>ফোন<input name="phone"></label></div><div class="two"><label>পেমেন্ট মাধ্যম<select name="method"><option>bKash</option><option>Nagad</option><option>Rocket</option><option>Bank</option><option>Cash</option><option>Card</option></select></label><label>Transaction ID / নোট<input name="note"></label></div><div class="two"><label>কুপন (ঐচ্ছিক)<input name="coupon"></label><label>পরিমাণ (খালি রাখলে অটো)<input type="number" min="0" name="amt"></label></div><label>স্ট্যাটাস<select name="st"><option>paid</option><option>pending</option></select></label><button class="btn sm" style="width:fit-content">এনরোলমেন্ট যোগ করুন</button></form></div><div class="pn"><div class="row"><b>সব অর্ডার</b><span style="display:flex;gap:8px;flex-wrap:wrap"><input data-oq placeholder="খুঁজুন…" style="padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"><select data-ofs style="padding:7px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"><option value="">সব</option><option>paid</option><option>pending</option><option>refunded</option><option>failed</option></select><button class="btn ghost sm" data-csv>CSV কপি</button></span></div><div class="tw"><table class="tb"><tr><th>অর্ডার</th><th>কাস্টমার</th><th>প্রোডাক্ট</th><th>পরিমাণ</th><th>পেমেন্ট</th><th>স্ট্যাটাস</th></tr><tbody id="ot">'+oRows()+'</tbody></table></div></div>'}
+function tStu(){return '<div class="pn"><form class="fm" id="stf"><div class="two"><label>নাম<input name="name" required></label><label>ইমেইল<input type="email" name="email" required></label></div><label>ফোন<input name="phone"></label><button class="btn sm" style="width:fit-content">স্টুডেন্ট যোগ করুন</button></form></div><div class="pn"><div class="row"><b>সব স্টুডেন্ট ('+D.st.length+')</b><input data-sq placeholder="খুঁজুন…" style="padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"></div><div class="tw"><table class="tb"><tr><th>নাম / কোর্স</th><th>যোগাযোগ</th><th>যোগ দিয়েছেন</th><th>কোর্স</th><th>মোট খরচ</th><th>স্ট্যাটাস</th><th></th></tr><tbody id="st">'+sRows()+'</tbody></table></div></div>'}
+function tCp(){return '<div class="pn"><form class="fm" id="cpf"><div class="two"><label>কোড<input name="code" required></label><label>ধরন<select name="type"><option value="pct">শতকরা (%)</option><option value="fix">স্থির টাকা</option></select></label></div><div class="two"><label>মান<input type="number" min="1" name="val" required></label><label>মেয়াদ<input type="date" name="exp"></label></div><div class="two"><label>ব্যবহারের সীমা (0 = অসীম)<input type="number" min="0" name="lim" value="0"></label><label>প্রোডাক্ট<select name="item"><option value="">সব</option>'+D.items.map(function(i){return '<option value="'+i.id+'">'+E(i.title)+'</option>'}).join("")+'</select></label></div><button class="btn sm" style="width:fit-content">কুপন তৈরি করুন</button></form></div><div class="pn"><div class="tw"><table class="tb"><tr><th>কোড</th><th>ছাড়</th><th>মেয়াদ</th><th>ব্যবহৃত</th><th></th></tr>'+(D.cp.length?D.cp.map(function(c){return '<tr><td><b>'+E(c.code)+'</b></td><td>'+(c.type==="pct"?c.val+"%":tk(c.val))+'</td><td>'+(c.exp||"—")+'</td><td>'+c.used+(c.lim?" / "+c.lim:"")+'</td><td><button class="btn del sm" data-dcp="'+E(c.code)+'">মুছুন</button></td></tr>'}).join(""):'<tr><td colspan="5"><div class="empty">কোনো কুপন নেই</div></td></tr>')+'</table></div></div>'}
+function tFin(){var c=calc();return '<div class="kg">'+kp("রেভিনিউ (পেইড)",tk(c.rev))+kp("গেটওয়ে ফি ("+(D.s.fee||0)+"%)",tk(c.fee))+kp("গ্রস প্রফিট",tk(c.gp))+kp("মোট খরচ",tk(c.ex))+kp("নেট প্রফিট",tk(c.np))+kp("রিফান্ড",tk(c.ref))+'</div><div class="pn"><form class="fm" id="exf"><div class="two"><label>খরচের বিবরণ (যেমন: ফেসবুক অ্যাড)<input name="label" required></label><label>পরিমাণ<input type="number" min="0" name="amt" required></label></div><button class="btn sm" style="width:fit-content">খরচ যোগ করুন</button></form>'+D.ex.map(function(x,k){return '<div class="row"><span>'+E(x.label)+' · '+fd(x.ts)+'</span><span>'+tk(x.amt)+' <button class="btn del sm" data-dex="'+k+'">মুছুন</button></span></div>'}).join("")+'</div>'}
+function tCon(){var s=D.s;return '<div class="pn"><form class="fm" id="sf">'+[["h1","হিরো হেডলাইন (প্রথম লাইন)"],["h2","হিরো হেডলাইন (লাল লাইন)"],["hp","হিরো বর্ণনা"],["fn","প্রতিষ্ঠাতার নাম ও পদবি"],["fm","প্রতিষ্ঠাতার বার্তা"],["ph","ফোন/হেল্পলাইন"],["em","ইমেইল"],["ad","ঠিকানা"],["howto","How To Purchase ভিডিও লিংক (https://)"],["comm","কমিউনিটি লিংক (https://)"]].map(function(f){return '<label>'+f[1]+'<input name="'+f[0]+'" value="'+E(s[f[0]])+'"></label>'}).join("")+'<label>হিরো ছবি<input type="file" accept="image/*" name="himg"></label><label>প্রতিষ্ঠাতার ছবি<input type="file" accept="image/*" name="fimg"></label><button class="btn sm" style="width:fit-content">সেভ করুন</button></form></div>'
+ +'<div class="pn"><b>FAQ (প্রতি লাইনে: প্রশ্ন | উত্তর)</b><form class="fm" id="fqf" style="margin-top:10px"><textarea name="fq" style="min-height:150px">'+E(FQ.map(function(q){return q[0]+" | "+q[1]}).join("\n"))+'</textarea><button class="btn sm" style="width:fit-content">FAQ সেভ</button></form></div>'
+ +'<div class="pn"><b>স্টুডেন্ট ফিডব্যাক</b><form class="fm" id="tf" style="margin:10px 0"><div class="two"><label>নাম<input name="n" required></label><label>রিভিউ<input name="t" required></label></div><button class="btn sm" style="width:fit-content">যোগ করুন</button></form>'+D.tm.map(function(t,k){return '<div class="row"><span>'+E(t.n)+': '+E(t.t)+'</span><button class="btn del sm" data-rt="'+k+'">মুছুন</button></div>'}).join("")+'</div>'}
+function tSet(){var s=D.s;return '<div class="pn"><form class="fm" id="sf2"><div class="two"><label>সাইটের নাম<input name="sn" value="'+E(s.sn)+'"></label><label>ব্র্যান্ড রং (#rrggbb)<input name="color" value="'+E(s.color)+'" placeholder="#c4111d"></label></div><div class="two"><label>কারেন্সি চিহ্ন<input name="cur" value="'+E(s.cur)+'"></label><label>গেটওয়ে ফি (%) — লাভের হিসাবের জন্য<input type="number" step="0.1" min="0" name="fee" value="'+(s.fee||0)+'"></label></div><label>লোগো (১০০KB সীমা ব্যাকস্থানের আগে ডেমোতে ১০০KB)<input type="file" accept="image/*" name="logo"></label><label>SEO টাইটেল<input name="seo" value="'+E(s.seo)+'"></label><div class="two"><label>Facebook লিংক<input name="fb" value="'+E(s.fb)+'"></label><label>Instagram লিংক<input name="ig" value="'+E(s.ig)+'"></label></div><div class="two"><label>YouTube লিংক<input name="yt" value="'+E(s.yt)+'"></label><label>TikTok লিংক<input name="tt" value="'+E(s.tt)+'"></label></div><button class="btn sm" style="width:fit-content">সেভ করুন</button></form></div>'
+ +'<div class="pn"><b>পেমেন্ট গেটওয়ে</b>'+["SSLCommerz","aamarPay"].map(function(g){return '<div class="row"><span>'+g+'</span><span class="pl pending">কনফিগার করা নেই</span></div>'}).join("")+'<p class="meta">গেটওয়ের সিক্রেট কী এখানে বসানো হবে না; সার্ভারের এনভায়রনমেন্ট ভেরিয়েবলে থাকবে (ব্যাকএন্ড বিল্ডে)।</p></div>'
+ +'<div class="pn"><b>ব্যাকআপ / রিস্টোর</b><p class="meta">ডেটা শুধু এই ব্রাউজারে আছে, তাই ব্যাকআপ রাখুন।</p><div style="display:flex;gap:8px;margin-bottom:10px"><button class="btn ghost sm" data-bk>ব্যাকআপ কপি করুন</button><button class="btn del sm" data-reset>সব ডিফল্টে ফেরান</button></div><textarea id="rsv" placeholder="ব্যাকআপ কোড এখানে পেস্ট করে রিস্টোর করুন" style="width:100%;min-height:70px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"></textarea><button class="btn sm" data-rs style="margin-top:8px">রিস্টোর</button></div>'}
+function tLog(){return '<div class="pn">'+(D.log.length?D.log.map(function(l){return '<div class="row"><span>'+E(l.a)+'</span><small style="color:var(--mute)">'+new Date(l.ts).toLocaleString("en-GB")+'</small></div>'}).join(""):'<div class="empty">এখনো কোনো কাজ রেকর্ড হয়নি</div>')+'</div>'}
+window.admin=function(){var T=[["dash","ইওভারভিউ",tDash],["items","কোর্স ও প্রোডাক্ট",tItems],["ord","অর্ডার ও এনরোলমেন্ট",tOrd],["stu","স্টুডেন্ট",tStu],["cp","কুপন",tCp],["fin","আয়-ব্যয় ও লাভ",tFin],["con","সাইট কনটেন্ট",tCon],["set","সেটিংস",tSet],["log","অ্যাক্টিভিটি লগ",tLog]],cur=T.filter(function(t){return t[0]===at})[0];if(!cur){at="dash";cur=T[0]}
+ if(at!=="items")ed=null;if(cur[0]==="dash")cur=T[0];
+ return '<div class="ad"><aside class="as"><a class="logo" href="#home"></a>'+T.map(function(t){return '<button data-at="'+t[0]+'" aria-pressed="'+(t[0]===at)+'">'+t[1]+'</button>'}).join("")+'<a class="back" href="#home">← সাইটে ফিরুন</a></aside><div class="am"><div class="at2"><h1>'+T.filter(function(t){return t[0]===at})[0][1]+'</h1><span style="display:flex;gap:8px"><button class="btn sm" data-qn>+ নতুন কোর্স/প্রোডাক্ট</button><button class="btn ghost sm" data-at="ord">+ এনরোলমেন্ট</button></span></div><div class="note">ডেমো মোড: ডেটা শুধু এই ব্রাউজারে সেভ হয়, লগইন/পাসওয়ার্ড নেই। গেটওয়ে ও ডাটাবেস যুক্ত হলে এনরোলমেন্ট অটো আসবে, আর অ্যাডমিন সুরক্ষিত হবে।</div>'+cur[2]()+'</div></div>'};
+
+/* ---------- handlers ---------- */
+function rf(f,cb,lim){if(!f||!f.size)return cb(null);if(f.size>lim){toast("ফাইল খুব বড়, এই ডেমোতে নেওয়া যাবে না (ব্যাকএন্ড স্টোরেজে যাবে)");return cb(null)}var r=new FileReader();r.onload=function(){cb({name:f.name,size:f.size,data:r.result})};r.readAsDataURL(f)}
+function parseCur(t){var m=[];String(t).split("\n").forEach(function(l){l=l.trim();if(!l)return;var p=l.replace(/^#\s*/,"").split("|");if(l[0]==="#")m.push({t:p[0].trim(),b:(p[1]||"").trim(),l:[]});else{if(!m.length)m.push({t:"মডিউল ১",b:"",l:[]});m[m.length-1].l.push({t:p[0].trim(),d:+(p[1]||0)||0})}});return m}
+document.addEventListener("click",function(e){var t=e.target,x;
+ if(t.closest("[data-qn]")){at="items";ed={id:Date.now()%1e6,type:"course",title:"",desc:"",price:0,old:null,badges:"",who:"",out:[],m:[],pub:0,sec:{}};render();return}
+ if(x=t.closest("[data-pub]")){var i=D.items.filter(function(y){return y.id==x.dataset.pub})[0];i.pub=i.pub?0:1;lg((i.pub?"প্রকাশ: ":"আনপাবলিশ: ")+i.title);save();render();return}
+ if(x=t.closest("[data-sus]")){var s=D.st.filter(function(y){return y.email===x.dataset.sus})[0];s.sus=!s.sus;lg((s.sus?"সাসপেন্ড: ":"রিস্টোর: ")+s.email);save();render();return}
+ if(x=t.closest("[data-dst]")){if(confirm("স্টুডেন্ট মুছবেন?")){D.st=D.st.filter(function(y){return y.email!==x.dataset.dst});lg("স্টুডেন্ট মুছেছেন: "+x.dataset.dst);save();render()}return}
+ if(x=t.closest("[data-dcp]")){D.cp=D.cp.filter(function(c){return c.code!==x.dataset.dcp});lg("কুপন মুছেছেন: "+x.dataset.dcp);save();render();return}
+ if(x=t.closest("[data-dex]")){D.ex.splice(+x.dataset.dex,1);save();render();return}
+ if(t.closest("[data-csv]")){cp(["id,date,name,email,phone,item,amount,method,status,note"].concat(D.orders.map(function(o){var it=D.items.filter(function(y){return y.id==o.item})[0];return [o.id,fd(o.ts),o.name,o.email,o.phone,it?it.title:"",o.amt,o.method,o.st,o.note||""].map(function(v){return '"'+String(v==null?"":v).replace(/"/g,'""')+'"'}).join(",")})).join("\n"));return}
+ if(t.closest("[data-bk]")){cp(JSON.stringify(D));return}
+ if(t.closest("[data-rs]")){try{var n=JSON.parse($("#rsv").value);if(!n.items)throw 0;D=n;fix();save();render();toast("রিস্টোর হয়েছে")}catch(er){toast("ব্যাকআপ কোড সঠিক নয়")}}});
+document.addEventListener("input",function(e){var t=e.target;if(t.dataset.oq!=null){oq=t.value;$("#ot").innerHTML=oRows()}if(t.dataset.sq!=null){sq=t.value;$("#st").innerHTML=sRows()}});
+document.addEventListener("change",function(e){var t=e.target;if(t.dataset.ofs!=null){os=t.value;$("#ot").innerHTML=oRows()}
+ if(t.dataset.os){var o=D.orders.filter(function(y){return y.id===t.dataset.os})[0],old=o.st;o.st=t.value;lg("অর্ডার "+o.id+": "+old+" → "+t.value);save();render();toast("আপডেট হয়েছে")}});
+document.addEventListener("submit",function(e){var f=e.target,d=new FormData(f);e.preventDefault();
+ if(f.id==="pf2"){rf(d.get("file"),function(fo){shrink(d.get("img").size?d.get("img"):null,function(u){var i=ed;i.type=d.get("type");i.title=d.get("title");i.desc=d.get("desc");i.price=+d.get("price")||0;i.old=+d.get("old")||null;i.badges=d.get("badges");i.size=d.get("size");i.who=d.get("who");i.bio=d.get("bio");i.end=d.get("end")?new Date(d.get("end")).getTime():null;i.pub=d.get("pub")?1:0;i.m=parseCur(d.get("m"));i.sec={};SKs().forEach(function(k){if(!d.get("sec_"+k[0]))i.sec[k[0]]=0});if(u)i.img=u;if(fo)i.file=fo;
+  var k=D.items.findIndex(function(y){return y.id===i.id});k>-1?D.items[k]=i:D.items.push(i);lg((k>-1?"এডিট: ":"নতুন: ")+i.title+" ("+tk(i.price)+")");save();ed=null;render();toast("সেভ হয়েছে")})},1.2e6);return}
+ if(f.id==="enf"){var it=D.items.filter(function(y){return y.id==d.get("item")})[0],amt=it.price,code=String(d.get("coupon")||"").trim().toUpperCase();
+  if(code){var c=D.cp.filter(function(y){return y.code===code})[0],td=new Date().toISOString().slice(0,10);if(!c)return toast("কুপন পাওয়া যায়নি");if(c.exp&&c.exp<td)return toast("কুপনের মেয়াদ শেষ");if(c.lim&&c.used>=c.lim)return toast("কুপনের সীমা শেষ");if(c.item&&c.item!=it.id)return toast("এই কুপন এই প্রোডাক্টের নয়");amt=Math.max(0,Math.round(c.type==="pct"?amt*(1-c.val/100):amt-c.val));c.used++}
+  if(d.get("amt")!=="")amt=+d.get("amt")||0;var em=String(d.get("email")).trim().toLowerCase(),o={id:"LB"+Date.now().toString(36).toUpperCase(),item:it.id,name:d.get("name"),email:em,phone:d.get("phone"),amt:amt,method:d.get("method"),st:d.get("st"),ts:Date.now(),note:d.get("note"),coupon:code};
+  D.orders.push(o);if(!D.st.filter(function(y){return y.email===em}).length)D.st.push({name:o.name,email:em,phone:o.phone,ts:Date.now()});lg("এনরোলমেন্ট (ম্যানুয়াল): "+o.name+" → "+it.title+" "+tk(amt));save();render();toast("এনরোলমেন্ট যোগ হয়েছে");return}
+ if(f.id==="stf"){var em2=String(d.get("email")).trim().toLowerCase();if(D.st.filter(function(y){return y.email===em2}).length)return toast("এই ইমেইল আগের থেকেই আছে");D.st.push({name:d.get("name"),email:em2,phone:d.get("phone"),ts:Date.now()});lg("স্টুডেন্ট যোগ: "+em2);save();render();return}
+ if(f.id==="cpf"){var cc=String(d.get("code")).trim().toUpperCase();if(D.cp.filter(function(y){return y.code===cc}).length)return toast("এই কোড আগের থেকেই আছে");D.cp.push({code:cc,type:d.get("type"),val:+d.get("val"),exp:d.get("exp"),lim:+d.get("lim")||0,item:d.get("item"),used:0});lg("কুপন তৈরি: "+cc);save();render();return}
+ if(f.id==="exf"){D.ex.push({label:d.get("label"),amt:+d.get("amt")||0,ts:Date.now()});lg("খরচ যোগ: "+d.get("label"));save();render();return}
+ if(f.id==="fqf"){D.fq=String(d.get("fq")).split("\n").map(function(l){var p=l.split("|");return [p[0].trim(),(p.slice(1).join("|")||"").trim()]}).filter(function(q){return q[0]});FQ=D.fq;lg("FAQ আপডেট");save();render();toast("সেভ হয়েছে");return}
+ if(f.id==="sf2"){["sn","cur","color","seo","fb","ig","yt","tt"].forEach(function(k){D.s[k]=String(d.get(k)||"").trim()});D.s.fee=+d.get("fee")||0;rf(d.get("logo"),function(lo){if(lo)D.s.logo=lo.data;lg("সেটিংস আপডেট");save();render();toast("সেভ হয়েছে")},1e5)}});
+nav();
+})();
+</script>
+<script>
+(function(){
+const E=esc,A=s=>E(s).replace(/'/g,`&#39;`),$$=s=>document.querySelectorAll(s),DQ=String.fromCharCode(34),S={tq:``,tt:``,ts:``,oq:``,os:``,sq:``,rg:30};
+const IC={dash:`<rect x='3' y='3' width='7' height='9' rx='1'/><rect x='14' y='3' width='7' height='5' rx='1'/><rect x='14' y='12' width='7' height='9' rx='1'/><rect x='3' y='16' width='7' height='5' rx='1'/>`,box:`<path d='M21 8l-9-5-9 5v8l9 5 9-5z'/><path d='M3 8l9 5 9-5M12 13v8'/>`,cart:`<circle cx='9' cy='20' r='1.5'/><circle cx='18' cy='20' r='1.5'/><path d='M2 3h3l2.5 12h11L21 7H6'/>`,users:`<circle cx='9' cy='8' r='3.5'/><path d='M2.5 20c0-3.5 3-6 6.5-6s6.5 2.5 6.5 6M17 4.5a3.5 3.5 0 010 7M21.5 20c0-2.5-1.5-4.5-4-5.5'/>`,tag:`<path d='M3 12V3h9l9 9-9 9z'/><circle cx='7.5' cy='7.5' r='1.2'/>`,cash:`<rect x='2' y='6' width='20' height='12' rx='2'/><circle cx='12' cy='12' r='2.5'/>`,site:`<rect x='3' y='4' width='18' height='16' rx='2'/><path d='M3 9h18'/>`,gear:`<circle cx='12' cy='12' r='3'/><path d='M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2'/>`,log:`<path d='M5 4h14v16H5z'/><path d='M9 9h6M9 13h6M9 17h3'/>`,mega:`<path d='M3 11v3a1 1 0 001 1h3l8 4V6L7 10H4a1 1 0 00-1 1z'/><path d='M19 9a4 4 0 010 6'/>`,search:`<circle cx='11' cy='11' r='7'/><path d='M21 21l-4-4'/>`,trend:`<path d='M3 17l6-6 4 4 8-8'/><path d='M15 7h6v6'/>`,check:`<circle cx='12' cy='12' r='9'/><path d='M8 12l3 3 5-6'/>`};
+const ic=n=>`<svg width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'>${IC[n]}</svg>`;
+const fd=t=>new Date(t).toLocaleDateString(`en-GB`),dur=m=>{m=+m||0;if(!m)return``;const h=Math.floor(m/60),r=m%60;return(h?h+` hr `:``)+(r?r+` min`:``)},stats=i=>{let L=0,T=0;i.m.forEach(m=>{L+=m.l.length;m.l.forEach(l=>T+=+l.d||0)});return{L,T}},paid=()=>D.orders.filter(o=>o.st===`paid`),enr=id=>paid().filter(o=>o.item==id).length,rev=id=>paid().filter(o=>o.item==id).reduce((a,o)=>a+o.amt,0),find=id=>D.items.find(x=>x.id==id),lg=a=>{D.log.unshift({ts:Date.now(),a});D.log=D.log.slice(0,200)},clone=o=>JSON.parse(JSON.stringify(o));
+const RL=()=>({7:`Last 7 days`,30:`Last 30 days`,90:`Last 90 days`,0:`All time`})[S.rg];
+const calc=()=>{const s=S.rg?Date.now()-S.rg*864e5:0,po=paid().filter(o=>o.ts>=s),rv=po.reduce((a,o)=>a+o.amt,0),fee=rv*(+D.s.fee||0)/100,ex=D.ex.filter(x=>x.ts>=s).reduce((a,x)=>a+x.amt,0);return{po,rv,fee,ex,gp:rv-fee,np:rv-fee-ex,aov:po.length?rv/po.length:0,pend:D.orders.filter(o=>o.st===`pending`).length,ref:D.orders.filter(o=>o.st===`refunded`).reduce((a,o)=>a+o.amt,0)}};
+const days=n=>{const t=new Date();t.setHours(0,0,0,0);return Array.from({length:n},(_,k)=>+t-(n-1-k)*864e5)};
+const ser=(n,l)=>{const d=days(n),v=d.map(()=>0);l.forEach(o=>{const t=new Date(o.ts);t.setHours(0,0,0,0);const k=d.indexOf(+t);if(k>-1)v[k]+=o.v});return{d,v}};
+const spark=v=>{const mx=Math.max(...v,1),p=v.map((y,k)=>`${(k*88/(v.length-1)).toFixed(1)},${(30-y/mx*26).toFixed(1)}`).join(` `);return `<svg class='sp' width='90' height='32' viewBox='0 0 90 32'><polyline points='${p}' fill='none' stroke='var(--red)' stroke-width='2' stroke-linejoin='round'/></svg>`};
+const kc=(i,l,v,s,sp)=>`<div class='ax-c ax-kc'><div class='i'>${ic(i)}</div><small>${l}</small><b>${v}</b><span>${s||``}</span>${sp?spark(sp):``}</div>`;
+const qr=(q,a)=>`<div class='qr'><input name='fq' placeholder='Question' value='${A(q)}'><input name='fa' placeholder='Answer' value='${A(a)}'><button type='button' class='btn del sm' data-ax='rmq'>Remove</button></div>`;
+const seed=()=>{D.ann=D.ann||{on:0,text:``,link:``};if(!D.v5){D.v5=1;D.items.forEach(i=>{if(!i.faq){const c=i.type===`course`||i.type===`master`;i.faq=(c?[FQ[0],FQ[1],FQ[2]]:[FQ[4],FQ[2]]).filter(Boolean).map(q=>[q[0],q[1]])}});save()}};
+
+/* tables */
+const oRow=o=>{const it=find(o.item);return `<tr><td><b>${A(o.id)}</b><br><small class='mu'>${fd(o.ts)}</small></td><td>${A(o.name)}<br><small class='mu'>${A(o.email)}</small></td><td>${A(it?it.title:`(deleted)`)}</td><td>${tk(o.amt)}</td><td>${A(o.method)}<br><small class='mu'>${A(o.note||``)}</small></td><td><select class='pl ${o.st}' data-ost='${A(o.id)}'>${[`paid`,`pending`,`refunded`,`failed`].map(s=>`<option${o.st===s?` selected`:``}>${s}</option>`).join(``)}</select></td></tr>`};
+const oHead=`<tr><th>Order</th><th>Customer</th><th>Product</th><th>Amount</th><th>Payment</th><th>Status</th></tr>`;
+const oRows=()=>{const q=S.oq.toLowerCase(),l=D.orders.filter(o=>(!S.os||o.st===S.os)&&(!q||(o.id+o.name+o.email+(o.phone||``)+(o.note||``)).toLowerCase().includes(q))).sort((a,b)=>b.ts-a.ts);return l.length?l.map(oRow).join(``):`<tr><td colspan='6'><div class='empty'>No orders yet. Add a manual enrollment above. Orders will arrive automatically once a payment gateway and database are connected.</div></td></tr>`};
+const sRows=()=>{const q=S.sq.toLowerCase(),l=D.st.filter(s=>!q||(s.name+s.email+(s.phone||``)).toLowerCase().includes(q));return l.length?l.map(s=>{const po=paid().filter(o=>o.email===s.email),sp=po.reduce((a,o)=>a+o.amt,0),nn=po.map(o=>{const it=find(o.item);return it?A(it.title):``}).join(`, `);return `<tr><td><b>${A(s.name)}</b><br><small class='mu'>${nn||`No purchases yet`}</small></td><td>${A(s.email)}<br>${A(s.phone||``)}</td><td>${fd(s.ts)}</td><td>${po.length}</td><td>${tk(sp)}</td><td><span class='pl ${s.sus?`failed`:`paid`}'>${s.sus?`Suspended`:`Active`}</span></td><td class='nw'><button class='btn ghost sm' data-ax='sus' data-v='${A(s.email)}'>${s.sus?`Restore`:`Suspend`}</button> <button class='btn del sm' data-ax='dst' data-v='${A(s.email)}'>Delete</button></td></tr>`}).join(``):`<tr><td colspan='7'><div class='empty'>No students yet.</div></td></tr>`};
+const pRows=()=>{const q=S.tq.toLowerCase(),l=D.items.filter(i=>(!S.tt||i.type===S.tt)&&(!S.ts||(S.ts===`pub`)===!!i.pub)&&(!q||i.title.toLowerCase().includes(q)));return l.length?l.map(i=>`<tr><td><span class='ax-pr'><img class='pv' alt='' src='${img(i)}'><span><b>${A(i.title)}</b><br><small class='mu'>${i.file?`File: `+A(i.file.name):`No file attached`} · ${(i.faq||[]).length} FAQ</small></span></span></td><td><span class='ax-ty'>${i.type}</span></td><td>${tk(i.price)}${i.old?` <s class='mu'>${tk(i.old)}</s>`:``}</td><td>${stats(i).L||`—`}</td><td>${enr(i.id)}</td><td>${tk(rev(i.id))}</td><td><button class='pl ${i.pub?`paid`:`pending`} ax-pb' data-ax='pub' data-v='${i.id}'>${i.pub?`Published`:`Draft`}</button></td><td class='nw'><button class='btn ghost sm' data-ax='edit' data-v='${i.id}'>Edit</button> <button class='btn ghost sm' data-ax='dup' data-v='${i.id}'>Duplicate</button> <button class='btn del sm' data-ax='del' data-v='${i.id}'>Delete</button></td></tr>`).join(``):`<tr><td colspan='8'><div class='empty'>No products match.</div></td></tr>`};
+
+/* views */
+function vDash(){const c=calc(),P=paid(),rs=ser(14,P.map(o=>({ts:o.ts,v:o.amt}))),es=ser(14,P.map(o=>({ts:o.ts,v:1}))),ss=ser(14,D.st.map(s=>({ts:s.ts,v:1}))),N=S.rg===7?7:30,ch=ser(N,P.map(o=>({ts:o.ts,v:o.amt}))),mx=Math.max(...ch.v,0),bw=640/N,
+ byP=D.items.map(i=>({t:i.title,n:enr(i.id),r:rev(i.id)})).sort((a,b)=>b.r-a.r||b.n-a.n).slice(0,6),pm=Math.max(...byP.map(x=>x.r),1),meth={};c.po.forEach(o=>meth[o.method]=(meth[o.method]||0)+o.amt);const ml=Object.entries(meth).sort((a,b)=>b[1]-a[1]),mm=Math.max(...ml.map(x=>x[1]),1),
+ ck=[[`Publish your first course`,D.items.some(i=>(i.type===`course`||i.type===`master`)&&i.pub)],[`Publish an eBook or template`,D.items.some(i=>(i.type===`ebook`||i.type===`template`)&&i.pub)],[`Add a FAQ to every product`,D.items.length>0&&D.items.every(i=>(i.faq||[]).length)],[`Set your support phone`,!!D.s.ph&&!D.s.ph.includes(`X`)],[`Upload your logo`,!!D.s.logo],[`Connect a payment gateway`,false],[`Connect database and login (Supabase)`,false]],dn=ck.filter(x=>x[1]).length;
+ return `<div class='ax-k'>${kc(`cash`,`Revenue`,tk(c.rv),RL(),rs.v)}${kc(`cart`,`Enrollments`,c.po.length,RL(),es.v)}${kc(`users`,`Students`,D.st.length,`All time`,ss.v)}${kc(`trend`,`Gross profit`,tk(c.gp),`Revenue − gateway fees`)}${kc(`cash`,`Net profit`,tk(c.np),`After expenses`)}${kc(`cart`,`Avg. order value`,tk(Math.round(c.aov)),RL())}${kc(`log`,`Pending orders`,c.pend,`Awaiting payment`)}${kc(`box`,`Products live`,D.items.filter(i=>i.pub).length+` / `+D.items.length,`Published / total`)}</div>
+ <div class='ax-2'><div class='ax-c'><h3 class='ax-ct'>Revenue · last ${N} days</h3>${mx?`<svg viewBox='0 0 640 190' width='100%'>${ch.v.map((y,k)=>{const h=Math.max(2,y/mx*140);return `<rect x='${k*bw+bw*.15}' y='${150-h}' width='${bw*.7}' height='${h}' rx='4' fill='var(--red)'><title>${fd(ch.d[k])}: ${tk(y)}</title></rect>${N<=7||k%3===0?`<text x='${k*bw+bw/2}' y='175' font-size='11' text-anchor='middle' fill='var(--mute)'>${new Date(ch.d[k]).getDate()}</text>`:``}`}).join(``)}</svg>`:`<div class='empty'>No paid orders in this period.</div>`}</div>
+ <div class='ax-c'><h3 class='ax-ct'>Sales by product</h3>${byP.map(x=>`<div class='ax-bt'><span>${A(x.t)}</span><b>${tk(x.r)} · ${x.n}</b></div><div class='ax-bar'><i style='width:${x.r/pm*100}%'></i></div>`).join(``)||`<div class='empty'>No products</div>`}</div></div>
+ <div class='ax-2'><div class='ax-c'><div class='ax-h' style='margin:0 0 8px'><h3 class='ax-ct' style='margin:0'>Recent orders</h3><button class='btn ghost sm' data-ax='nav' data-v='ord'>View all</button></div><div class='tw'><table class='ax-t'>${oHead}${D.orders.length?D.orders.slice().sort((a,b)=>b.ts-a.ts).slice(0,5).map(oRow).join(``):`<tr><td colspan='6'><div class='empty'>No orders yet.</div></td></tr>`}</table></div></div>
+ <div class='ax-c'><h3 class='ax-ct'>Revenue by payment method</h3>${ml.map(x=>`<div class='ax-bt'><span>${A(x[0])}</span><b>${tk(x[1])}</b></div><div class='ax-bar'><i style='width:${x[1]/mm*100}%'></i></div>`).join(``)||`<div class='empty'>No data yet</div>`}</div></div>
+ <div class='ax-c'><h3 class='ax-ct'>Setup checklist · ${dn}/${ck.length}</h3><div class='ax-bar'><i style='width:${dn/ck.length*100}%'></i></div>${ck.map(x=>`<div class='ax-bt' style='padding:5px 0'><span>${x[1]?`✓`:`○`} ${x[0]}</span><span class='pl ${x[1]?`paid`:`pending`}'>${x[1]?`Done`:`To do`}</span></div>`).join(``)}</div>`}
+function vItems(){if(ed)return pform(ed);return `<div class='ax-c'><div class='ax-tb' style='margin-bottom:12px'><input data-in='tq' placeholder='Search products…' value='${A(S.tq)}'><select data-in='tt'><option value=''>All types</option>${[`course`,`master`,`ebook`,`template`].map(t=>`<option${S.tt===t?` selected`:``}>${t}</option>`).join(``)}</select><select data-in='ts'><option value=''>All status</option><option value='pub'${S.ts===`pub`?` selected`:``}>Published</option><option value='draft'${S.ts===`draft`?` selected`:``}>Draft</option></select></div><div class='tw'><table class='ax-t'><tr><th>Product</th><th>Type</th><th>Price</th><th>Lessons</th><th>Enrolled</th><th>Revenue</th><th>Status</th><th></th></tr><tbody id='pt'>${pRows()}</tbody></table></div></div>`}
+function pform(i){const sec=i.sec||{},f=i.faq||[];return `<form class='fm' id='pf'><div class='ax-c'><h3 class='ax-ct'>Basics</h3><div class='fm'><div class='two'><label>Type<select name='type'>${[`course`,`master`,`ebook`,`template`].map(t=>`<option${i.type===t?` selected`:``}>${t}</option>`).join(``)}</select></label><label>Title<input name='title' required value='${A(i.title)}'></label></div><label>Short description (shown on cards)<textarea name='desc'>${A(i.desc)}</textarea></label><div class='two'><label>Price<input type='number' min='0' name='price' required value='${i.price}'></label><label>Compare-at price (optional)<input type='number' min='0' name='old' value='${i.old||``}'></label></div><div class='two'><label>Badges (comma separated)<input name='badges' value='${A(i.badges)}'></label><label>Size (eBook: pages)<input name='size' value='${A(i.size||``)}'></label></div><div class='two'><label>Author / instructor name<input name='who' value='${A(i.who||``)}'></label><label>Offer ends (optional, starts countdown)<input type='datetime-local' name='end' value='${i.end?new Date(i.end-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,16):``}'></label></div><label>Author bio<textarea name='bio'>${A(i.bio||``)}</textarea></label></div></div>
+ <div class='ax-c'><h3 class='ax-ct'>Media and files</h3><div class='fm'><label>Thumbnail<input type='file' accept='image/*' name='img'></label><label>PDF / ZIP file (demo limit 1.2 MB)${i.file?` — current: `+A(i.file.name):``}<input type='file' name='file'></label></div></div>
+ <div class='ax-c'><h3 class='ax-ct'>Curriculum (courses)</h3><div class='fm'><label>Module line: # Module title | BADGE. Lesson line: Lesson title | minutes<textarea name='m' style='min-height:170px'>${A(i.m.map(x=>`# `+x.t+(x.b?` | `+x.b:``)+`\n`+x.l.map(l=>l.t+` | `+(l.d||0)).join(`\n`)).join(`\n`))}</textarea></label></div></div>
+ <div class='ax-c'><h3 class='ax-ct'>FAQ for this product only</h3><div id='qs'>${f.map(q=>qr(q[0],q[1])).join(``)}</div><button type='button' class='btn ghost sm' data-ax='addq'>+ Add question</button></div>
+ <div class='ax-c'><h3 class='ax-ct'>Sections shown on the product page</h3><div class='fm' style='display:flex;flex-wrap:wrap;gap:6px 18px'>${[[`cur`,`Curriculum`],[`faq`,`FAQ`],[`author`,`Author box`],[`fb`,`Student feedback`],[`rel`,`Related products`],[`help`,`Helpline box`],[`how`,`How to purchase`],[`comm`,`Community box`],[`pay`,`Payment methods`]].map(k=>`<label class='ck-l'><input type='checkbox' name='sec_${k[0]}'${sec[k[0]]===0?``:` checked`}>${k[1]}</label>`).join(``)}</div></div>
+ <div class='ax-c'><label class='ck-l'><input type='checkbox' name='pub'${i.pub?` checked`:``}>Published (visible on the website)</label><div class='ax-tb' style='margin-top:12px'><button class='btn' value='save'>Save</button><button class='btn ghost' value='view'>Save and view page</button><button type='button' class='btn ghost' data-ax='cancel'>Cancel</button></div></div></form>`}
+function vOrd(){return `<div class='ax-c'><h3 class='ax-ct'>Manual enrollment (offline, bank or mobile-wallet payment)</h3><form class='fm' id='enf'><div class='two'><label>Product<select name='item'>${D.items.map(i=>`<option value='${i.id}'>${A(i.title)} (${tk(i.price)})</option>`).join(``)}</select></label><label>Customer name<input name='name' required></label></div><div class='two'><label>Email<input type='email' name='email' required></label><label>Phone<input name='phone'></label></div><div class='two'><label>Payment method<select name='method'><option>bKash</option><option>Nagad</option><option>Rocket</option><option>Bank</option><option>Cash</option><option>Card</option></select></label><label>Transaction ID / note<input name='note'></label></div><div class='two'><label>Coupon code (optional)<input name='coupon'></label><label>Amount override (blank = automatic)<input type='number' min='0' name='amt'></label></div><label>Status<select name='st'><option>paid</option><option>pending</option></select></label><button class='btn sm' style='width:fit-content'>Add enrollment</button></form></div><div class='ax-c'><div class='ax-h' style='margin:0 0 10px'><h3 class='ax-ct' style='margin:0'>All orders</h3><span class='ax-tb'><input data-in='oq' placeholder='Search…' value='${A(S.oq)}'><select data-in='ofs'><option value=''>All</option>${[`paid`,`pending`,`refunded`,`failed`].map(s=>`<option${S.os===s?` selected`:``}>${s}</option>`).join(``)}</select><button class='btn ghost sm' data-ax='csv'>Copy CSV</button></span></div><div class='tw'><table class='ax-t'>${oHead}<tbody id='ot'>${oRows()}</tbody></table></div></div>`}
+function vStu(){return `<div class='ax-c'><h3 class='ax-ct'>Add student</h3><form class='fm' id='stf'><div class='two'><label>Name<input name='name' required></label><label>Email<input type='email' name='email' required></label></div><label>Phone<input name='phone'></label><button class='btn sm' style='width:fit-content'>Add student</button></form></div><div class='ax-c'><div class='ax-h' style='margin:0 0 10px'><h3 class='ax-ct' style='margin:0'>All students (${D.st.length})</h3><span class='ax-tb'><input data-in='sq' placeholder='Search…' value='${A(S.sq)}'><button class='btn ghost sm' data-ax='scsv'>Copy CSV</button></span></div><div class='tw'><table class='ax-t'><tr><th>Name / purchases</th><th>Contact</th><th>Joined</th><th>Courses</th><th>Total spent</th><th>Status</th><th></th></tr><tbody id='st'>${sRows()}</tbody></table></div></div>`}
+function vCp(){return `<div class='ax-c'><h3 class='ax-ct'>Create coupon</h3><form class='fm' id='cpf'><div class='two'><label>Code<input name='code' required></label><label>Type<select name='type'><option value='pct'>Percentage</option><option value='fix'>Fixed amount</option></select></label></div><div class='two'><label>Value<input type='number' min='1' name='val' required></label><label>Expiry date<input type='date' name='exp'></label></div><div class='two'><label>Usage limit (0 = unlimited)<input type='number' min='0' name='lim' value='0'></label><label>Product<select name='item'><option value=''>All products</option>${D.items.map(i=>`<option value='${i.id}'>${A(i.title)}</option>`).join(``)}</select></label></div><button class='btn sm' style='width:fit-content'>Create coupon</button></form></div><div class='ax-c'><table class='ax-t'><tr><th>Code</th><th>Discount</th><th>Expires</th><th>Used</th><th></th></tr>${D.cp.length?D.cp.map(c=>`<tr><td><b>${A(c.code)}</b></td><td>${c.type===`pct`?c.val+`%`:tk(c.val)}</td><td>${c.exp||`—`}</td><td>${c.used}${c.lim?` / `+c.lim:``}</td><td><button class='btn del sm' data-ax='dcp' data-v='${A(c.code)}'>Delete</button></td></tr>`).join(``):`<tr><td colspan='5'><div class='empty'>No coupons yet.</div></td></tr>`}</table></div>`}
+function vFin(){const c=calc();return `<div class='ax-h' style='margin-top:-4px'><span></span><select data-in='rg'>${[[7,`Last 7 days`],[30,`Last 30 days`],[90,`Last 90 days`],[0,`All time`]].map(r=>`<option value='${r[0]}'${S.rg===r[0]?` selected`:``}>${r[1]}</option>`).join(``)}</select></div><div class='ax-k'>${kc(`cash`,`Revenue (paid)`,tk(c.rv),RL())}${kc(`cash`,`Gateway fees (${D.s.fee||0}%)`,tk(c.fee),`Set in Settings`)}${kc(`trend`,`Gross profit`,tk(c.gp))}${kc(`cash`,`Expenses`,tk(c.ex))}${kc(`trend`,`Net profit`,tk(c.np))}${kc(`cash`,`Refunded`,tk(c.ref),`All time`)}</div><div class='ax-c'><h3 class='ax-ct'>Add expense</h3><form class='fm' id='exf'><div class='two'><label>Description (e.g. Facebook ads)<input name='label' required></label><label>Amount<input type='number' min='0' name='amt' required></label></div><button class='btn sm' style='width:fit-content'>Add expense</button></form>${D.ex.map((x,k)=>`<div class='ax-bt' style='padding:10px 0;border-top:1px solid var(--line);margin-top:8px'><span>${A(x.label)} · ${fd(x.ts)}</span><span>${tk(x.amt)} <button class='btn del sm' data-ax='dex' data-v='${k}'>Delete</button></span></div>`).join(``)}</div>`}
+function vCon(){const s=D.s;return `<div class='ax-c'><h3 class='ax-ct'>Homepage and contact</h3><form class='fm' id='sf'>${[[`h1`,`Hero headline (line 1)`],[`h2`,`Hero headline (red line)`],[`hp`,`Hero description`],[`fn`,`Founder name and title`],[`fm`,`Founder message`],[`ph`,`Support phone`],[`em`,`Support email`],[`ad`,`Address`],[`howto`,`How-to-purchase video link (https://)`],[`comm`,`Community group link (https://)`]].map(f=>`<label>${f[1]}<input name='${f[0]}' value='${A(s[f[0]])}'></label>`).join(``)}<label>Hero image<input type='file' accept='image/*' name='himg'></label><label>Founder photo<input type='file' accept='image/*' name='fimg'></label><button class='btn sm' style='width:fit-content'>Save</button></form></div><div class='ax-c'><h3 class='ax-ct'>Homepage FAQ (one per line: Question | Answer)</h3><form class='fm' id='fqf'><textarea name='fq' style='min-height:150px'>${A(FQ.map(q=>q[0]+` | `+q[1]).join(`\n`))}</textarea><button class='btn sm' style='width:fit-content'>Save FAQ</button></form></div><div class='ax-c'><h3 class='ax-ct'>Student reviews</h3><p class='mu' style='font-size:13px'>Reviews are now managed in the Reviews tab.</p><form class='fm' id='tf' style='display:none'><div class='two'><label>Name<input name='n' required></label><label>Review<input name='t' required></label></div><button class='btn sm' style='width:fit-content'>Add review</button></form>${D.tm.map((t,k)=>`<div class='ax-bt' style='padding:10px 0;border-top:1px solid var(--line);margin-top:8px'><span>${A(t.n)}: ${A(t.t)}</span><button class='btn del sm' data-ax='rt' data-v='${k}'>Delete</button></div>`).join(``)}</div>`}
+function vRev(){const R=D.rv||[],P=R.filter(r=>r.st===`pending`),Ap=R.filter(r=>r.st===`approved`),row=r=>{const it=find(r.item);return `<tr><td><span class='pl ${r.st===`approved`?`paid`:`pending`}'>${r.st}</span></td><td>${A(r.name)}<br><small class='mu'>${A(r.email||`(sample)`)}</small></td><td>${A(it?it.title:`(deleted)`)}</td><td>${`★`.repeat(r.rating)}</td><td style='max-width:340px'>${A(r.text)}${r.verified?`<br><span class='pl paid'>Verified buyer</span>`:``}</td><td>${fd(r.ts)}</td><td class='nw'>${r.st===`pending`?`<button class='btn sm' data-ax='rvok' data-v='${A(r.id)}'>Approve</button> `:``}<button class='btn del sm' data-ax='rvdel' data-v='${A(r.id)}'>Delete</button></td></tr>`},head=`<tr><th>Status</th><th>Reviewer</th><th>Product</th><th>Rating</th><th>Review</th><th>Date</th><th></th></tr>`;return `<div class='ax-c'><h3 class='ax-ct'>Waiting for approval (${P.length})</h3><div class='tw'><table class='ax-t'>${head}${P.length?P.map(row).join(``):`<tr><td colspan='7'><div class='empty'>No pending reviews.</div></td></tr>`}</table></div></div><div class='ax-c'><h3 class='ax-ct'>Published reviews (${Ap.length})</h3><div class='tw'><table class='ax-t'>${head}${Ap.length?Ap.map(row).join(``):`<tr><td colspan='7'><div class='empty'>No published reviews.</div></td></tr>`}</table></div></div>`}
+function vAnn(){const a=D.ann;return `<div class='ax-c'><h3 class='ax-ct'>Site-wide announcement bar</h3><form class='fm' id='af'><label>Message<input name='text' value='${A(a.text)}' placeholder='e.g. Eid offer: 30% off all courses'></label><label>Link (optional, https://)<input name='link' value='${A(a.link)}'></label><label class='ck-l'><input type='checkbox' name='on'${a.on?` checked`:``}>Show on website</label><button class='btn sm' style='width:fit-content'>Save</button></form></div>`}
+function vSet(){const s=D.s;return `<div class='ax-c'><h3 class='ax-ct'>Brand and site</h3><form class='fm' id='sf2'><div class='two'><label>Site name<input name='sn' value='${A(s.sn)}'></label><label>Brand color (#rrggbb)<input name='color' value='${A(s.color)}' placeholder='#c4111d'></label></div><div class='two'><label>Currency symbol<input name='cur' value='${A(s.cur)}'></label><label>Gateway fee % (for profit calculation)<input type='number' step='0.1' min='0' name='fee' value='${s.fee||0}'></label></div><label>Logo (max 100 KB in this demo)<input type='file' accept='image/*' name='logo'></label><label>SEO title<input name='seo' value='${A(s.seo)}'></label><label>Payment instructions shown to students when they click ENROLL (e.g. bKash personal number, how to send money)<textarea name='payinfo'>${A(s.payinfo||``)}</textarea></label><div class='two'><label>Facebook URL<input name='fb' value='${A(s.fb)}'></label><label>Instagram URL<input name='ig' value='${A(s.ig)}'></label></div><div class='two'><label>YouTube URL<input name='yt' value='${A(s.yt)}'></label><label>TikTok URL<input name='tt' value='${A(s.tt)}'></label></div><button class='btn sm' style='width:fit-content'>Save settings</button></form></div><div class='ax-c'><h3 class='ax-ct'>Payment gateways</h3>${[`SSLCommerz`,`aamarPay`].map(g=>`<div class='ax-bt' style='padding:8px 0'><span>${g}</span><span class='pl pending'>Not configured</span></div>`).join(``)}<p class='mu' style='font-size:13px'>Gateway secrets never go in this panel. They live in server environment variables once the backend is built.</p></div><div class='ax-c'><h3 class='ax-ct'>Backup and reset</h3><p class='mu' style='font-size:13px'>Data lives only in this browser, so keep a backup.</p><div class='ax-tb'><button class='btn ghost sm' data-ax='bk'>Copy backup</button><button class='btn del sm' data-ax='reset'>Reset everything</button></div><textarea id='rsv' placeholder='Paste a backup here to restore' style='width:100%;min-height:70px;margin:10px 0'></textarea><button class='btn sm' data-ax='rs'>Restore</button></div>`}
+function vLog(){return `<div class='ax-c'>${D.log.length?D.log.map(l=>`<div class='ax-bt' style='padding:10px 0;border-bottom:1px solid var(--line)'><span>${A(l.a)}</span><small class='mu'>${new Date(l.ts).toLocaleString(`en-GB`)}</small></div>`).join(``):`<div class='empty'>No activity recorded yet.</div>`}</div>`}
+const TABS=[[`OVERVIEW`],[`dash`,`Dashboard`,`dash`,vDash,`Business overview`],[`CATALOG`],[`items`,`Products`,`box`,vItems,`Courses, eBooks and templates`],[`SALES`],[`ord`,`Orders`,`cart`,vOrd,`Enrollments and payments`],[`cp`,`Coupons`,`tag`,vCp,`Discount codes`],[`fin`,`Finance`,`cash`,vFin,`Revenue, expenses and profit`],[`CUSTOMERS`],[`stu`,`Students`,`users`,vStu,`Everyone who signed up or bought`],[`SITE`],[`con`,`Content`,`site`,vCon,`Homepage, FAQ and reviews`],[`rev`,`Reviews`,`mega`,vRev,`Approve or remove student reviews`],[`ann`,`Announcements`,`mega`,vAnn,`Banner shown on every page`],[`SYSTEM`],[`set`,`Settings`,`gear`,vSet,`Brand, payments and backup`],[`log`,`Activity log`,`log`,vLog,`Audit trail of admin actions`]];
+window.admin=function(){let cur=TABS.find(t=>t[0]===at&&t.length>2);if(!cur){at=`dash`;cur=TABS[1]}if(at!==`items`)ed=null;const pend=D.orders.filter(o=>o.st===`pending`).length;
+ return `<div class='ax'><aside class='ax-s'><a class='logo' href='#home'></a>${TABS.map(t=>t.length===1?`<div class='ax-g'>${t[0]}</div>`:`<button class='ax-n' data-ax='nav' data-v='${t[0]}'${t[0]===at?` aria-current='page'`:``}>${ic(t[2])}${t[1]}${t[0]===`ord`&&pend?`<span class='c'>${pend}</span>`:``}${t[0]===`rev`&&(D.rv||[]).some(r=>r.st===`pending`)?`<span class='c'>${D.rv.filter(r=>r.st===`pending`).length}</span>`:``}</button>`).join(``)}</aside><div class='ax-m'><div class='ax-top'><div class='ax-search'>${ic(`search`)}<input data-in='gs' placeholder='Search products, students, orders…' autocomplete='off'><div id='gsr'></div></div><span style='flex:1'></span><button class='btn ghost sm' data-ax='theme'>Theme</button><a class='btn ghost sm' href='#home'>View site</a><button class='btn sm' data-ax='new'>+ New product</button></div><div class='ax-h'><div><h1>${cur[1]}</h1><p>${cur[4]}</p></div>${cur[0]===`dash`?`<select data-in='rg'>${[[7,`Last 7 days`],[30,`Last 30 days`],[90,`Last 90 days`],[0,`All time`]].map(r=>`<option value='${r[0]}'${S.rg===r[0]?` selected`:``}>${r[1]}</option>`).join(``)}</select>`:``}</div><div class='note'>Demo mode: data is saved only in this browser and there is no admin login yet. Enrollments appear automatically once the payment gateway and database (Supabase) are connected; until then, add them manually under Orders.</div>${cur[3]()}</div></div>`};
+
+/* handlers */
+const parseCur=t=>{const m=[];String(t).split(`\n`).forEach(l=>{l=l.trim();if(!l)return;const p=l.replace(/^#\s*/,``).split(`|`);if(l[0]===`#`)m.push({t:p[0].trim(),b:(p[1]||``).trim(),l:[]});else{if(!m.length)m.push({t:`Module 1`,b:``,l:[]});m[m.length-1].l.push({t:p[0].trim(),d:+(p[1]||0)||0})}});return m};
+const rf=(f,cb,lim)=>{if(!f||!f.size)return cb(null);if(f.size>lim){toast(`File too large for this demo; it will use backend storage later`);return cb(null)}const r=new FileReader();r.onload=()=>cb({name:f.name,size:f.size,data:r.result});r.readAsDataURL(f)};
+const csvRow=a=>a.map(v=>DQ+String(v==null?``:v).split(DQ).join(DQ+DQ)+DQ).join(`,`);
+window.addEventListener(`click`,e=>{const t=e.target;if(!t.closest||!t.closest(`.ax`))return;const a=t.closest(`[data-ax]`);if(!a){if(!t.closest(`.ax-search`)){const g=$(`#gsr`);if(g)g.innerHTML=``}return}e.stopImmediatePropagation();const v=a.dataset.v;
+ switch(a.dataset.ax){
+ case `nav`:at=v;ed=null;render();scrollTo(0,0);break;
+ case `new`:at=`items`;ed={id:Date.now()%1e6,type:`course`,title:``,desc:``,price:0,old:null,badges:``,who:``,out:[],m:[],pub:0,sec:{},faq:[]};render();scrollTo(0,0);break;
+ case `edit`:ed=clone(find(v));at=`items`;render();scrollTo(0,0);break;
+ case `dup`:{const n=clone(find(v));n.id=Date.now()%1e6;n.title+=` (Copy)`;n.pub=0;D.items.push(n);lg(`Duplicated product: `+n.title);save();render();toast(`Duplicated as draft`);break}
+ case `del`:if(confirm(`Delete this product?`)){const i=find(v);D.items=D.items.filter(x=>x.id!=v);lg(`Deleted product: `+i.title);save();render()}break;
+ case `pub`:{const i=find(v);i.pub=i.pub?0:1;lg((i.pub?`Published: `:`Unpublished: `)+i.title);save();render();break}
+ case `cancel`:ed=null;render();break;
+ case `addq`:$(`#qs`).insertAdjacentHTML(`beforeend`,qr(``,``));break;
+ case `rmq`:a.closest(`.qr`).remove();break;
+ case `sus`:{const s=D.st.find(y=>y.email===v);s.sus=!s.sus;lg((s.sus?`Suspended: `:`Restored: `)+v);save();render();break}
+ case `dst`:if(confirm(`Delete this student?`)){D.st=D.st.filter(y=>y.email!==v);lg(`Deleted student: `+v);save();render()}break;
+ case `dcp`:D.cp=D.cp.filter(c=>c.code!==v);lg(`Deleted coupon: `+v);save();render();break;
+ case `dex`:D.ex.splice(+v,1);save();render();break;
+ case `rt`:D.tm.splice(+v,1);save();render();break;
+ case `csv`:cp([`id,date,name,email,phone,product,amount,method,status,note`].concat(D.orders.map(o=>{const it=find(o.item);return csvRow([o.id,fd(o.ts),o.name,o.email,o.phone,it?it.title:``,o.amt,o.method,o.st,o.note])})).join(`\n`));break;
+ case `scsv`:cp([`name,email,phone,joined,purchases,spent,status`].concat(D.st.map(s=>{const po=paid().filter(o=>o.email===s.email);return csvRow([s.name,s.email,s.phone,fd(s.ts),po.length,po.reduce((x,o)=>x+o.amt,0),s.sus?`suspended`:`active`])})).join(`\n`));break;
+ case `bk`:cp(JSON.stringify(D));break;
+ case `rs`:try{const n=JSON.parse($(`#rsv`).value);if(!n.items)throw 0;D=n;save();render();toast(`Restored`)}catch(er){toast(`Backup code is not valid`)}break;
+ case `reset`:if(confirm(`Reset all data to defaults?`)){localStorage.removeItem(KEY);D=JSON.parse(JSON.stringify(DEF));render()}break;
+ case `rvok`:{const r=D.rv.find(x=>x.id===v);r.st=`approved`;lg(`Approved review by `+r.name);save();render();toast(`Review approved`);break}
+ case `rvdel`:D.rv=D.rv.filter(x=>x.id!==v);lg(`Deleted a review`);save();render();break;
+ case `theme`:$(`#theme`).click();break;
+ case `go`:{at=v;ed=null;const q=a.dataset.q;if(v===`items`)S.tq=q;if(v===`stu`)S.sq=q;if(v===`ord`)S.oq=q;render();break}}},true);
+document.addEventListener(`input`,e=>{const t=e.target,k=t.dataset&&t.dataset.in;if(!k)return;
+ if(k===`tq`){S.tq=t.value;$(`#pt`).innerHTML=pRows()}else if(k===`oq`){S.oq=t.value;$(`#ot`).innerHTML=oRows()}else if(k===`sq`){S.sq=t.value;$(`#st`).innerHTML=sRows()}else if(k===`gs`){const q=t.value.toLowerCase().trim(),box=$(`#gsr`);if(!q){box.innerHTML=``;return}
+  const r=[...D.items.filter(i=>i.title.toLowerCase().includes(q)).slice(0,4).map(i=>[`items`,i.title,i.title,`Product`]),...D.st.filter(s=>(s.name+s.email).toLowerCase().includes(q)).slice(0,3).map(s=>[`stu`,s.email,s.name+` · `+s.email,`Student`]),...D.orders.filter(o=>(o.id+o.name+o.email).toLowerCase().includes(q)).slice(0,3).map(o=>[`ord`,o.id,o.id+` · `+o.name,`Order`])];
+  box.innerHTML=`<div class='ax-res'>${r.length?r.map(x=>`<button data-ax='go' data-v='${x[0]}' data-q='${A(x[1])}'><small class='mu'>${x[3]}</small><br>${A(x[2])}</button>`).join(``):`<div class='empty' style='border:0'>No results</div>`}</div>`}});
+document.addEventListener(`change`,e=>{const t=e.target,k=t.dataset&&t.dataset.in;
+ if(k===`tt`||k===`ts`){S[k]=t.value;$(`#pt`).innerHTML=pRows()}else if(k===`ofs`){S.os=t.value;$(`#ot`).innerHTML=oRows()}else if(k===`rg`){S.rg=+t.value;render()}
+ else if(t.dataset&&t.dataset.ost){const o=D.orders.find(y=>y.id===t.dataset.ost),old=o.st;o.st=t.value;lg(`Order `+o.id+`: `+old+` → `+t.value);save();render();toast(`Order updated`)}});
+window.addEventListener(`submit`,e=>{const f=e.target;if(!f.closest||!f.closest(`.ax`))return;e.stopImmediatePropagation();e.preventDefault();const d=new FormData(f);
+ switch(f.id){
+ case `pf`:{const sub=e.submitter&&e.submitter.value;rf(d.get(`file`),fo=>shrink(d.get(`img`).size?d.get(`img`):null,u=>{const i=ed;i.type=d.get(`type`);i.title=d.get(`title`);i.desc=d.get(`desc`);i.price=+d.get(`price`)||0;i.old=+d.get(`old`)||null;i.badges=d.get(`badges`);i.size=d.get(`size`);i.who=d.get(`who`);i.bio=d.get(`bio`);i.end=d.get(`end`)?new Date(d.get(`end`)).getTime():null;i.pub=d.get(`pub`)?1:0;i.m=parseCur(d.get(`m`));
+  const fq=d.getAll(`fq`),fa=d.getAll(`fa`);i.faq=fq.map((q,k)=>[q.trim(),(fa[k]||``).trim()]).filter(q=>q[0]);i.sec={};TABS.length&&[`cur`,`faq`,`author`,`fb`,`rel`,`help`,`how`,`comm`,`pay`].forEach(k=>{if(!d.get(`sec_`+k))i.sec[k]=0});if(u)i.img=u;if(fo)i.file=fo;
+  const k=D.items.findIndex(y=>y.id===i.id);k>-1?D.items[k]=i:D.items.push(i);lg((k>-1?`Edited: `:`Created: `)+i.title+` (`+tk(i.price)+`)`);save();ed=null;if(sub===`view`){location.hash=`#c/`+i.id}else{render();toast(`Saved`)}}),1.2e6);break}
+ case `enf`:{const it=find(d.get(`item`));let amt=it.price;const code=String(d.get(`coupon`)||``).trim().toUpperCase();
+  if(code){const c=D.cp.find(y=>y.code===code),td=new Date().toISOString().slice(0,10);if(!c)return toast(`Coupon not found`);if(c.exp&&c.exp<td)return toast(`Coupon has expired`);if(c.lim&&c.used>=c.lim)return toast(`Coupon limit reached`);if(c.item&&c.item!=it.id)return toast(`Coupon is for another product`);amt=Math.max(0,Math.round(c.type===`pct`?amt*(1-c.val/100):amt-c.val));c.used++}
+  if(d.get(`amt`)!==``)amt=+d.get(`amt`)||0;const em=String(d.get(`email`)).trim().toLowerCase(),o={id:`LB`+Date.now().toString(36).toUpperCase(),item:it.id,name:d.get(`name`),email:em,phone:d.get(`phone`),amt,method:d.get(`method`),st:d.get(`st`),ts:Date.now(),note:d.get(`note`),coupon:code};
+  D.orders.push(o);if(!D.st.some(y=>y.email===em))D.st.push({name:o.name,email:em,phone:o.phone,ts:Date.now()});lg(`Manual enrollment: `+o.name+` → `+it.title+` `+tk(amt));save();render();toast(`Enrollment added`);break}
+ case `stf`:{const em=String(d.get(`email`)).trim().toLowerCase();if(D.st.some(y=>y.email===em))return toast(`Email already exists`);D.st.push({name:d.get(`name`),email:em,phone:d.get(`phone`),ts:Date.now()});lg(`Added student: `+em);save();render();break}
+ case `cpf`:{const cc=String(d.get(`code`)).trim().toUpperCase();if(D.cp.some(y=>y.code===cc))return toast(`Code already exists`);D.cp.push({code:cc,type:d.get(`type`),val:+d.get(`val`),exp:d.get(`exp`),lim:+d.get(`lim`)||0,item:d.get(`item`),used:0});lg(`Created coupon: `+cc);save();render();break}
+ case `exf`:D.ex.push({label:d.get(`label`),amt:+d.get(`amt`)||0,ts:Date.now()});lg(`Added expense: `+d.get(`label`));save();render();break;
+ case `tf`:D.tm.push({n:d.get(`n`),t:d.get(`t`)});save();render();break;
+ case `fqf`:D.fq=String(d.get(`fq`)).split(`\n`).map(l=>{const p=l.split(`|`);return[p[0].trim(),p.slice(1).join(`|`).trim()]}).filter(q=>q[0]);FQ=D.fq;lg(`Updated homepage FAQ`);save();render();toast(`Saved`);break;
+ case `af`:D.ann={on:d.get(`on`)?1:0,text:String(d.get(`text`)||``).trim(),link:String(d.get(`link`)||``).trim()};lg(`Updated announcement bar`);save();render();toast(`Saved`);break;
+ case `sf`:[`h1`,`h2`,`hp`,`fn`,`fm`,`ph`,`em`,`ad`,`howto`,`comm`].forEach(k=>D.s[k]=String(d.get(k)||``).trim());shrink(d.get(`himg`).size?d.get(`himg`):null,a=>{if(a)D.s.himg=a;shrink(d.get(`fimg`).size?d.get(`fimg`):null,b=>{if(b)D.s.fimg=b;lg(`Updated site content`);save();render();toast(`Saved`)})});break;
+ case `sf2`:[`sn`,`cur`,`color`,`seo`,`payinfo`,`fb`,`ig`,`yt`,`tt`].forEach(k=>D.s[k]=String(d.get(k)||``).trim());D.s.fee=+d.get(`fee`)||0;rf(d.get(`logo`),lo=>{if(lo)D.s.logo=lo.data;lg(`Updated settings`);save();render();toast(`Saved`)},1e5);break}},true);
+const _r2=render;window.render=function(){seed();_r2();let b=$(`#annbar`);const a=D.ann;if(!a.on||!a.text){if(b)b.remove()}else{if(!b){b=document.createElement(`div`);b.id=`annbar`;document.body.insertBefore(b,$(`.top`))}b.innerHTML=safeUrl(a.link)?`<a href='${A(a.link)}' target='_blank' rel='noopener'>${A(a.text)}</a>`:A(a.text)}};
+at=`dash`;seed();nav();
+})();
+</script>
+<script>
+(function(){
+const E=esc,A=s=>E(s).replace(/'/g,`&#39;`),$=s=>document.querySelector(s);
+let SQ={q:``,c:``},RV={l:[],i:0,f:null},AF=null;
+const IP=`<svg width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'><circle cx='12' cy='12' r='9'/><path d='M10 8.5l5 3.5-5 3.5z'/></svg>`,CL=`<svg width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'><circle cx='12' cy='12' r='9'/><path d='M12 7v5l3 2'/></svg>`,CH=`<svg class='chv' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'><path d='M6 9l6 6 6-6'/></svg>`;
+const dur=m=>{m=+m||0;if(!m)return``;const h=Math.floor(m/60),r=m%60;return(h?h+` ঘণ্টা `:``)+(r?r+` মিনিট`:``)},
+ stats=i=>{let L=0,T=0;i.m.forEach(m=>{L+=m.l.length;m.l.forEach(l=>T+=+l.d||0)});return{L,T}},
+ enr=id=>D.orders.filter(o=>o.item==id&&o.st===`paid`).length,
+ st5=n=>`★`.repeat(n)+`☆`.repeat(5-n),
+ shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a},
+ hl=t=>{const p=String(t).trim().split(` `),w=p.pop();return(p.length?E(p.join(` `))+` `:``)+`<span class='hl'>${E(w)}</span>`},
+ wv=(u,l,c)=>safeUrl(u)?`<a class='btn ${c||``}' href='${A(u)}' target='_blank' rel='noopener'>${l}</a>`:`<button class='btn ${c||``}' data-w='nolink'>${l}</button>`;
+const PERSON=`data:image/svg+xml;utf8,`+encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 480'><path d='M40 480c0-110 70-160 160-160s160 50 160 160z' fill='#1c1b1a'/><path d='M150 330l50 60 50-60-20-30h-60z' fill='#fff'/><rect x='172' y='270' width='56' height='60' rx='20' fill='#d9a07f'/><ellipse cx='200' cy='210' rx='72' ry='84' fill='#e8b594'/><path d='M126 205c-14-90 40-130 90-122 56 8 74 60 58 120-8-40-30-62-80-64-34 0-58 22-68 66z' fill='#2b2220'/><circle cx='174' cy='215' r='6' fill='#2b2220'/><circle cx='228' cy='215' r='6' fill='#2b2220'/><path d='M176 252q24 22 50 0' stroke='#9a5b45' stroke-width='5' fill='none' stroke-linecap='round'/><rect x='250' y='350' width='92' height='118' rx='8' fill='#c4111d' transform='rotate(-8 296 410)'/></svg>`).replace(/'/g,`%27`);
+const STAR=(st)=>`<svg class='star' style='${st}' width='22' height='22' viewBox='0 0 24 24'><path d='M12 0c1 7 5 11 12 12-7 1-11 5-12 12-1-7-5-11-12-12 7-1 11-5 12-12z' fill='currentColor'/></svg>`;
+
+/* session + modal */
+const getU=()=>{let e=null;try{e=sessionStorage.getItem(`lb-user`)}catch(x){}e=e||window.__u||null;return e&&D.st.find(s=>s.email===e&&!s.sus)||null};
+const setU=e=>{window.__u=e;try{e?sessionStorage.setItem(`lb-user`,e):sessionStorage.removeItem(`lb-user`)}catch(x){}};
+const M=()=>{let m=$(`#modal`);if(!m){m=document.createElement(`div`);m.id=`modal`;document.body.appendChild(m);m.addEventListener(`click`,e=>{if(e.target===m)closeM()})}return m};
+const openM=h=>{const m=M();m.innerHTML=`<div class='mbox'><button class='x' data-w='x' aria-label='Close'>×</button>${h}</div>`;m.className=`on`};
+const closeM=()=>{const m=$(`#modal`);if(m)m.className=``};
+document.addEventListener(`keydown`,e=>{if(e.key===`Escape`)closeM()});
+function authModal(mode,msg){openM(mode===`login`?`<h3>Login</h3><p class='mu' style='font-size:14px'>${msg||`Demo login with email only. Real password and Google login arrive with the Supabase backend.`}</p><form class='fm' id='mlf'><label>Email<input type='email' name='email' required></label><button class='btn'>Login</button></form><p style='font-size:14px;margin-top:12px'>New here? <a href='#' data-w='reg' style='color:var(--red);font-weight:600'>Create an account</a></p>`:`<h3>Create account</h3><form class='fm' id='mrf'><label>Name<input name='name' required></label><label>Email<input type='email' name='email' required></label><label>Phone<input name='phone'></label><button class='btn'>Register</button></form><p style='font-size:14px;margin-top:12px'>Already registered? <a href='#' data-w='login' style='color:var(--red);font-weight:600'>Login</a></p>`)}
+function enroll(id){const it=D.items.find(x=>x.id==id),u=getU();if(!it||!u)return;if(D.orders.some(o=>o.item==id&&o.email===u.email&&o.st===`paid`)){toast(`You are already enrolled`);location.hash=`#dashboard`;return}if(D.orders.some(o=>o.item==id&&o.email===u.email&&o.st===`pending`)){toast(`Your request is awaiting admin verification`);return}
+ openM(`<h3>ENROLL</h3><b>${A(it.title)}</b> · ${tk(it.price)}<div class='note' style='margin-top:12px;white-space:pre-line'>${A(D.s.payinfo||`Payment details have not been added yet. Please contact support.`)}</div><form class='fm' id='mkf' data-item='${id}'><label>Payment method<select name='method'><option>bKash</option><option>Nagad</option><option>Rocket</option><option>Bank</option></select></label><label>Transaction ID<input name='trx' required></label><button class='btn'>ENROLL</button></form><p class='mu' style='font-size:13px'>Access starts after the admin verifies your payment.</p>`)}
+function writeRv(){const u=getU();if(!u){AF=writeRv;authModal(`login`,`Please login to write a review.`);return}const opts=D.items.filter(i=>i.pub).map(i=>`<option value='${i.id}'${RV.f==i.id?` selected`:``}>${A(i.title)}</option>`).join(``);
+ openM(`<h3>Write a review</h3><form class='fm' id='mvf'><label>Product<select name='item'>${opts}</select></label><label>Rating<select name='rating'>${[5,4,3,2,1].map(n=>`<option value='${n}'>${st5(n)} (${n})</option>`).join(``)}</select></label><label>Your review<textarea name='text' maxlength='400' required></textarea></label><button class='btn'>Submit review</button></form><p class='mu' style='font-size:13px'>Your review appears after admin approval.</p>`)}
+
+/* reviews */
+const seedR=()=>{D.rv=D.rv||[];if(!D.v6){D.v6=1;const pubs=D.items.filter(i=>i.pub),base=(D.tm||[]).map(t=>[t.n,t.t]).concat([[`স্টুডেন্ট চার`,`নমুনা রিভিউ: লেসনগুলো ছোট ছোট ভাগে, তাই ফোনে দেখতে সুবিধা।`],[`স্টুডেন্ট পাঁচ`,`নমুনা রিভিউ: প্র্যাকটিক্যাল উদাহরণ ছিল, কাজে লাগাতে পেরেছি।`],[`স্টুডেন্ট ছয়`,`নমুনা রিভিউ: দাম অনুযায়ী ভালো কনটেন্ট।`]]);
+ base.slice(0,8).forEach((r,k)=>{const it=pubs[k%Math.max(pubs.length,1)];if(it)D.rv.push({id:`R`+k+Date.now().toString(36),item:it.id,name:r[0],role:`শিক্ষার্থী`,rating:5,text:r[1],st:`approved`,ts:Date.now()-k*864e5})});D.tm=[];save()}};
+const approved=f=>D.rv.filter(r=>r.st===`approved`&&D.items.some(i=>i.id==r.item&&i.pub)&&(f==null||r.item==f));
+const rcard=(r,on)=>{const it=D.items.find(i=>i.id==r.item);return `<div class='rc${on?` on`:``}'><div class='rt'><span class='stars'>${st5(r.rating)}</span>${r.verified?`<span class='vb'>✓ Verified buyer</span>`:``}</div><p>“${A(r.text)}”</p><div class='ra'><i>${A((r.name||`?`).charAt(0))}</i><div><b>${A(r.name)}</b><small>${A(r.role||``)}${it?` · `+A(it.title):``}</small></div></div></div>`};
+const rInner=()=>{const n=RV.l.length;if(!n)return `<div class='empty'>এখনো কোনো রিভিউ নেই। প্রথম রিভিউটি আপনিই দিন।</div>`;const g=k=>RV.l[(RV.i+k+n)%n];return `<div class='rvt'>${n>=3?rcard(g(-1)):`<div></div>`}${rcard(g(0),1)}${n>=2?rcard(g(1)):`<div></div>`}</div>`};
+const revSec=(f,noun)=>{RV.f=f;RV.l=shuffle(approved(f));RV.i=0;return `<section class='rvs' id='reviews'><div class='wrap'><div class='rvh'><span class='pillb'>Student Reviews</span><h2>${f==null?`স্টুডেন্টরা <b>যা বলছেন</b>`:`এই ${noun} <b>রিভিউ</b>`}</h2></div><div class='rvb'><button class='btn' data-w='write'>+ Write a Review</button><button class='rar' data-w='rp' aria-label='Previous'>‹</button><button class='rar' data-w='rn' aria-label='Next'>›</button></div><div id='rvc'>${rInner()}</div></div></section>`};
+
+/* pages */
+window.card=function(i){const b=String(i.badges||``).split(`,`).filter(Boolean).map((x,k)=>`<span class='bd${k?` n`:``}'>${E(x.trim())}</span>`).join(``);return `<article class='card' tabindex='0' role='link' data-go='c/${i.id}'><div class='th' style='background-image:url(&quot;${img(i)}&quot;)'>${i.img?``:`<span>${E(i.title)}</span>`}</div><div class='body'><div class='badges'>${b}</div><h3>${E(i.title)}</h3><div class='meta'>${E(String(i.desc).slice(0,80))}…</div><div class='foot'><div class='price'>${i.old?`<s>${tk(i.old)}</s>`:``}${tk(i.price)}</div><span class='btn sm'>ENROLL</span></div></div></article>`};
+window.home=function(){const s=D.s,pubs=D.items.filter(i=>i.pub),cc=pubs.filter(i=>i.type===`course`||i.type===`master`).length,ec=pubs.length-cc,au=new Set(pubs.map(i=>(i.who||``).trim()).filter(Boolean)).size;
+ return `<div class='hx'>${STAR(`left:5%;top:12%`)}${STAR(`left:46%;top:8%;width:30px`)}${STAR(`right:3%;top:40%`)}<div class='wrap hx-g'><div><h1>${E(s.h1)}</h1><h2>${hl(s.h2)}</h2><p>${E(s.hp)}</p><div class='cta'><a class='btn' href='#programs'>শুরু করুন</a>${wv(s.howto,`▶ ভিডিও দেখুন`,`ghost`)}</div><form class='hsr' id='hs'><input name='q' placeholder='কোর্সের নাম লিখুন…' aria-label='Search'><select name='c' aria-label='Category'><option value=''>সব ক্যাটাগরি</option><option value='course'>Courses</option><option value='master'>Masterclass</option><option value='ebook'>eBooks</option><option value='template'>Templates</option></select><button class='btn sm'>Search</button></form></div><div class='hv'><svg class='blob' viewBox='0 0 400 400' preserveAspectRatio='none'><path d='M60 250C20 140 110 40 220 50S390 130 360 250 250 390 150 360 80 330 60 250z'/></svg><img alt='' src='${s.himg||PERSON}'><div class='chip' style='top:12%;right:0'><i>▦</i><div><b>${cc}</b>Courses</div></div><div class='chip' style='left:0;bottom:24%'><i>◉</i><div><b>${ec}</b>eBooks &amp; Templates</div></div>${au?`<div class='cir'><div><b>${au}</b>INSTRUCTOR${au>1?`S`:``}</div></div>`:``}</div></div></div>`
+ +`<section id='programs'><div class='wrap'><div class='sh'><h2>সকল <b>প্রোগ্রাম</b></h2></div><div class='tabs'>${[[`all`,`সব`],[`course`,`Courses`],[`master`,`Masterclass`],[`ebook`,`eBooks`],[`template`,`Templates`]].map(t=>`<button class='tab' data-tab='${t[0]}' aria-pressed='${tab===t[0]}'>${t[1]}</button>`).join(``)}</div><div id='hg'>${grid(pub(tab===`all`?null:[tab]))}</div></div></section>`
+ +`<section id='founder'><div class='wrap founder'><div><span class='bd'>প্রতিষ্ঠাতার বার্তা</span><h2 style='margin-top:10px'>প্রতিষ্ঠাতার কথা</h2><blockquote>${E(s.fm)}</blockquote><b>${E(s.fn)}</b></div><img alt='' src='${s.fimg||portrait}'></div></section>`
+ +revSec(null)
+ +`<section><div class='wrap'><div class='sh'><h2>প্রায়শই জিজ্ঞাসিত <b>প্রশ্ন</b></h2></div><div class='faq'>${FQ.map(q=>`<details><summary>${E(q[0])}</summary><p>${E(q[1])}</p></details>`).join(``)}</div></div></section>`
+ +`<section id='contact'><div class='wrap'><div class='final'><h2>শুরু করতে প্রস্তুত?</h2><p>আজই আপনার প্রথম কোর্স বেছে নিন।</p><a class='btn' href='#courses'>কোর্স দেখুন</a></div></div></section>`};
+const search=()=>{const q=SQ.q.trim().toLowerCase(),l=pub().filter(i=>(!SQ.c||i.type===SQ.c)&&(!q||(i.title+` `+i.desc).toLowerCase().includes(q)));return `<div class='wrap'><section><div class='sh'><h2>সার্চ <b>রেজাল্ট</b></h2><p>${q?`“${E(SQ.q)}” · `:``}${l.length}টি পাওয়া গেছে</p></div>${grid(l)}</section></div>`};
+window.detail=function(id){const i=D.items.find(x=>x.id==id);if(!i)return `<div class='wrap'><div class='empty' style='margin:40px 0'>পাওয়া যায়নি। <a href='#courses' style='color:var(--red)'>ফিরুন</a></div></div>`;
+ const c=i.type===`course`||i.type===`master`,sc=stats(i),sec=i.sec||{},on=k=>sec[k]!==0,n=enr(i.id),tl={course:`Course`,master:`Masterclass`,ebook:`eBook`,template:`Template`}[i.type],pct=i.old&&i.old>i.price?Math.round((1-i.price/i.old)*100):0,live=i.end&&i.end>Date.now(),who=i.who||``,
+ rows=c?[[`মোট ক্লাস`,sc.L+`টি`],[`মোট সময়`,dur(sc.T)||`—`],[`ভর্তি হয়েছেন`,n+` জন`]]:(i.size?[[`সাইজ`,i.size]]:[]).concat([[`ক্রেতা`,n+` জন`]]),
+ rel=pub([i.type]).filter(x=>x.id!==i.id).slice(0,3),
+ cur=i.m.length&&on(`cur`)?`<h3 class='ct'>কোর্স <b>কারিকুলাম</b></h3>`+i.m.map((m,k)=>{const T=m.l.reduce((a,l)=>a+(+l.d||0),0);return `<details class='mc'${k?``:` open`}><summary><span class='mn'>${String(k+1).padStart(2,`0`)}</span><span class='mi'><b>${E(m.t)}${m.b?`<em class='mbd mbd${k%3}'>${E(m.b)}</em>`:``}</b><small><span>${IP}${m.l.length} lessons</span>${T?`<span>${CL}${dur(T)}</span>`:``}</small></span>${CH}</summary><ul>${m.l.map((l,j)=>`<li><span>${E(l.t)}</span><span>${l.d?dur(l.d):``}${k===0&&j===0?` · প্রিভিউ`:``}</span></li>`).join(``)}</ul></details>`}).join(``):``;
+ return `<div class='wrap pg pdp'><div><img class='cover' alt='' src='${img(i)}'><div class='pt'><span class='bd'>${tl.toUpperCase()}</span><h1>${E(i.title)}</h1></div>${cur}`
+ +(on(`faq`)&&i.faq&&i.faq.length?`<h3>Frequently Asked <b>Questions</b></h3><div class='faq' style='max-width:none'>${i.faq.map(q=>`<details><summary>${E(q[0])}</summary><p>${E(q[1])}</p></details>`).join(``)}</div>`:``)
+ +(on(`author`)&&(who||i.bio)?`<h3>Meet the <b>Author</b></h3><div class='box aut'><i>${E((who||`L`).charAt(0))}</i><div><b>${E(who)}</b><div class='meta'>${E(i.bio||``)}</div></div></div>`:``)+`</div>`
+ +`<aside>${live?`<div class='box'><b style='font-size:14px'>অফার শেষ হবে</b><div class='cdw' id='cd' data-end='${i.end}' style='margin-top:8px'></div></div>`:``}<div class='box'><div class='price' style='font-size:32px'>${tk(i.price)}${i.old?` <s style='display:inline;font-size:15px'>${tk(i.old)}</s>`:``}${pct?`<span class='pct'>${pct}% ছাড়</span>`:``}</div><button class='btn' style='width:100%;margin-top:14px' data-buy='${i.id}'>ENROLL</button><p class='ensure'>পেমেন্ট যাচাই হওয়ার পর অ্যাক্সেস চালু হবে।</p><table class='it'>${rows.map(r=>`<tr><td>${r[0]}</td><td>${E(r[1])}</td></tr>`).join(``)}</table></div></aside></div>`
+ +(on(`fb`)?revSec(i.id,c?`কোর্সের`:`প্রোডাক্টের`):``)
+ +`<div class='wrap'>${on(`rel`)&&rel.length?`<section><div class='sh'><h2>সম্পর্কিত <b>প্রোগ্রাম</b></h2></div>${grid(rel)}</section>`:``}${on(`pay`)?`<div class='pay' style='margin:10px 0 30px'><span>bKash</span><span>Nagad</span><span>Rocket</span><span>Visa</span><span>Mastercard</span></div>`:``}</div>`};
+const dash=()=>{const u=getU();if(!u)return `<div class='wrap' style='padding:70px 0'><div class='empty'>Please login to open your dashboard.<br><br><button class='btn' data-w='login'>Login</button></div></div>`;
+ const mine=D.orders.filter(o=>o.email===u.email).sort((a,b)=>b.ts-a.ts),pd=mine.filter(o=>o.st===`paid`),pn=mine.filter(o=>o.st===`pending`),s=D.s,mr=D.rv.filter(r=>r.email===u.email),
+ tile=(o,lab,cls)=>{const it=D.items.find(x=>x.id==o.item);return it?`<article class='card' tabindex='0' role='link' data-go='c/${it.id}'><img class='thi' alt='' src='${img(it)}'><div class='body'><h3>${E(it.title)}</h3><div class='foot'><span class='pl ${cls}'>${lab}</span><span class='meta'>${fd(o.ts)}</span></div></div></article>`:``},fd=t=>new Date(t).toLocaleDateString(`en-GB`);
+ return `<div class='wrap' style='padding:36px 28px 60px'><div class='dh'><div><h1 style='font-size:clamp(26px,4vw,38px)'>Welcome, ${A(u.name)}</h1><p class='mu' style='margin:4px 0 0'>${A(u.email)}</p></div><button class='btn ghost' data-w='logout'>Logout</button></div><div class='pg' style='padding-top:10px'><div>`
+ +`<h3 class='ct'>আমার <b>কোর্স ও প্রোডাক্ট</b></h3>${pd.length?`<div class='grid'>${pd.map(o=>tile(o,`Enrolled`,`paid`)).join(``)}</div><p class='mu' style='font-size:14px'>ভিডিও লেসন ও ডাউনলোড ব্যাকএন্ড যুক্ত হলে এখান থেকেই চালু হবে।</p>`:`<div class='empty'>আপনি এখনো কোনো কোর্সে এনরোল করেননি। <a href='#courses' style='color:var(--red);font-weight:600'>কোর্স দেখুন</a></div>`}`
+ +(pn.length?`<h3 class='ct'>অপেক্ষমাণ <b>অনুরোধ</b></h3><div class='grid'>${pn.map(o=>tile(o,`Pending verification`,`pending`)).join(``)}</div>`:``)
+ +(mr.length?`<h3 class='ct'>আমার <b>রিভিউ</b></h3>${mr.map(r=>`<div class='box'><span class='stars'>${st5(r.rating)}</span> <span class='pl ${r.st===`approved`?`paid`:`pending`}'>${r.st===`approved`?`Published`:`Awaiting approval`}</span><p style='margin:8px 0 0'>${A(r.text)}</p></div>`).join(``)}`:``)
+ +`</div><aside><div class='box'><b>How To Purchase</b><div style='margin-top:10px'>${wv(s.howto,`Watch Now`,`ghost`)}</div></div><div class='box'><b>Join Our Community</b><div style='margin-top:10px'>${wv(s.comm,`Join the community`,`ghost`)}</div></div></aside></div></div>`};
+
+/* events */
+window.addEventListener(`click`,e=>{const b=e.target.closest&&e.target.closest(`[data-buy]`);if(!b)return;e.stopImmediatePropagation();const id=b.dataset.buy;if(!getU()){AF=()=>enroll(id);authModal(`login`,`Please login or register to enroll.`);return}enroll(id)},true);
+document.addEventListener(`click`,e=>{const a=e.target.closest&&e.target.closest(`[data-w]`);if(!a||a.closest(`.ax`))return;e.preventDefault();const w=a.dataset.w;
+ if(w===`rp`||w===`rn`){const n=RV.l.length;if(n){RV.i=(RV.i+(w===`rn`?1:-1)+n)%n;$(`#rvc`).innerHTML=rInner()}}
+ else if(w===`write`)writeRv();else if(w===`login`||w===`reg`)authModal(w);else if(w===`x`)closeM();else if(w===`nolink`)toast(`এই লিংকটি এখনো যোগ করা হয়নি`);
+ else if(w===`logout`){setU(null);toast(`Logged out`);location.hash=`#home`;render()}});
+document.addEventListener(`submit`,e=>{const f=e.target;if(!f.closest||f.closest(`.ax`))return;const d=new FormData(f),run=()=>{const a=AF;AF=null;if(a)a()};
+ if(f.id===`hs`){SQ={q:String(d.get(`q`)||``),c:String(d.get(`c`)||``)};if(location.hash===`#search`)render();else location.hash=`#search`}
+ if(f.id===`mlf`){const em=String(d.get(`email`)).trim().toLowerCase(),s=D.st.find(x=>x.email===em);if(!s)return toast(`No account with this email. Please register.`);if(s.sus)return toast(`This account is suspended`);setU(em);closeM();toast(`Welcome, `+s.name);render();run()}
+ if(f.id===`mrf`){const em=String(d.get(`email`)).trim().toLowerCase();if(D.st.some(x=>x.email===em))return toast(`This email is already registered. Please login.`);D.st.push({name:String(d.get(`name`)).trim(),email:em,phone:String(d.get(`phone`)||``).trim(),ts:Date.now()});save();setU(em);closeM();toast(`Account created`);render();run()}
+ if(f.id===`mvf`){const u=getU();if(!u)return;const item=+d.get(`item`),t=String(d.get(`text`)).trim();if(!t)return;D.rv.push({id:`R`+Date.now().toString(36),item,name:u.name,role:`শিক্ষার্থী`,rating:+d.get(`rating`)||5,text:t.slice(0,400),st:`pending`,ts:Date.now(),email:u.email,verified:D.orders.some(o=>o.item==item&&o.email===u.email&&o.st===`paid`)});save();closeM();toast(`Thank you! Your review appears after admin approval.`)}
+ if(f.id===`mkf`){const u=getU(),it=D.items.find(x=>x.id==f.dataset.item);if(!u||!it)return;D.orders.push({id:`LB`+Date.now().toString(36).toUpperCase(),item:it.id,name:u.name,email:u.email,phone:u.phone||``,amt:it.price,method:d.get(`method`),st:`pending`,ts:Date.now(),note:`TrxID: `+String(d.get(`trx`)).trim(),coupon:``});D.log=D.log||[];D.log.unshift({ts:Date.now(),a:`Enrollment request: `+u.email+` for `+it.title});save();closeM();toast(`Request sent. Access starts after the admin verifies your payment.`);location.hash=`#dashboard`}});
+const _r3=render;window.render=function(){seedR();_r3();const h=location.hash.slice(1);if(h===`dashboard`)$(`#app`).innerHTML=dash();else if(h===`search`)$(`#app`).innerHTML=search();const l=$(`#login`);if(l){l.textContent=getU()?`Dashboard`:`Login`;l.onclick=()=>getU()?(location.hash=`#dashboard`):authModal(`login`)}};
+seedR();nav();
+})();
+</script>
+</body>
+</html>

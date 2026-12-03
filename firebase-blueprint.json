@@ -1,0 +1,261 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Privileged administrator role registry keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "grantedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "name", "grantedBy", "createdAt"]
+    },
+    "UserPublic": {
+      "title": "UserPublic",
+      "description": "User account status and display profile without PII.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "role": { "type": "string", "enum": ["student", "admin"] },
+        "suspended": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "role", "suspended", "createdAt", "updatedAt"]
+    },
+    "UserPrivate": {
+      "title": "UserPrivate",
+      "description": "Isolated PII profile (email, phone) accessible only to the owner and admins.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "createdAt", "updatedAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Course, Masterclass, eBook, or Digital Template catalog item.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["course", "master", "ebook", "template"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "desc": { "type": "string", "maxLength": 5000 },
+        "price": { "type": "number" },
+        "oldPrice": { "type": "number" },
+        "badges": { "type": "string", "maxLength": 200 },
+        "who": { "type": "string", "maxLength": 150 },
+        "bio": { "type": "string", "maxLength": 2000 },
+        "level": { "type": "string", "maxLength": 80 },
+        "size": { "type": "string", "maxLength": 80 },
+        "lang": { "type": "string", "maxLength": 60 },
+        "img": { "type": "string", "maxLength": 200000 },
+        "fileName": { "type": "string", "maxLength": 200 },
+        "fileUrl": { "type": "string", "maxLength": 200000 },
+        "outcomes": { "type": "array" },
+        "modules": { "type": "array" },
+        "faq": { "type": "array" },
+        "sections": { "type": "object" },
+        "offerEnd": { "type": "number" },
+        "published": { "type": "boolean" },
+        "baseEnrolled": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "type", "title", "desc", "price", "published", "createdAt", "updatedAt"]
+    },
+    "Coupon": {
+      "title": "Coupon",
+      "description": "Discount coupon code configured by admins.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 2, "maxLength": 40, "pattern": "^[A-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["pct", "fix"] },
+        "val": { "type": "number" },
+        "exp": { "type": "string", "maxLength": 30 },
+        "lim": { "type": "number" },
+        "itemId": { "type": "string", "maxLength": 128 },
+        "used": { "type": "number" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "type", "val", "lim", "used", "active", "createdAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Course or digital product purchase order.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "userEmail": { "type": "string", "format": "email", "maxLength": 200 },
+        "userPhone": { "type": "string", "maxLength": 40 },
+        "itemId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "itemTitle": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "amount": { "type": "number" },
+        "couponCode": { "type": "string", "maxLength": 40 },
+        "method": { "type": "string", "maxLength": 60 },
+        "trxId": { "type": "string", "maxLength": 120 },
+        "gatewayType": { "type": "string", "enum": ["online", "manual", "admin"] },
+        "paymentToken": { "type": "string", "maxLength": 512 },
+        "status": { "type": "string", "enum": ["pending", "paid", "refunded", "failed"] },
+        "note": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "userName", "userEmail", "itemId", "itemTitle", "amount", "method", "gatewayType", "status", "createdAt", "updatedAt"]
+    },
+    "Enrollment": {
+      "title": "Enrollment",
+      "description": "Student access grant and lesson progress record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "itemId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "orderId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "itemTitle": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "itemType": { "type": "string", "enum": ["course", "master", "ebook", "template"] },
+        "status": { "type": "string", "enum": ["active", "revoked"] },
+        "completedLessons": { "type": "array" },
+        "progressPct": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "itemId", "orderId", "itemTitle", "itemType", "status", "completedLessons", "progressPct", "createdAt", "updatedAt"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Student testimonial or course review with moderation status.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "itemId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "maxLength": 80 },
+        "rating": { "type": "number" },
+        "text": { "type": "string", "minLength": 3, "maxLength": 600 },
+        "status": { "type": "string", "enum": ["pending", "approved"] },
+        "verified": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "itemId", "userId", "name", "rating", "text", "status", "verified", "createdAt", "updatedAt"]
+    },
+    "SiteConfig": {
+      "title": "SiteConfig",
+      "description": "Public branding, hero copy, contact details, FAQ, and announcement bar configuration.",
+      "type": "object",
+      "properties": {
+        "sn": { "type": "string", "maxLength": 80 },
+        "h1": { "type": "string", "maxLength": 200 },
+        "h2": { "type": "string", "maxLength": 200 },
+        "hp": { "type": "string", "maxLength": 600 },
+        "fn": { "type": "string", "maxLength": 160 },
+        "fm": { "type": "string", "maxLength": 1200 },
+        "ph": { "type": "string", "maxLength": 60 },
+        "em": { "type": "string", "maxLength": 150 },
+        "ad": { "type": "string", "maxLength": 250 },
+        "howto": { "type": "string", "maxLength": 500 },
+        "comm": { "type": "string", "maxLength": 500 },
+        "cur": { "type": "string", "maxLength": 10 },
+        "fee": { "type": "number" },
+        "color": { "type": "string", "maxLength": 20 },
+        "seo": { "type": "string", "maxLength": 160 },
+        "payinfo": { "type": "string", "maxLength": 1000 },
+        "fb": { "type": "string", "maxLength": 300 },
+        "ig": { "type": "string", "maxLength": 300 },
+        "yt": { "type": "string", "maxLength": 300 },
+        "tt": { "type": "string", "maxLength": 300 },
+        "himg": { "type": "string", "maxLength": 200000 },
+        "fimg": { "type": "string", "maxLength": 200000 },
+        "logo": { "type": "string", "maxLength": 150000 },
+        "faq": { "type": "array" },
+        "ann": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sn", "h1", "h2", "hp", "updatedAt"]
+    },
+    "Expense": {
+      "title": "Expense",
+      "description": "Admin marketing or operational expense record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "label": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "amt": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "label", "amt", "createdAt"]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Audit log of admin actions and system events.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "action": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "action", "actorUid", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Registry of admin user UIDs."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserPublic" },
+      "description": "Public-safe user profile and role status."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivate" },
+      "description": "Isolated PII profile document."
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Courses, masterclasses, eBooks, and templates."
+    },
+    "/coupons/{couponCode}": {
+      "schema": { "$ref": "#/entities/Coupon" },
+      "description": "Discount coupon codes."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Purchase orders and payment verification status."
+    },
+    "/enrollments/{enrollmentId}": {
+      "schema": { "$ref": "#/entities/Enrollment" },
+      "description": "Active course/product enrollments and lesson progress."
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/Review" },
+      "description": "Student reviews and ratings."
+    },
+    "/siteConfig/{docId}": {
+      "schema": { "$ref": "#/entities/SiteConfig" },
+      "description": "Public site configuration."
+    },
+    "/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/Expense" },
+      "description": "Admin-only financial expenses."
+    },
+    "/activityLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "Admin-only audit log entries."
+    }
+  }
+}

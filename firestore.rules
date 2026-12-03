@@ -1,0 +1,489 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Pillar 4 Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrapAdmin() {
+      return isSignedIn()
+        && request.auth.token.email == 'simanto1029@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin()
+        || (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isStringBounded(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidAdminUser(d) {
+      return d.keys().hasAll(['uid', 'email', 'name', 'grantedBy', 'createdAt'])
+        && d.keys().hasOnly(['uid', 'email', 'name', 'grantedBy', 'createdAt'])
+        && isValidId(d.uid)
+        && isStringBounded(d.email, 3, 200)
+        && isStringBounded(d.name, 1, 120)
+        && isStringBounded(d.grantedBy, 1, 128)
+        && d.createdAt is timestamp;
+    }
+
+    function isValidUserPublic(d) {
+      return d.keys().hasAll(['uid', 'displayName', 'role', 'suspended', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['uid', 'displayName', 'photoURL', 'role', 'suspended', 'createdAt', 'updatedAt'])
+        && isValidId(d.uid)
+        && isStringBounded(d.displayName, 1, 120)
+        && (!('photoURL' in d) || isStringBounded(d.photoURL, 0, 500))
+        && d.role in ['student', 'admin']
+        && d.suspended is bool
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivate(d) {
+      return d.keys().hasAll(['uid', 'email', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['uid', 'email', 'phone', 'createdAt', 'updatedAt'])
+        && isValidId(d.uid)
+        && isStringBounded(d.email, 3, 200)
+        && (!('phone' in d) || isStringBounded(d.phone, 0, 40))
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidProduct(d) {
+      return d.keys().hasAll(['id', 'type', 'title', 'desc', 'price', 'published', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly([
+          'id', 'type', 'title', 'desc', 'price', 'oldPrice', 'badges', 'who', 'bio',
+          'level', 'size', 'lang', 'img', 'fileName', 'fileUrl', 'outcomes', 'modules',
+          'faq', 'sections', 'offerEnd', 'published', 'baseEnrolled', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(d.id)
+        && d.type in ['course', 'master', 'ebook', 'template']
+        && isStringBounded(d.title, 1, 200)
+        && isStringBounded(d.desc, 0, 5000)
+        && d.price is number && d.price >= 0 && d.price <= 1000000
+        && (!('oldPrice' in d) || d.oldPrice == null || (d.oldPrice is number && d.oldPrice >= 0))
+        && (!('badges' in d) || isStringBounded(d.badges, 0, 200))
+        && (!('who' in d) || isStringBounded(d.who, 0, 150))
+        && (!('bio' in d) || isStringBounded(d.bio, 0, 2000))
+        && (!('level' in d) || isStringBounded(d.level, 0, 80))
+        && (!('size' in d) || isStringBounded(d.size, 0, 80))
+        && (!('lang' in d) || isStringBounded(d.lang, 0, 60))
+        && (!('img' in d) || isStringBounded(d.img, 0, 200000))
+        && (!('fileName' in d) || isStringBounded(d.fileName, 0, 200))
+        && (!('fileUrl' in d) || isStringBounded(d.fileUrl, 0, 200000))
+        && (!('outcomes' in d) || (d.outcomes is list && d.outcomes.size() <= 25 && (d.outcomes.size() == 0 || d.outcomes[0] is string)))
+        && (!('modules' in d) || (d.modules is list && d.modules.size() <= 40 && (d.modules.size() == 0 || d.modules[0] is map)))
+        && (!('faq' in d) || (d.faq is list && d.faq.size() <= 25 && (d.faq.size() == 0 || d.faq[0] is map)))
+        && (!('sections' in d) || d.sections is map)
+        && (!('offerEnd' in d) || d.offerEnd == null || d.offerEnd is number)
+        && d.published is bool
+        && (!('baseEnrolled' in d) || (d.baseEnrolled is number && d.baseEnrolled >= 0))
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidCoupon(d) {
+      return d.keys().hasAll(['code', 'type', 'val', 'lim', 'used', 'active', 'createdAt'])
+        && d.keys().hasOnly(['code', 'type', 'val', 'exp', 'lim', 'itemId', 'used', 'active', 'createdAt'])
+        && isStringBounded(d.code, 2, 40)
+        && d.code.matches('^[A-Z0-9_\\-]+$')
+        && d.type in ['pct', 'fix']
+        && d.val is number && d.val > 0 && d.val <= 1000000
+        && (!('exp' in d) || isStringBounded(d.exp, 0, 30))
+        && d.lim is number && d.lim >= 0
+        && (!('itemId' in d) || isStringBounded(d.itemId, 0, 128))
+        && d.used is number && d.used >= 0
+        && d.active is bool
+        && d.createdAt is timestamp;
+    }
+
+    function isValidOrder(d) {
+      return d.keys().hasAll(['id', 'userId', 'userName', 'userEmail', 'itemId', 'itemTitle', 'amount', 'method', 'gatewayType', 'status', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly([
+          'id', 'userId', 'userName', 'userEmail', 'userPhone', 'itemId', 'itemTitle',
+          'amount', 'couponCode', 'method', 'trxId', 'gatewayType', 'paymentToken',
+          'status', 'note', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(d.id)
+        && isValidId(d.userId)
+        && isStringBounded(d.userName, 1, 120)
+        && isStringBounded(d.userEmail, 3, 200)
+        && (!('userPhone' in d) || isStringBounded(d.userPhone, 0, 40))
+        && isValidId(d.itemId)
+        && isStringBounded(d.itemTitle, 1, 200)
+        && d.amount is number && d.amount >= 0 && d.amount <= 1000000
+        && (!('couponCode' in d) || isStringBounded(d.couponCode, 0, 40))
+        && isStringBounded(d.method, 1, 60)
+        && (!('trxId' in d) || isStringBounded(d.trxId, 0, 120))
+        && d.gatewayType in ['online', 'manual', 'admin']
+        && (!('paymentToken' in d) || isStringBounded(d.paymentToken, 0, 512))
+        && d.status in ['pending', 'paid', 'refunded', 'failed']
+        && (!('note' in d) || isStringBounded(d.note, 0, 500))
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidEnrollment(d) {
+      return d.keys().hasAll(['id', 'userId', 'itemId', 'orderId', 'itemTitle', 'itemType', 'status', 'completedLessons', 'progressPct', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['id', 'userId', 'itemId', 'orderId', 'itemTitle', 'itemType', 'status', 'completedLessons', 'progressPct', 'createdAt', 'updatedAt'])
+        && isValidId(d.id)
+        && isValidId(d.userId)
+        && isValidId(d.itemId)
+        && isValidId(d.orderId)
+        && isStringBounded(d.itemTitle, 1, 200)
+        && d.itemType in ['course', 'master', 'ebook', 'template']
+        && d.status in ['active', 'revoked']
+        && d.completedLessons is list && d.completedLessons.size() <= 300
+        && (d.completedLessons.size() == 0 || d.completedLessons[0] is string)
+        && d.progressPct is number && d.progressPct >= 0 && d.progressPct <= 100
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidReview(d) {
+      return d.keys().hasAll(['id', 'itemId', 'userId', 'name', 'rating', 'text', 'status', 'verified', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['id', 'itemId', 'userId', 'name', 'role', 'rating', 'text', 'status', 'verified', 'createdAt', 'updatedAt'])
+        && isValidId(d.id)
+        && isValidId(d.itemId)
+        && isValidId(d.userId)
+        && isStringBounded(d.name, 1, 120)
+        && (!('role' in d) || isStringBounded(d.role, 0, 80))
+        && d.rating is number && d.rating >= 1 && d.rating <= 5
+        && isStringBounded(d.text, 3, 600)
+        && d.status in ['pending', 'approved']
+        && d.verified is bool
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidSiteConfig(d) {
+      return d.keys().hasAll(['sn', 'h1', 'h2', 'hp', 'updatedAt'])
+        && d.keys().hasOnly([
+          'sn', 'h1', 'h2', 'hp', 'fn', 'fm', 'ph', 'em', 'ad', 'howto', 'comm',
+          'cur', 'fee', 'color', 'seo', 'payinfo', 'fb', 'ig', 'yt', 'tt',
+          'himg', 'fimg', 'logo', 'faq', 'ann', 'updatedAt'
+        ])
+        && isStringBounded(d.sn, 1, 80)
+        && isStringBounded(d.h1, 1, 200)
+        && isStringBounded(d.h2, 1, 200)
+        && isStringBounded(d.hp, 1, 600)
+        && (!('fn' in d) || isStringBounded(d.fn, 0, 160))
+        && (!('fm' in d) || isStringBounded(d.fm, 0, 1200))
+        && (!('ph' in d) || isStringBounded(d.ph, 0, 60))
+        && (!('em' in d) || isStringBounded(d.em, 0, 150))
+        && (!('ad' in d) || isStringBounded(d.ad, 0, 250))
+        && (!('howto' in d) || isStringBounded(d.howto, 0, 500))
+        && (!('comm' in d) || isStringBounded(d.comm, 0, 500))
+        && (!('cur' in d) || isStringBounded(d.cur, 0, 10))
+        && (!('fee' in d) || (d.fee is number && d.fee >= 0 && d.fee <= 50))
+        && (!('color' in d) || isStringBounded(d.color, 0, 20))
+        && (!('seo' in d) || isStringBounded(d.seo, 0, 160))
+        && (!('payinfo' in d) || isStringBounded(d.payinfo, 0, 1000))
+        && (!('fb' in d) || isStringBounded(d.fb, 0, 300))
+        && (!('ig' in d) || isStringBounded(d.ig, 0, 300))
+        && (!('yt' in d) || isStringBounded(d.yt, 0, 300))
+        && (!('tt' in d) || isStringBounded(d.tt, 0, 300))
+        && (!('himg' in d) || isStringBounded(d.himg, 0, 200000))
+        && (!('fimg' in d) || isStringBounded(d.fimg, 0, 200000))
+        && (!('logo' in d) || isStringBounded(d.logo, 0, 150000))
+        && (!('faq' in d) || (d.faq is list && d.faq.size() <= 30 && (d.faq.size() == 0 || d.faq[0] is map)))
+        && (!('ann' in d) || d.ann is map)
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidExpense(d) {
+      return d.keys().hasAll(['id', 'label', 'amt', 'createdAt'])
+        && d.keys().hasOnly(['id', 'label', 'amt', 'createdAt'])
+        && isValidId(d.id)
+        && isStringBounded(d.label, 1, 200)
+        && d.amt is number && d.amt >= 0 && d.amt <= 10000000
+        && d.createdAt is timestamp;
+    }
+
+    function isValidActivityLog(d) {
+      return d.keys().hasAll(['id', 'action', 'actorUid', 'createdAt'])
+        && d.keys().hasOnly(['id', 'action', 'actorUid', 'createdAt'])
+        && isValidId(d.id)
+        && isStringBounded(d.action, 1, 400)
+        && isValidId(d.actorUid)
+        && d.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // Startup connection validation
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // Admin registry
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isAdmin() && isValidAdminUser(incoming()) && incoming().uid == userId && incoming().createdAt == request.time;
+      allow update: if isValidId(userId) && isAdmin() && isValidAdminUser(incoming()) && incoming().uid == existing().uid && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(userId) && isAdmin() && userId != request.auth.uid;
+    }
+
+    // User public profile (no PII)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId)
+        && isSignedIn()
+        && isValidUserPublic(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (isOwner(userId) && incoming().role == 'student' && incoming().suspended == false)
+        );
+      allow update: if isValidId(userId)
+        && isSignedIn()
+        && isValidUserPublic(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            isOwner(userId)
+            && existing().suspended == false
+            && incoming().role == existing().role
+            && incoming().suspended == existing().suspended
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+
+      // Isolated PII subcollection
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow list: if isAdmin();
+        allow create: if isValidId(userId) && isValidId(docId)
+          && (isOwner(userId) || isAdmin())
+          && isValidUserPrivate(incoming())
+          && incoming().uid == userId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(docId)
+          && (isOwner(userId) || isAdmin())
+          && isValidUserPrivate(incoming())
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time;
+        allow delete: if isValidId(userId) && isValidId(docId) && isAdmin();
+      }
+    }
+
+    // Products catalog
+    match /products/{productId} {
+      allow get: if isValidId(productId) && (isAdmin() || (resource != null && existing().published == true));
+      allow list: if existing().published == true || isAdmin();
+      allow create: if isValidId(productId)
+        && isAdmin()
+        && isValidProduct(incoming())
+        && incoming().id == productId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(productId)
+        && isAdmin()
+        && isValidProduct(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(productId) && isAdmin();
+    }
+
+    // Coupons
+    match /coupons/{couponCode} {
+      allow get: if isValidId(couponCode) && isSignedIn();
+      allow list: if isAdmin();
+      allow create: if isValidId(couponCode)
+        && isAdmin()
+        && isValidCoupon(incoming())
+        && incoming().code == couponCode
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(couponCode)
+        && isSignedIn()
+        && isValidCoupon(incoming())
+        && incoming().code == existing().code
+        && incoming().createdAt == existing().createdAt
+        && (
+          isAdmin()
+          || (
+            isVerifiedUser()
+            && existing().active == true
+            && (existing().lim == 0 || existing().used < existing().lim)
+            && incoming().used == existing().used + 1
+            && incoming().diff(existing()).affectedKeys().hasOnly(['used'])
+          )
+        );
+      allow delete: if isValidId(couponCode) && isAdmin();
+    }
+
+    // Orders
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && (isAdmin() || (isSignedIn() && resource != null && existing().userId == request.auth.uid));
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(orderId)
+        && isSignedIn()
+        && isValidOrder(incoming())
+        && incoming().id == orderId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/products/$(incoming().itemId))
+        && (
+          isAdmin()
+          || (
+            isVerifiedUser()
+            && incoming().userId == request.auth.uid
+            && (
+              (incoming().gatewayType == 'manual' && incoming().status == 'pending')
+              || (incoming().gatewayType == 'online' && incoming().status == 'paid' && ('paymentToken' in incoming()) && isStringBounded(incoming().paymentToken, 68, 256) && incoming().paymentToken.matches('^(LB|SSL)[A-Za-z0-9_\\-]+\\.[a-f0-9]{64}$'))
+            )
+          )
+        );
+      allow update: if isValidId(orderId)
+        && isAdmin()
+        && isValidOrder(incoming())
+        && incoming().id == existing().id
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(orderId) && isAdmin();
+    }
+
+    // Enrollments & Lesson Progress
+    match /enrollments/{enrollmentId} {
+      allow get: if isValidId(enrollmentId) && (isAdmin() || (isSignedIn() && resource != null && existing().userId == request.auth.uid));
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(enrollmentId)
+        && isSignedIn()
+        && isValidEnrollment(incoming())
+        && incoming().id == enrollmentId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/products/$(incoming().itemId))
+        && (
+          isAdmin()
+          || (
+            isVerifiedUser()
+            && incoming().userId == request.auth.uid
+            && incoming().status == 'active'
+            && getAfter(/databases/$(database)/documents/orders/$(incoming().orderId)).data.status == 'paid'
+            && getAfter(/databases/$(database)/documents/orders/$(incoming().orderId)).data.userId == request.auth.uid
+            && getAfter(/databases/$(database)/documents/orders/$(incoming().orderId)).data.itemId == incoming().itemId
+          )
+        );
+      allow update: if isValidId(enrollmentId)
+        && isSignedIn()
+        && isValidEnrollment(incoming())
+        && incoming().id == existing().id
+        && incoming().userId == existing().userId
+        && incoming().itemId == existing().itemId
+        && incoming().orderId == existing().orderId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            isVerifiedUser()
+            && existing().userId == request.auth.uid
+            && existing().status == 'active'
+            && incoming().status == existing().status
+            && incoming().diff(existing()).affectedKeys().hasOnly(['completedLessons', 'progressPct', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(enrollmentId) && isAdmin();
+    }
+
+    // Reviews
+    match /reviews/{reviewId} {
+      allow get: if isValidId(reviewId) && (isAdmin() || (resource != null && (existing().status == 'approved' || (isSignedIn() && existing().userId == request.auth.uid))));
+      allow list: if existing().status == 'approved' || (isSignedIn() && existing().userId == request.auth.uid) || isAdmin();
+      allow create: if isValidId(reviewId)
+        && isSignedIn()
+        && isValidReview(incoming())
+        && incoming().id == reviewId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/products/$(incoming().itemId))
+        && (
+          isAdmin()
+          || (
+            isVerifiedUser()
+            && incoming().userId == request.auth.uid
+            && incoming().status == 'pending'
+          )
+        );
+      allow update: if isValidId(reviewId)
+        && isAdmin()
+        && isValidReview(incoming())
+        && incoming().id == existing().id
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(reviewId) && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
+    }
+
+    // Public site configuration
+    match /siteConfig/{docId} {
+      allow get: if isValidId(docId);
+      allow list: if true;
+      allow create, update: if isValidId(docId)
+        && isAdmin()
+        && isValidSiteConfig(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Admin-only expenses
+    match /expenses/{expenseId} {
+      allow get: if isValidId(expenseId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(expenseId) && isAdmin() && isValidExpense(incoming()) && incoming().id == expenseId && incoming().createdAt == request.time;
+      allow update: if isValidId(expenseId) && isAdmin() && isValidExpense(incoming()) && incoming().id == existing().id && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(expenseId) && isAdmin();
+    }
+
+    // Admin-only activity logs
+    match /activityLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(logId) && isAdmin() && isValidActivityLog(incoming()) && incoming().id == logId && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}

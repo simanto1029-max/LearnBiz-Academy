@@ -1,0 +1,444 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  ArrowRight,
+  ChevronDown,
+  Download,
+  FileText,
+  Lock,
+  Play,
+  PlayCircle,
+  ShieldCheck,
+  X,
+} from 'lucide-react';
+import { useApp } from '../context/AppContext';
+import { CourseLesson } from '../types';
+import { PremiumFAQ } from './PremiumFAQ';
+import { ProductCard } from './ProductCard';
+import { ReviewSection } from './ReviewSection';
+import { VideoPlayer } from './VideoPlayer';
+
+interface ProductDetailPageProps {
+  id: string;
+}
+
+function formatDuration(mins: number): string {
+  const m = Number(mins) || 0;
+  if (!m) return '';
+  const h = Math.floor(m / 60);
+  const r = m % 60;
+  return `${h ? `${h} ঘণ্টা ` : ''}${r ? `${r} মিনিট` : ''}`.trim();
+}
+
+export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
+  const {
+    products,
+    site,
+    user,
+    navigate,
+    formatPrice,
+    getEnrolledCount,
+    getUserEnrollment,
+    getUserPendingOrder,
+    setCheckoutTarget,
+    setAuthPromptOpen,
+    showToast,
+  } = useApp();
+
+  const product = useMemo(() => products.find((p) => p.id === id), [products, id]);
+  const [previewLesson, setPreviewLesson] = useState<CourseLesson | null>(null);
+  const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    setImgError(false);
+    setPreviewLesson(null);
+  }, [id]);
+
+  if (!product) {
+    return (
+      <div className="max-w-[1360px] mx-auto px-4 md:px-7 py-20 text-center">
+        <div className="max-w-md mx-auto bg-[var(--card)] border border-[var(--line)] rounded-2xl p-8">
+          <h2 className="text-xl font-bold mb-2">প্রোগ্রামটি পাওয়া যায়নি</h2>
+          <p className="text-sm text-[var(--mute)] mb-5">সম্ভবত এটি সরানো হয়েছে বা ড্রাফট অবস্থায় আছে।</p>
+          <button
+            type="button"
+            onClick={() => navigate('#courses')}
+            className="px-5 py-2.5 rounded-lg bg-[var(--red)] text-white text-sm font-semibold cursor-pointer"
+          >
+            কোর্সগুলোতে ফিরুন
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const isCourse = product.type === 'course' || product.type === 'master';
+  const totalLessons = product.modules.reduce((acc, m) => acc + m.lessons.length, 0);
+  const totalMinutes = product.modules.reduce(
+    (acc, m) => acc + m.lessons.reduce((la, l) => la + (Number(l.duration) || 0), 0),
+    0
+  );
+  const firstPreviewLesson =
+    product.modules.flatMap((m) => m.lessons).find((l) => l.preview) ||
+    product.modules[0]?.lessons[0] ||
+    null;
+
+  const enrolledCount = getEnrolledCount(product.id, product.baseEnrolled);
+  const discountPct =
+    product.oldPrice && product.oldPrice > product.price
+      ? Math.round((1 - product.price / product.oldPrice) * 100)
+      : 0;
+
+  const userEnrollment = getUserEnrollment(product.id);
+  const pendingOrder = getUserPendingOrder(product.id);
+
+  const sections = product.sections || {};
+  const isSectionOn = (key: keyof typeof sections) => sections[key] !== false;
+
+  const related = products
+    .filter((p) => p.published && p.type === product.type && p.id !== product.id)
+    .slice(0, 3);
+
+  const faqItems = product.faq && product.faq.length > 0 ? product.faq : site.faq.slice(0, 4);
+
+  const handleEnrollClick = () => {
+    if (userEnrollment) {
+      navigate(`#dashboard?play=${product.id}`);
+      return;
+    }
+    if (!user) {
+      setAuthPromptOpen(true);
+      showToast('ভর্তি হতে অনুগ্রহ করে লগইন করুন');
+      return;
+    }
+    setCheckoutTarget(product);
+  };
+
+  const specRows = isCourse
+    ? [
+        ['মোট ক্লাস', `${totalLessons}টি লেসন`],
+        ['মোট সময়', formatDuration(totalMinutes) || product.size || '—'],
+        ['ভর্তি হয়েছেন', `${enrolledCount} জন`],
+        ['অ্যাক্সেস', 'লাইফটাইম'],
+      ]
+    : [
+        ['ফরম্যাট', product.type === 'ebook' ? 'PDF / Web Read' : 'ZIP Archive'],
+        ['সাইজ', product.size || 'ডিজিটাল ফাইল'],
+        ['সংগ্রহ করেছেন', `${enrolledCount} জন`],
+        ['অ্যাক্সেস', 'তাৎক্ষণিক ডাউনলোড'],
+      ];
+
+  return (
+    <div>
+      {/* Main PDP Grid: Mobile stacks Title+Cover -> Curriculum -> Price Card -> FAQ; Desktop splits Left (Cover/Curriculum/FAQ) | Right Sticky (Price Card) */}
+      <div className="max-w-[1360px] mx-auto px-4 md:px-7 py-6 sm:py-8 md:py-10 grid grid-cols-1 lg:grid-cols-[1fr_390px] gap-7 lg:gap-9 items-start">
+        {/* 1. Hero Title + Showcase Cover */}
+        <div className="space-y-4 min-w-0 lg:col-start-1 lg:row-start-1">
+          <h1 className="text-2xl sm:text-3xl md:text-[38px] font-bold text-[var(--ink)] leading-[1.2] tracking-tight text-balance">
+            {product.title}
+          </h1>
+
+          {/* High-Impact Media Frame */}
+          <div className="relative rounded-2xl overflow-hidden border border-[var(--line)] aspect-video bg-neutral-900 shadow-sm group">
+            {!imgError && product.img ? (
+              <img
+                src={product.img}
+                alt={product.title}
+                referrerPolicy="no-referrer"
+                onError={() => setImgError(true)}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <div className="w-full h-full bg-gradient-to-br from-[#ff3b00] to-[#111827] p-6 sm:p-8 flex items-end">
+                <span className="text-white font-display font-bold text-xl sm:text-2xl">{product.title}</span>
+              </div>
+            )}
+
+            <div className="absolute inset-x-0 bottom-0 p-3.5 sm:p-5 bg-gradient-to-t from-black/85 via-black/40 to-transparent flex flex-wrap items-center justify-between gap-2.5">
+              <div className="text-white text-xs sm:text-sm font-medium opacity-95">
+                {isCourse
+                  ? 'সকল ডিভাইস থেকে HD রেকর্ডেড ক্লাস ও লাইফটাইম অ্যাক্সেস'
+                  : 'তাৎক্ষণিক ডাউনলোড ও অনলাইন রিডিং সুবিধা'}
+              </div>
+
+              {isCourse && firstPreviewLesson && (
+                <button
+                  type="button"
+                  onClick={() => setPreviewLesson(firstPreviewLesson)}
+                  className="inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl bg-white text-[#111827] hover:bg-[var(--red)] hover:text-white text-xs font-bold transition-colors cursor-pointer shrink-0 shadow-md"
+                >
+                  <PlayCircle className="w-4 h-4" />
+                  <span>ফ্রি প্রিভিউ দেখুন</span>
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* 2. Digital File Delivery & Course Curriculum */}
+        {(!isCourse || (product.modules.length > 0 && isSectionOn('cur'))) && (
+          <div className="space-y-8 min-w-0 lg:col-start-1 lg:row-start-2">
+            {/* Digital File Delivery Showcase for eBooks / Templates */}
+            {!isCourse && (
+              <div className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-start gap-4">
+                  <div className="w-12 h-12 rounded-xl bg-[var(--soft)] text-[var(--red)] grid place-items-center shrink-0">
+                    <FileText className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <div className="text-xs font-bold uppercase tracking-wider text-[var(--red)]">
+                      ডিজিটাল ফাইল ডেলিভারি
+                    </div>
+                    <h3 className="font-bold text-lg text-[var(--ink)] mt-0.5">
+                      {product.fileName || (product.type === 'ebook' ? 'High-Resolution PDF Edition' : 'Editable Template Archive')}
+                    </h3>
+                    <p className="text-xs sm:text-sm text-[var(--mute)] mt-1">
+                      এনরোলমেন্ট সম্পন্ন হলেই স্টুডেন্ট ড্যাশবোর্ড থেকে সরাসরি ডাউনলোড ও অনলাইনে পড়তে পারবেন।
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleEnrollClick}
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-[var(--line)] hover:border-[var(--red)] text-xs font-bold text-[var(--ink)] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                >
+                  <Download className="w-4 h-4 text-[var(--red)]" />
+                  <span>{userEnrollment ? 'ড্যাশবোর্ডে ডাউনলোড করুন' : 'সংগ্রহ করুন'}</span>
+                </button>
+              </div>
+            )}
+
+            {/* Neat & Clean Course Curriculum */}
+            {product.modules.length > 0 && isSectionOn('cur') && (
+              <div className="space-y-4">
+                <h2 className="text-xl sm:text-2xl font-bold text-[var(--ink)]">
+                  কোর্স <span className="text-[var(--red)]">কারিকুলাম</span>
+                </h2>
+
+                <div className="bg-[var(--card)] border border-[var(--line)] rounded-2xl divide-y divide-[var(--line)] overflow-hidden">
+                  {product.modules.map((mod, mIdx) => (
+                    <details key={mIdx} open={mIdx === 0} className="group">
+                      <summary className="flex items-center justify-between gap-3 px-4 sm:px-6 py-4 cursor-pointer list-none select-none hover:bg-[var(--bg)]/70 transition-colors">
+                        <div className="flex items-center gap-3.5 min-w-0">
+                          <span className="w-8 h-8 rounded-lg bg-[var(--soft)] text-[var(--red)] grid place-items-center font-display font-bold text-xs shrink-0 tabular-nums">
+                            {String(mIdx + 1).padStart(2, '0')}
+                          </span>
+                          <span className="font-semibold text-[15px] sm:text-base text-[var(--ink)] leading-snug">
+                            {mod.title}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-3 shrink-0">
+                          <span className="hidden sm:inline text-xs text-[var(--mute)] tabular-nums">
+                            {mod.lessons.length}টি লেসন
+                          </span>
+                          <ChevronDown className="w-4 h-4 text-[var(--mute)] group-open:rotate-180 transition-transform" />
+                        </div>
+                      </summary>
+
+                      <ul className="border-t border-[var(--line)] bg-[var(--bg)]/40 divide-y divide-[var(--line)]">
+                        {mod.lessons.map((lesson, lIdx) => {
+                          const canPlay = Boolean(userEnrollment) || Boolean(lesson.preview) || (mIdx === 0 && lIdx === 0);
+                          return (
+                            <li
+                              key={lesson.id || lIdx}
+                              className="px-4 sm:px-6 py-3 sm:py-3.5 flex items-center justify-between gap-3 text-sm"
+                            >
+                              <div className="flex items-start sm:items-center gap-3 min-w-0">
+                                <span
+                                  className={`mt-0.5 sm:mt-0 w-6 h-6 rounded-full grid place-items-center shrink-0 ${
+                                    canPlay
+                                      ? 'bg-[var(--soft)] text-[var(--red)]'
+                                      : 'bg-[var(--card)] border border-[var(--line)] text-[var(--mute)]'
+                                  }`}
+                                >
+                                  {canPlay ? <Play className="w-3 h-3 fill-current" /> : <Lock className="w-3 h-3" />}
+                                </span>
+                                <span className="text-[var(--ink)] leading-snug break-words">{lesson.title}</span>
+                              </div>
+
+                              <div className="flex items-center gap-3 shrink-0 tabular-nums">
+                                {lesson.duration > 0 && (
+                                  <span className="hidden xs:inline sm:inline text-xs text-[var(--mute)]">
+                                    {formatDuration(lesson.duration)}
+                                  </span>
+                                )}
+                                {canPlay && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      if (userEnrollment) {
+                                        navigate(`#dashboard?play=${product.id}`);
+                                      } else {
+                                        setPreviewLesson(lesson);
+                                      }
+                                    }}
+                                    className="px-2.5 py-1 rounded-lg bg-[var(--soft)] text-xs font-semibold text-[var(--red)] hover:bg-[var(--red)] hover:text-white transition-colors cursor-pointer whitespace-nowrap"
+                                  >
+                                    {userEnrollment ? 'দেখুন' : 'প্রিভিউ'}
+                                  </button>
+                                )}
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </details>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* 3. Sticky Checkout Card (Sits right below Course Curriculum on mobile; pinned right column on desktop) */}
+        <aside className="lg:col-start-2 lg:row-start-1 lg:row-span-3 lg:sticky lg:top-24">
+          <div className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-5 sm:p-6 space-y-5 shadow-sm">
+            {/* Spec Rows at Top */}
+            <table className="w-full text-sm">
+              <tbody className="divide-y divide-[var(--line)]">
+                {specRows.map(([k, v]) => (
+                  <tr key={k}>
+                    <td className="py-2.5 text-[var(--mute)]">{k}</td>
+                    <td className="py-2.5 text-right font-semibold text-[var(--ink)] tabular-nums">{v}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+
+            {/* Price & Enroll CTA at Bottom */}
+            <div className="pt-4 border-t border-[var(--line)]">
+              <div className="flex items-baseline gap-2.5 flex-wrap tabular-nums">
+                <span className="font-display font-bold text-3xl text-[var(--red)]">{formatPrice(product.price)}</span>
+                {product.oldPrice && product.oldPrice > product.price && (
+                  <s className="text-base text-[var(--mute)]">{formatPrice(product.oldPrice)}</s>
+                )}
+                {discountPct > 0 && (
+                  <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400">
+                    {discountPct}% ছাড়
+                  </span>
+                )}
+              </div>
+
+              {userEnrollment ? (
+                <button
+                  type="button"
+                  onClick={handleEnrollClick}
+                  className="mt-4 w-full py-3.5 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-base inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                >
+                  <span>ড্যাশবোর্ডে শিখুন ({userEnrollment.progressPct}%)</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              ) : pendingOrder ? (
+                <button
+                  type="button"
+                  onClick={() => navigate('#dashboard?tab=orders')}
+                  className="mt-4 w-full py-3.5 px-5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-base inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                >
+                  <span>পেমেন্ট যাচাই অপেক্ষমাণ</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleEnrollClick}
+                  className="mt-4 w-full py-3.5 px-5 rounded-xl bg-gradient-to-r from-[var(--red)] to-[#ff5c1a] hover:opacity-95 text-white font-bold text-base tracking-wide inline-flex items-center justify-center gap-2 shadow-[0_12px_24px_-10px_rgba(255,59,0,0.55)] transition-all cursor-pointer"
+                >
+                  <span>{isCourse ? 'এখনই ভর্তি হন (ENROLL)' : 'এখনই সংগ্রহ করুন'}</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              )}
+
+              <div className="mt-2.5 flex items-center justify-center gap-1.5 text-xs text-[var(--mute)]">
+                <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>নিরাপদ পেমেন্ট গেটওয়ে — সাথে সাথেই অ্যাক্সেস</span>
+              </div>
+            </div>
+          </div>
+        </aside>
+
+        {/* 4. Centered Premium FAQ */}
+        {faqItems.length > 0 && isSectionOn('faq') && (
+          <div className="min-w-0 lg:col-start-1">
+            <PremiumFAQ
+              items={faqItems}
+              compact
+              subtitle="এই প্রোগ্রাম ও এনরোলমেন্ট সংক্রান্ত সাধারণ প্রশ্নের উত্তর"
+            />
+          </div>
+        )}
+      </div>
+
+      {/* Product Reviews */}
+      {isSectionOn('fb') && (
+        <ReviewSection filterItemId={product.id} headingNoun={isCourse ? 'কোর্সের' : 'প্রোডাক্টের'} />
+      )}
+
+      {/* Related Products */}
+      {isSectionOn('rel') && related.length > 0 && (
+        <div className="max-w-[1360px] mx-auto px-4 md:px-7 py-10">
+          <section>
+            <h2 className="text-2xl md:text-3xl font-bold text-center mb-8">
+              সম্পর্কিত <span className="text-[var(--red)]">প্রোগ্রাম</span>
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {related.map((r) => (
+                <ProductCard key={r.id} product={r} />
+              ))}
+            </div>
+          </section>
+        </div>
+      )}
+
+      {/* Free Preview Lesson Modal (Plays Real Video URL if Configured) */}
+      {previewLesson && (
+        <div
+          className="fixed inset-0 z-50 bg-black/70 grid place-items-center p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setPreviewLesson(null);
+          }}
+        >
+          <div className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-5 sm:p-6 max-w-2xl w-full relative space-y-4 max-h-[92vh] overflow-y-auto">
+            <button
+              type="button"
+              onClick={() => setPreviewLesson(null)}
+              aria-label="Close"
+              className="absolute right-4 top-4 text-[var(--mute)] hover:text-[var(--ink)] cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+            <div className="text-xs font-bold uppercase tracking-wider text-emerald-600">ফ্রি প্রিভিউ লেসন</div>
+            <h3 className="text-lg sm:text-xl font-bold text-[var(--ink)] pr-8">{previewLesson.title}</h3>
+            <div className="rounded-xl overflow-hidden border border-[var(--line)]">
+              <VideoPlayer
+                videoUrl={previewLesson.videoUrl}
+                title={previewLesson.title}
+                summary={previewLesson.summary}
+                duration={previewLesson.duration}
+                courseTitle={product.title}
+              />
+            </div>
+            <div className="flex flex-wrap justify-end gap-2.5 sm:gap-3">
+              <button
+                type="button"
+                onClick={() => setPreviewLesson(null)}
+                className="px-4 py-2 rounded-lg border border-[var(--line)] text-sm font-medium cursor-pointer"
+              >
+                বন্ধ করুন
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPreviewLesson(null);
+                  handleEnrollClick();
+                }}
+                className="px-5 py-2 rounded-lg bg-[var(--red)] text-white text-sm font-semibold cursor-pointer"
+              >
+                সম্পূর্ণ কোর্সে ভর্তি হন
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

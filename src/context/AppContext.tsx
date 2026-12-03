@@ -1,0 +1,1378 @@
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { User, onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  onSnapshot,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where,
+  writeBatch,
+  Timestamp,
+} from 'firebase/firestore';
+import { auth, db, googleProvider, handleFirestoreError, OperationType, testConnection } from '../firebase';
+import {
+  BOOTSTRAP_ADMIN_EMAIL,
+  DEFAULT_PRODUCTS,
+  DEFAULT_REVIEWS,
+  DEFAULT_SITE_CONFIG,
+} from '../data/defaults';
+import {
+  ActivityLog,
+  Coupon,
+  Enrollment,
+  Expense,
+  Order,
+  OrderStatus,
+  Product,
+  Review,
+  SiteConfig,
+  UserProfile,
+  UserRole,
+} from '../types';
+
+export type RouteView =
+  | { name: 'home' }
+  | { name: 'courses' }
+  | { name: 'ebooks' }
+  | { name: 'shop' }
+  | { name: 'search'; q: string; cat: string }
+  | { name: 'detail'; id: string }
+  | { name: 'dashboard'; tab?: 'learning' | 'orders' | 'reviews'; playId?: string }
+  | { name: 'admin' };
+
+interface AppContextValue {
+  user: User | null;
+  profile: UserProfile | null;
+  role: UserRole | null;
+  isAdmin: boolean;
+  authReady: boolean;
+  theme: 'light' | 'dark';
+  toggleTheme: () => void;
+  route: RouteView;
+  navigate: (hash: string) => void;
+  site: SiteConfig;
+  products: Product[];
+  reviews: Review[];
+  orders: Order[];
+  enrollments: Enrollment[];
+  coupons: Coupon[];
+  students: UserProfile[];
+  expenses: Expense[];
+  logs: ActivityLog[];
+  toastMsg: string | null;
+  showToast: (msg: string) => void;
+  loginWithGoogle: () => Promise<User | null>;
+  logout: () => Promise<void>;
+  formatPrice: (amount: number) => string;
+  getEnrolledCount: (itemId: string, baseCount: number) => number;
+  getUserEnrollment: (itemId: string) => Enrollment | undefined;
+  getUserPendingOrder: (itemId: string) => Order | undefined;
+  toggleLessonComplete: (enrollment: Enrollment, lessonId: string, totalLessons: number) => Promise<void>;
+  submitReview: (itemId: string, rating: number, text: string) => Promise<void>;
+  validateCoupon: (code: string, itemId: string) => Promise<{ valid: boolean; coupon?: Coupon; message: string }>;
+  completeOnlineEnrollment: (params: {
+    product: Product;
+    amount: number;
+    couponCode: string;
+    method: string;
+    tranId: string;
+    paymentToken: string;
+    phone?: string;
+  }) => Promise<void>;
+  submitManualEnrollment: (params: {
+    product: Product;
+    amount: number;
+    couponCode: string;
+    method: string;
+    trxId: string;
+    phone?: string;
+  }) => Promise<void>;
+  // Admin actions
+  seedDefaultDatabase: () => Promise<void>;
+  saveProduct: (product: Product) => Promise<void>;
+  deleteProduct: (id: string) => Promise<void>;
+  toggleProductPublish: (product: Product) => Promise<void>;
+  updateOrderStatus: (order: Order, newStatus: OrderStatus) => Promise<void>;
+  createManualAdminEnrollment: (params: {
+    product: Product;
+    name: string;
+    email: string;
+    phone: string;
+    method: string;
+    note: string;
+    couponCode: string;
+    amount: number;
+    status: 'paid' | 'pending';
+  }) => Promise<void>;
+  saveCoupon: (coupon: Omit<Coupon, 'used' | 'createdAt'>) => Promise<void>;
+  deleteCoupon: (code: string) => Promise<void>;
+  approveReview: (reviewId: string) => Promise<void>;
+  deleteReview: (reviewId: string) => Promise<void>;
+  saveSiteConfig: (next: SiteConfig) => Promise<void>;
+  addExpense: (label: string, amt: number) => Promise<void>;
+  deleteExpense: (id: string) => Promise<void>;
+  toggleSuspendUser: (student: UserProfile) => Promise<void>;
+  toggleAdminRole: (student: UserProfile) => Promise<void>;
+  checkoutTarget: Product | null;
+  setCheckoutTarget: (p: Product | null) => void;
+  authPromptOpen: boolean;
+  setAuthPromptOpen: (v: boolean) => void;
+}
+
+const AppContext = createContext<AppContextValue | null>(null);
+
+function tsToMs(v: unknown): number {
+  if (v instanceof Timestamp) return v.toMillis();
+  if (typeof v === 'number') return v;
+  return Date.now();
+}
+
+function parseHash(): RouteView {
+  const raw = window.location.hash.replace(/^#/, '') || 'home';
+  const [pathPart, queryPart] = raw.split('?');
+  const params = new URLSearchParams(queryPart || '');
+
+  if (pathPart.startsWith('c/')) {
+    return { name: 'detail', id: pathPart.slice(2) };
+  }
+  if (pathPart === 'courses') return { name: 'courses' };
+  if (pathPart === 'ebooks') return { name: 'ebooks' };
+  if (pathPart === 'shop') return { name: 'shop' };
+  if (pathPart === 'search') {
+    return { name: 'search', q: params.get('q') || '', cat: params.get('c') || '' };
+  }
+  if (pathPart === 'dashboard') {
+    const tabParam = params.get('tab');
+    const playId = params.get('play') || undefined;
+    const tab = tabParam === 'orders' || tabParam === 'reviews' ? tabParam : 'learning';
+    return { name: 'dashboard', tab, playId };
+  }
+  if (pathPart === 'admin') return { name: 'admin' };
+  return { name: 'home' };
+}
+
+export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [user, setUser] = useState<User | null>(null);
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [role, setRole] = useState<UserRole | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+    try {
+      const saved = localStorage.getItem('lb-theme');
+      if (saved === 'dark' || saved === 'light') return saved;
+    } catch {
+      // ignore
+    }
+    return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  });
+
+  const [route, setRoute] = useState<RouteView>(() => parseHash());
+  const [site, setSite] = useState<SiteConfig>(DEFAULT_SITE_CONFIG);
+  const [dbProducts, setDbProducts] = useState<Product[]>([]);
+  const [productsLoaded, setProductsLoaded] = useState(false);
+  const [dbReviews, setDbReviews] = useState<Review[]>([]);
+  const [reviewsLoaded, setReviewsLoaded] = useState(false);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
+  const [coupons, setCoupons] = useState<Coupon[]>([]);
+  const [students, setStudents] = useState<UserProfile[]>([]);
+  const [expenses, setExpenses] = useState<Expense[]>([]);
+  const [logs, setLogs] = useState<ActivityLog[]>([]);
+
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const toastTimer = useRef<number | null>(null);
+  const [checkoutTarget, setCheckoutTarget] = useState<Product | null>(null);
+  const [authPromptOpen, setAuthPromptOpen] = useState(false);
+  const seededOnceRef = useRef(false);
+
+  const showToast = useCallback((msg: string) => {
+    setToastMsg(msg);
+    if (toastTimer.current) window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToastMsg(null), 3400);
+  }, []);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (theme === 'dark') root.classList.add('dark');
+    else root.classList.remove('dark');
+    try {
+      localStorage.setItem('lb-theme', theme);
+    } catch {
+      // ignore
+    }
+  }, [theme]);
+
+  useEffect(() => {
+    if (site.color && /^#[0-9a-f]{6}$/i.test(site.color) && site.color.toLowerCase() !== '#c4111d') {
+      document.documentElement.style.setProperty('--red', site.color);
+    }
+    if (site.seo) {
+      document.title = site.seo;
+    }
+  }, [site.color, site.seo]);
+
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  }, []);
+
+  const navigate = useCallback((hash: string) => {
+    const target = hash.startsWith('#') ? hash : `#${hash}`;
+    const sectionIds = ['#programs', '#founder', '#contact', '#reviews'];
+    if (sectionIds.includes(target)) {
+      if (window.location.hash !== '#home' && window.location.hash !== '') {
+        window.location.hash = '#home';
+        setTimeout(() => {
+          document.getElementById(target.slice(1))?.scrollIntoView({ behavior: 'smooth' });
+        }, 80);
+      } else {
+        document.getElementById(target.slice(1))?.scrollIntoView({ behavior: 'smooth' });
+      }
+      return;
+    }
+    window.location.hash = target;
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, []);
+
+  useEffect(() => {
+    const onHashChange = () => {
+      setRoute(parseHash());
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  useEffect(() => {
+    testConnection();
+  }, []);
+
+  const isAdmin = role === 'admin';
+
+  // Auth listener & user profile/role bootstrap
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, async (fbUser) => {
+      setUser(fbUser);
+      if (!fbUser) {
+        setProfile(null);
+        setRole(null);
+        setOrders([]);
+        setEnrollments([]);
+        setCoupons([]);
+        setStudents([]);
+        setExpenses([]);
+        setLogs([]);
+        setAuthReady(true);
+        return;
+      }
+
+      try {
+        const isBootstrap =
+          fbUser.email?.toLowerCase() === BOOTSTRAP_ADMIN_EMAIL.toLowerCase() &&
+          fbUser.emailVerified;
+
+        let adminDocExists = false;
+        try {
+          const admSnap = await getDoc(doc(db, 'admins', fbUser.uid));
+          adminDocExists = admSnap.exists();
+        } catch {
+          adminDocExists = false;
+        }
+
+        const resolvedRole: UserRole = isBootstrap || adminDocExists ? 'admin' : 'student';
+        setRole(resolvedRole);
+
+        // Ensure admin doc exists for bootstrap admin
+        if (isBootstrap && !adminDocExists) {
+          try {
+            await setDoc(doc(db, 'admins', fbUser.uid), {
+              uid: fbUser.uid,
+              email: fbUser.email || BOOTSTRAP_ADMIN_EMAIL,
+              name: fbUser.displayName || 'Admin',
+              grantedBy: 'bootstrap',
+              createdAt: serverTimestamp(),
+            });
+          } catch {
+            // ignore if already exists
+          }
+        }
+
+        const userRef = doc(db, 'users', fbUser.uid);
+        const userSnap = await getDoc(userRef);
+        let suspended = false;
+        let createdAtMs = Date.now();
+
+        if (!userSnap.exists()) {
+          await setDoc(userRef, {
+            uid: fbUser.uid,
+            displayName: (fbUser.displayName || 'Student').slice(0, 120),
+            photoURL: (fbUser.photoURL || '').slice(0, 500),
+            role: resolvedRole,
+            suspended: false,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          const data = userSnap.data();
+          suspended = Boolean(data.suspended);
+          createdAtMs = tsToMs(data.createdAt);
+        }
+
+        const privRef = doc(db, 'users', fbUser.uid, 'private', 'profile');
+        const privSnap = await getDoc(privRef);
+        let phone = '';
+        if (!privSnap.exists()) {
+          await setDoc(privRef, {
+            uid: fbUser.uid,
+            email: fbUser.email || '',
+            phone: '',
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          phone = String(privSnap.data().phone || '');
+        }
+
+        setProfile({
+          uid: fbUser.uid,
+          displayName: fbUser.displayName || userSnap.data()?.displayName || 'Student',
+          email: fbUser.email || '',
+          phone,
+          photoURL: fbUser.photoURL || '',
+          role: resolvedRole,
+          suspended,
+          createdAtMs,
+        });
+      } catch (error) {
+        console.error('Auth profile sync error:', error);
+      } finally {
+        setAuthReady(true);
+      }
+    });
+    return () => unsub();
+  }, []);
+
+  // Public site config listener
+  useEffect(() => {
+    const ref = doc(db, 'siteConfig', 'public');
+    return onSnapshot(
+      ref,
+      (snap) => {
+        if (snap.exists()) {
+          const data = snap.data() as Partial<SiteConfig>;
+          setSite({ ...DEFAULT_SITE_CONFIG, ...data, ann: data.ann || DEFAULT_SITE_CONFIG.ann, faq: data.faq || DEFAULT_SITE_CONFIG.faq });
+        }
+      },
+      (error) => {
+        console.warn('SiteConfig read note:', error.message);
+      }
+    );
+  }, []);
+
+  // Products listener (role-aware query so non-admins only query published == true)
+  useEffect(() => {
+    if (!authReady) return;
+    const q = isAdmin
+      ? collection(db, 'products')
+      : query(collection(db, 'products'), where('published', '==', true));
+    return onSnapshot(
+      q,
+      (snap) => {
+        const list: Product[] = snap.docs.map((d) => {
+          const data = d.data() as Product;
+          return { ...data, id: d.id };
+        });
+        setDbProducts(list);
+        setProductsLoaded(true);
+      },
+      (error) => {
+        handleFirestoreError(error, OperationType.LIST, 'products');
+      }
+    );
+  }, [authReady, isAdmin]);
+
+  // Reviews listener
+  useEffect(() => {
+    if (!authReady) return;
+    const q = isAdmin
+      ? collection(db, 'reviews')
+      : query(collection(db, 'reviews'), where('status', '==', 'approved'));
+    return onSnapshot(
+      q,
+      (snap) => {
+        const list: Review[] = snap.docs.map((d) => {
+          const data = d.data();
+          return {
+            ...(data as Review),
+            id: d.id,
+            createdAtMs: tsToMs(data.createdAt),
+          };
+        });
+        setDbReviews(list);
+        setReviewsLoaded(true);
+      },
+      (error) => {
+        handleFirestoreError(error, OperationType.LIST, 'reviews');
+      }
+    );
+  }, [authReady, isAdmin]);
+
+  // Authenticated user's orders & enrollments (or all for Admin)
+  useEffect(() => {
+    if (!authReady || !user) return;
+
+    const ordersQ = isAdmin
+      ? collection(db, 'orders')
+      : query(collection(db, 'orders'), where('userId', '==', user.uid));
+
+    const unsubOrders = onSnapshot(
+      ordersQ,
+      (snap) => {
+        const list: Order[] = snap.docs.map((d) => {
+          const data = d.data();
+          return {
+            ...(data as Order),
+            id: d.id,
+            createdAtMs: tsToMs(data.createdAt),
+          };
+        });
+        list.sort((a, b) => b.createdAtMs - a.createdAtMs);
+        setOrders(list);
+      },
+      (error) => handleFirestoreError(error, OperationType.LIST, 'orders')
+    );
+
+    const enrollQ = isAdmin
+      ? collection(db, 'enrollments')
+      : query(collection(db, 'enrollments'), where('userId', '==', user.uid));
+
+    const unsubEnroll = onSnapshot(
+      enrollQ,
+      (snap) => {
+        const list: Enrollment[] = snap.docs.map((d) => {
+          const data = d.data();
+          return {
+            ...(data as Enrollment),
+            id: d.id,
+            createdAtMs: tsToMs(data.createdAt),
+          };
+        });
+        setEnrollments(list);
+      },
+      (error) => handleFirestoreError(error, OperationType.LIST, 'enrollments')
+    );
+
+    return () => {
+      unsubOrders();
+      unsubEnroll();
+    };
+  }, [authReady, user, isAdmin]);
+
+  // Admin-only collections: coupons, users, expenses, activityLogs
+  useEffect(() => {
+    if (!authReady || !user || !isAdmin) return;
+
+    const unsubCoupons = onSnapshot(
+      collection(db, 'coupons'),
+      (snap) => setCoupons(snap.docs.map((d) => ({ ...(d.data() as Coupon), code: d.id }))),
+      (err) => handleFirestoreError(err, OperationType.LIST, 'coupons')
+    );
+
+    const unsubUsers = onSnapshot(
+      collection(db, 'users'),
+      async (snap) => {
+        const rows = await Promise.all(
+          snap.docs.map(async (d) => {
+            const u = d.data();
+            let email = '';
+            let phone = '';
+            try {
+              const p = await getDoc(doc(db, 'users', d.id, 'private', 'profile'));
+              if (p.exists()) {
+                email = String(p.data().email || '');
+                phone = String(p.data().phone || '');
+              }
+            } catch {
+              // ignore
+            }
+            return {
+              uid: d.id,
+              displayName: String(u.displayName || 'Student'),
+              email,
+              phone,
+              photoURL: String(u.photoURL || ''),
+              role: (u.role as UserRole) || 'student',
+              suspended: Boolean(u.suspended),
+              createdAtMs: tsToMs(u.createdAt),
+            } as UserProfile;
+          })
+        );
+        setStudents(rows);
+      },
+      (err) => handleFirestoreError(err, OperationType.LIST, 'users')
+    );
+
+    const unsubExpenses = onSnapshot(
+      collection(db, 'expenses'),
+      (snap) => {
+        const list = snap.docs.map((d) => ({
+          id: d.id,
+          label: String(d.data().label || ''),
+          amt: Number(d.data().amt || 0),
+          createdAtMs: tsToMs(d.data().createdAt),
+        }));
+        list.sort((a, b) => b.createdAtMs - a.createdAtMs);
+        setExpenses(list);
+      },
+      (err) => handleFirestoreError(err, OperationType.LIST, 'expenses')
+    );
+
+    const unsubLogs = onSnapshot(
+      collection(db, 'activityLogs'),
+      (snap) => {
+        const list = snap.docs.map((d) => ({
+          id: d.id,
+          action: String(d.data().action || ''),
+          actorUid: String(d.data().actorUid || ''),
+          createdAtMs: tsToMs(d.data().createdAt),
+        }));
+        list.sort((a, b) => b.createdAtMs - a.createdAtMs);
+        setLogs(list.slice(0, 100));
+      },
+      (err) => handleFirestoreError(err, OperationType.LIST, 'activityLogs')
+    );
+
+    return () => {
+      unsubCoupons();
+      unsubUsers();
+      unsubExpenses();
+      unsubLogs();
+    };
+  }, [authReady, user, isAdmin]);
+
+  const seedDefaultDatabase = useCallback(async () => {
+    if (!user || !isAdmin) return;
+    try {
+      const batch = writeBatch(db);
+      for (const p of DEFAULT_PRODUCTS) {
+        batch.set(doc(db, 'products', p.id), {
+          ...p,
+          oldPrice: p.oldPrice ?? null,
+          offerEnd: p.offerEnd ?? null,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+      for (const r of DEFAULT_REVIEWS) {
+        batch.set(doc(db, 'reviews', r.id), {
+          id: r.id,
+          itemId: r.itemId,
+          userId: r.userId,
+          name: r.name,
+          role: r.role || 'শিক্ষার্থী',
+          rating: r.rating,
+          text: r.text,
+          status: r.status,
+          verified: r.verified,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+      batch.set(doc(db, 'siteConfig', 'public'), {
+        ...DEFAULT_SITE_CONFIG,
+        updatedAt: serverTimestamp(),
+      });
+      batch.set(doc(db, 'coupons', 'LEARNBIZ20'), {
+        code: 'LEARNBIZ20',
+        type: 'pct',
+        val: 20,
+        exp: '2027-12-31',
+        lim: 0,
+        itemId: '',
+        used: 0,
+        active: true,
+        createdAt: serverTimestamp(),
+      });
+      await batch.commit();
+      showToast('ডিফল্ট ক্যাটালগ ও সেটিংস ডাটাবেসে সেভ হয়েছে');
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, 'products');
+    }
+  }, [user, isAdmin, showToast]);
+
+  // Auto-seed once when admin logs into an empty database
+  useEffect(() => {
+    if (isAdmin && productsLoaded && dbProducts.length === 0 && !seededOnceRef.current) {
+      seededOnceRef.current = true;
+      seedDefaultDatabase();
+    }
+  }, [isAdmin, productsLoaded, dbProducts.length, seedDefaultDatabase]);
+
+  const products = useMemo(() => {
+    if (dbProducts.length > 0) return dbProducts;
+    return DEFAULT_PRODUCTS;
+  }, [dbProducts]);
+
+  const reviews = useMemo(() => {
+    if (reviewsLoaded && dbReviews.length > 0) return dbReviews;
+    return DEFAULT_REVIEWS;
+  }, [reviewsLoaded, dbReviews]);
+
+  const logActivity = useCallback(
+    async (action: string) => {
+      if (!user || !isAdmin) return;
+      const id = `log_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+      try {
+        await setDoc(doc(db, 'activityLogs', id), {
+          id,
+          action: action.slice(0, 400),
+          actorUid: user.uid,
+          createdAt: serverTimestamp(),
+        });
+      } catch {
+        // non-blocking
+      }
+    },
+    [user, isAdmin]
+  );
+
+  const loginWithGoogle = useCallback(async () => {
+    try {
+      const cred = await signInWithPopup(auth, googleProvider);
+      setAuthPromptOpen(false);
+      showToast(`স্বাগতম, ${cred.user.displayName || 'শিক্ষার্থী'}!`);
+      return cred.user;
+    } catch (error: unknown) {
+      const msg = error instanceof Error ? error.message : '';
+      if (!msg.includes('popup-closed-by-user')) {
+        showToast('লগইন করতে সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।');
+      }
+      return null;
+    }
+  }, [showToast]);
+
+  const logout = useCallback(async () => {
+    await signOut(auth);
+    showToast('সফলভাবে লগআউট হয়েছে');
+    navigate('#home');
+  }, [navigate, showToast]);
+
+  const formatPrice = useCallback(
+    (amount: number) => `${site.cur || '৳'}${Number(amount || 0).toLocaleString('en-US')}`,
+    [site.cur]
+  );
+
+  const getEnrolledCount = useCallback(
+    (itemId: string, baseCount: number) => {
+      const live = enrollments.filter((e) => e.itemId === itemId && e.status === 'active').length;
+      return (baseCount || 0) + live;
+    },
+    [enrollments]
+  );
+
+  const getUserEnrollment = useCallback(
+    (itemId: string) => {
+      if (!user) return undefined;
+      return enrollments.find((e) => e.userId === user.uid && e.itemId === itemId && e.status === 'active');
+    },
+    [user, enrollments]
+  );
+
+  const getUserPendingOrder = useCallback(
+    (itemId: string) => {
+      if (!user) return undefined;
+      return orders.find((o) => o.userId === user.uid && o.itemId === itemId && o.status === 'pending');
+    },
+    [user, orders]
+  );
+
+  const toggleLessonComplete = useCallback(
+    async (enrollment: Enrollment, lessonId: string, totalLessons: number) => {
+      const exists = enrollment.completedLessons.includes(lessonId);
+      const nextLessons = exists
+        ? enrollment.completedLessons.filter((id) => id !== lessonId)
+        : [...enrollment.completedLessons, lessonId];
+      const progressPct = totalLessons > 0 ? Math.min(100, Math.round((nextLessons.length / totalLessons) * 100)) : 100;
+
+      try {
+        await updateDoc(doc(db, 'enrollments', enrollment.id), {
+          completedLessons: nextLessons,
+          progressPct,
+          updatedAt: serverTimestamp(),
+        });
+        showToast(exists ? 'লেসন অসম্পূর্ণ হিসেবে চিহ্নিত হয়েছে' : 'লেসন সম্পন্ন হয়েছে!');
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, `enrollments/${enrollment.id}`);
+      }
+    },
+    [showToast]
+  );
+
+  const submitReview = useCallback(
+    async (itemId: string, rating: number, text: string) => {
+      if (!user) {
+        setAuthPromptOpen(true);
+        return;
+      }
+      const reviewId = `rev_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+      const isVerifiedBuyer = enrollments.some((e) => e.userId === user.uid && e.itemId === itemId && e.status === 'active');
+      try {
+        await setDoc(doc(db, 'reviews', reviewId), {
+          id: reviewId,
+          itemId,
+          userId: user.uid,
+          name: (user.displayName || profile?.displayName || 'শিক্ষার্থী').slice(0, 120),
+          role: 'শিক্ষার্থী',
+          rating: Math.min(5, Math.max(1, Math.round(rating))),
+          text: text.trim().slice(0, 600),
+          status: 'pending',
+          verified: isVerifiedBuyer,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        showToast('ধন্যবাদ! অ্যাডমিন অনুমোদনের পর আপনার রিভিউ প্রকাশিত হবে।');
+      } catch (error) {
+        handleFirestoreError(error, OperationType.CREATE, `reviews/${reviewId}`);
+      }
+    },
+    [user, profile, enrollments, showToast]
+  );
+
+  const validateCoupon = useCallback(
+    async (code: string, itemId: string): Promise<{ valid: boolean; coupon?: Coupon; message: string }> => {
+      const clean = code.trim().toUpperCase();
+      if (!clean) return { valid: false, message: 'কুপন কোড লিখুন।' };
+      try {
+        const snap = await getDoc(doc(db, 'coupons', clean));
+        if (!snap.exists()) {
+          // Built-in fallback check if DB not yet seeded
+          if (clean === 'LEARNBIZ20') {
+            return {
+              valid: true,
+              coupon: { code: 'LEARNBIZ20', type: 'pct', val: 20, exp: '2027-12-31', lim: 0, itemId: '', used: 0, active: true },
+              message: '২০% ছাড় প্রয়োগ হয়েছে!',
+            };
+          }
+          return { valid: false, message: 'কুপন কোডটি সঠিক নয়।' };
+        }
+        const c = { ...(snap.data() as Coupon), code: snap.id };
+        const today = new Date().toISOString().slice(0, 10);
+        if (!c.active) return { valid: false, message: 'এই কুপনটি বর্তমানে নিষ্ক্রিয়।' };
+        if (c.exp && c.exp < today) return { valid: false, message: 'কুপনের মেয়াদ শেষ হয়ে গেছে।' };
+        if (c.lim > 0 && c.used >= c.lim) return { valid: false, message: 'কুপনের ব্যবহারের সীমা শেষ।' };
+        if (c.itemId && c.itemId !== itemId) return { valid: false, message: 'এই কুপনটি এই প্রোডাক্টের জন্য প্রযোজ্য নয়।' };
+        return {
+          valid: true,
+          coupon: c,
+          message: c.type === 'pct' ? `${c.val}% ছাড় প্রয়োগ হয়েছে!` : `${formatPrice(c.val)} ছাড় প্রয়োগ হয়েছে!`,
+        };
+      } catch {
+        return { valid: false, message: 'কুপন যাচাই করা যায়নি।' };
+      }
+    },
+    [formatPrice]
+  );
+
+  // Ensure product exists in Firestore before atomic order/enrollment
+  const ensureProductExistsInFirestore = useCallback(async (product: Product): Promise<boolean> => {
+    if (dbProducts.some((p) => p.id === product.id)) return true;
+    if (!isAdmin) {
+      showToast('প্রোডাক্ট ক্যাটালগ এখনো ডাটাবেসে সিঙ্ক হয়নি। অ্যাডমিন লগইন করলে স্বয়ংক্রিয়ভাবে চালু হবে।');
+      return false;
+    }
+    const pRef = doc(db, 'products', product.id);
+    const snap = await getDoc(pRef);
+    if (!snap.exists()) {
+      await setDoc(pRef, {
+        ...product,
+        oldPrice: product.oldPrice ?? null,
+        offerEnd: product.offerEnd ?? null,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    return true;
+  }, [dbProducts, isAdmin, showToast]);
+
+  const completeOnlineEnrollment = useCallback(
+    async (params: {
+      product: Product;
+      amount: number;
+      couponCode: string;
+      method: string;
+      tranId: string;
+      paymentToken: string;
+      phone?: string;
+    }) => {
+      if (!user) throw new Error('Login required');
+      const ready = await ensureProductExistsInFirestore(params.product);
+      if (!ready) throw new Error('Catalog not synced');
+
+      const orderId = params.tranId;
+      const enrollmentId = `${user.uid}_${params.product.id}`;
+      const batch = writeBatch(db);
+
+      batch.set(doc(db, 'orders', orderId), {
+        id: orderId,
+        userId: user.uid,
+        userName: (user.displayName || profile?.displayName || 'Student').slice(0, 120),
+        userEmail: (user.email || '').toLowerCase(),
+        userPhone: (params.phone || profile?.phone || '').slice(0, 40),
+        itemId: params.product.id,
+        itemTitle: params.product.title.slice(0, 200),
+        amount: Math.max(0, Math.round(params.amount)),
+        couponCode: params.couponCode || '',
+        method: params.method,
+        trxId: params.tranId,
+        gatewayType: 'online',
+        paymentToken: params.paymentToken,
+        status: 'paid',
+        note: `Verified Gateway Payment (${params.method})`,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+
+      batch.set(doc(db, 'enrollments', enrollmentId), {
+        id: enrollmentId,
+        userId: user.uid,
+        itemId: params.product.id,
+        orderId,
+        itemTitle: params.product.title.slice(0, 200),
+        itemType: params.product.type,
+        status: 'active',
+        completedLessons: [],
+        progressPct: 0,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+
+      try {
+        await batch.commit();
+        if (params.couponCode) {
+          try {
+            const cSnap = await getDoc(doc(db, 'coupons', params.couponCode));
+            if (cSnap.exists()) {
+              await updateDoc(doc(db, 'coupons', params.couponCode), {
+                used: Number(cSnap.data().used || 0) + 1,
+              });
+            }
+          } catch {
+            // ignore coupon increment if fallback coupon
+          }
+        }
+        showToast('পেমেন্ট সফল! কোর্স আপনার ড্যাশবোর্ডে আনলক হয়েছে।');
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, `orders/${orderId}`);
+      }
+    },
+    [user, profile, ensureProductExistsInFirestore, showToast]
+  );
+
+  // Handle SSLCommerz redirect return (#dashboard?payment=success&tranId=...&itemId=...&token=...)
+  const handledRedirectTranRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!authReady) return;
+    const rawHash = window.location.hash.replace(/^#/, '');
+    const [, queryPart] = rawHash.split('?');
+    if (!queryPart) return;
+    const params = new URLSearchParams(queryPart);
+    const paymentStatus = params.get('payment');
+    if (!paymentStatus) return;
+
+    if (paymentStatus === 'fail' || paymentStatus === 'cancel') {
+      showToast(paymentStatus === 'cancel' ? 'পেমেন্ট বাতিল করা হয়েছে।' : 'পেমেন্ট সম্পন্ন হয়নি। অনুগ্রহ করে আবার চেষ্টা করুন।');
+      window.location.hash = '#dashboard?tab=orders';
+      return;
+    }
+
+    if (paymentStatus === 'success' && user) {
+      const tranId = params.get('tranId') || '';
+      const itemId = params.get('itemId') || '';
+      const token = params.get('token') || '';
+      if (!tranId || !itemId || !token || handledRedirectTranRef.current === tranId) return;
+      const targetProd = products.find((p) => p.id === itemId);
+      if (!targetProd) return;
+
+      handledRedirectTranRef.current = tranId;
+      (async () => {
+        try {
+          const resp = await fetch('/api/payments/verify-token', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ tranId, token }),
+          });
+          const data = await resp.json();
+          if (resp.ok && data.verified) {
+            await completeOnlineEnrollment({
+              product: targetProd,
+              amount: targetProd.price,
+              couponCode: '',
+              method: 'SSLCommerz',
+              tranId,
+              paymentToken: token,
+            });
+            window.location.hash = `#dashboard?play=${itemId}`;
+          } else {
+            showToast('পেমেন্ট টোকেন যাচাই করা যায়নি।');
+          }
+        } catch {
+          showToast('পেমেন্ট যাচাই করতে সমস্যা হয়েছে।');
+        }
+      })();
+    }
+  }, [authReady, user, products, route, completeOnlineEnrollment, showToast]);
+
+  const submitManualEnrollment = useCallback(
+    async (params: {
+      product: Product;
+      amount: number;
+      couponCode: string;
+      method: string;
+      trxId: string;
+      phone?: string;
+    }) => {
+      if (!user) throw new Error('Login required');
+      const ready = await ensureProductExistsInFirestore(params.product);
+      if (!ready) throw new Error('Catalog not synced');
+      const orderId = `LB${Date.now().toString(36).toUpperCase()}`;
+      try {
+        await setDoc(doc(db, 'orders', orderId), {
+          id: orderId,
+          userId: user.uid,
+          userName: (user.displayName || profile?.displayName || 'Student').slice(0, 120),
+          userEmail: (user.email || '').toLowerCase(),
+          userPhone: (params.phone || profile?.phone || '').slice(0, 40),
+          itemId: params.product.id,
+          itemTitle: params.product.title.slice(0, 200),
+          amount: Math.max(0, Math.round(params.amount)),
+          couponCode: params.couponCode || '',
+          method: params.method,
+          trxId: params.trxId.trim(),
+          gatewayType: 'manual',
+          paymentToken: '',
+          status: 'pending',
+          note: `TrxID: ${params.trxId.trim()}`,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        showToast('এনরোলমেন্ট অনুরোধ পাঠানো হয়েছে! অ্যাডমিন যাচাই করলে অ্যাক্সেস চালু হবে।');
+      } catch (error) {
+        handleFirestoreError(error, OperationType.CREATE, `orders/${orderId}`);
+      }
+    },
+    [user, profile, ensureProductExistsInFirestore, showToast]
+  );
+
+  // Admin methods
+  const saveProduct = useCallback(
+    async (product: Product) => {
+      if (!isAdmin) return;
+      try {
+        const ref = doc(db, 'products', product.id);
+        const snap = await getDoc(ref);
+        await setDoc(ref, {
+          ...product,
+          oldPrice: product.oldPrice ?? null,
+          offerEnd: product.offerEnd ?? null,
+          createdAt: snap.exists() ? snap.data().createdAt : serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        await logActivity(`${snap.exists() ? 'Updated' : 'Created'} product: ${product.title}`);
+        showToast('প্রোডাক্ট সেভ হয়েছে');
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, `products/${product.id}`);
+      }
+    },
+    [isAdmin, logActivity, showToast]
+  );
+
+  const deleteProduct = useCallback(
+    async (id: string) => {
+      if (!isAdmin) return;
+      try {
+        await deleteDoc(doc(db, 'products', id));
+        await logActivity(`Deleted product #${id}`);
+        showToast('প্রোডাক্ট মুছে ফেলা হয়েছে');
+      } catch (error) {
+        handleFirestoreError(error, OperationType.DELETE, `products/${id}`);
+      }
+    },
+    [isAdmin, logActivity, showToast]
+  );
+
+  const toggleProductPublish = useCallback(
+    async (product: Product) => {
+      if (!isAdmin) return;
+      try {
+        await updateDoc(doc(db, 'products', product.id), {
+          published: !product.published,
+          updatedAt: serverTimestamp(),
+        });
+        await logActivity(`${!product.published ? 'Published' : 'Unpublished'}: ${product.title}`);
+        showToast(!product.published ? 'প্রকাশিত হয়েছে' : 'ড্রাফট করা হয়েছে');
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, `products/${product.id}`);
+      }
+    },
+    [isAdmin, logActivity, showToast]
+  );
+
+  const updateOrderStatus = useCallback(
+    async (order: Order, newStatus: OrderStatus) => {
+      if (!isAdmin) return;
+      try {
+        const batch = writeBatch(db);
+        batch.update(doc(db, 'orders', order.id), {
+          status: newStatus,
+          updatedAt: serverTimestamp(),
+        });
+
+        const enrollmentId = `${order.userId}_${order.itemId}`;
+        const prod = products.find((p) => p.id === order.itemId);
+
+        if (newStatus === 'paid') {
+          const enrSnap = await getDoc(doc(db, 'enrollments', enrollmentId));
+          if (enrSnap.exists()) {
+            batch.update(doc(db, 'enrollments', enrollmentId), {
+              status: 'active',
+              updatedAt: serverTimestamp(),
+            });
+          } else {
+            batch.set(doc(db, 'enrollments', enrollmentId), {
+              id: enrollmentId,
+              userId: order.userId,
+              itemId: order.itemId,
+              orderId: order.id,
+              itemTitle: order.itemTitle,
+              itemType: prod?.type || 'course',
+              status: 'active',
+              completedLessons: [],
+              progressPct: 0,
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            });
+          }
+        } else if (newStatus === 'refunded' || newStatus === 'failed') {
+          const enrSnap = await getDoc(doc(db, 'enrollments', enrollmentId));
+          if (enrSnap.exists()) {
+            batch.update(doc(db, 'enrollments', enrollmentId), {
+              status: 'revoked',
+              updatedAt: serverTimestamp(),
+            });
+          }
+        }
+
+        await batch.commit();
+        await logActivity(`Order ${order.id} updated: ${order.status} -> ${newStatus}`);
+        showToast(`অর্ডার স্ট্যাটাস "${newStatus}" এ আপডেট হয়েছে`);
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, `orders/${order.id}`);
+      }
+    },
+    [isAdmin, products, logActivity, showToast]
+  );
+
+  const createManualAdminEnrollment = useCallback(
+    async (params: {
+      product: Product;
+      name: string;
+      email: string;
+      phone: string;
+      method: string;
+      note: string;
+      couponCode: string;
+      amount: number;
+      status: 'paid' | 'pending';
+    }) => {
+      if (!isAdmin || !user) return;
+      const cleanEmail = params.email.trim().toLowerCase();
+      const matchedUser = students.find((s) => s.email.toLowerCase() === cleanEmail);
+      const targetUid = matchedUser ? matchedUser.uid : `manual_${cleanEmail.replace(/[^a-zA-Z0-9]/g, '_').slice(0, 60)}`;
+      const orderId = `LB${Date.now().toString(36).toUpperCase()}`;
+      const enrollmentId = `${targetUid}_${params.product.id}`;
+
+      try {
+        const batch = writeBatch(db);
+        batch.set(doc(db, 'orders', orderId), {
+          id: orderId,
+          userId: targetUid,
+          userName: params.name.trim(),
+          userEmail: cleanEmail,
+          userPhone: params.phone.trim(),
+          itemId: params.product.id,
+          itemTitle: params.product.title,
+          amount: Math.max(0, Math.round(params.amount)),
+          couponCode: params.couponCode,
+          method: params.method,
+          trxId: params.note || orderId,
+          gatewayType: 'admin',
+          paymentToken: '',
+          status: params.status,
+          note: params.note || 'Admin manual enrollment',
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+
+        if (params.status === 'paid') {
+          batch.set(doc(db, 'enrollments', enrollmentId), {
+            id: enrollmentId,
+            userId: targetUid,
+            itemId: params.product.id,
+            orderId,
+            itemTitle: params.product.title,
+            itemType: params.product.type,
+            status: 'active',
+            completedLessons: [],
+            progressPct: 0,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+
+        await batch.commit();
+        await logActivity(`Manual admin enrollment: ${cleanEmail} -> ${params.product.title}`);
+        showToast('ম্যানুয়াল এনরোলমেন্ট যোগ হয়েছে');
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, `orders/${orderId}`);
+      }
+    },
+    [isAdmin, user, students, logActivity, showToast]
+  );
+
+  const saveCoupon = useCallback(
+    async (coupon: Omit<Coupon, 'used' | 'createdAt'>) => {
+      if (!isAdmin) return;
+      const code = coupon.code.trim().toUpperCase();
+      try {
+        await setDoc(doc(db, 'coupons', code), {
+          ...coupon,
+          code,
+          used: 0,
+          createdAt: serverTimestamp(),
+        });
+        await logActivity(`Created coupon: ${code}`);
+        showToast(`কুপন "${code}" তৈরি হয়েছে`);
+      } catch (error) {
+        handleFirestoreError(error, OperationType.CREATE, `coupons/${code}`);
+      }
+    },
+    [isAdmin, logActivity, showToast]
+  );
+
+  const deleteCoupon = useCallback(
+    async (code: string) => {
+      if (!isAdmin) return;
+      try {
+        await deleteDoc(doc(db, 'coupons', code));
+        await logActivity(`Deleted coupon: ${code}`);
+        showToast('কুপন মুছে ফেলা হয়েছে');
+      } catch (error) {
+        handleFirestoreError(error, OperationType.DELETE, `coupons/${code}`);
+      }
+    },
+    [isAdmin, logActivity, showToast]
+  );
+
+  const approveReview = useCallback(
+    async (reviewId: string) => {
+      if (!isAdmin) return;
+      try {
+        await updateDoc(doc(db, 'reviews', reviewId), {
+          status: 'approved',
+          updatedAt: serverTimestamp(),
+        });
+        await logActivity(`Approved review ${reviewId}`);
+        showToast('রিভিউ প্রকাশিত হয়েছে');
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, `reviews/${reviewId}`);
+      }
+    },
+    [isAdmin, logActivity, showToast]
+  );
+
+  const deleteReview = useCallback(
+    async (reviewId: string) => {
+      if (!isAdmin) return;
+      try {
+        await deleteDoc(doc(db, 'reviews', reviewId));
+        await logActivity(`Deleted review ${reviewId}`);
+        showToast('রিভিউ মুছে ফেলা হয়েছে');
+      } catch (error) {
+        handleFirestoreError(error, OperationType.DELETE, `reviews/${reviewId}`);
+      }
+    },
+    [isAdmin, logActivity, showToast]
+  );
+
+  const saveSiteConfig = useCallback(
+    async (next: SiteConfig) => {
+      if (!isAdmin) return;
+      try {
+        await setDoc(doc(db, 'siteConfig', 'public'), {
+          ...next,
+          updatedAt: serverTimestamp(),
+        });
+        await logActivity('Updated site configuration');
+        showToast('সাইট কনফিগারেশন সেভ হয়েছে');
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, 'siteConfig/public');
+      }
+    },
+    [isAdmin, logActivity, showToast]
+  );
+
+  const addExpense = useCallback(
+    async (label: string, amt: number) => {
+      if (!isAdmin) return;
+      const id = `exp_${Date.now().toString(36)}`;
+      try {
+        await setDoc(doc(db, 'expenses', id), {
+          id,
+          label: label.trim(),
+          amt: Math.max(0, Number(amt) || 0),
+          createdAt: serverTimestamp(),
+        });
+        await logActivity(`Added expense: ${label}`);
+        showToast('খরচ যোগ হয়েছে');
+      } catch (error) {
+        handleFirestoreError(error, OperationType.CREATE, `expenses/${id}`);
+      }
+    },
+    [isAdmin, logActivity, showToast]
+  );
+
+  const deleteExpense = useCallback(
+    async (id: string) => {
+      if (!isAdmin) return;
+      try {
+        await deleteDoc(doc(db, 'expenses', id));
+        showToast('খরচ মুছে ফেলা হয়েছে');
+      } catch (error) {
+        handleFirestoreError(error, OperationType.DELETE, `expenses/${id}`);
+      }
+    },
+    [isAdmin, showToast]
+  );
+
+  const toggleSuspendUser = useCallback(
+    async (student: UserProfile) => {
+      if (!isAdmin) return;
+      if (student.email.toLowerCase() === BOOTSTRAP_ADMIN_EMAIL.toLowerCase()) {
+        showToast('প্রাইমারি অ্যাডমিনকে সাসপেন্ড করা যাবে না');
+        return;
+      }
+      try {
+        await updateDoc(doc(db, 'users', student.uid), {
+          suspended: !student.suspended,
+          updatedAt: serverTimestamp(),
+        });
+        await logActivity(`${!student.suspended ? 'Suspended' : 'Restored'} user: ${student.email}`);
+        showToast(!student.suspended ? 'ইউজার সাসপেন্ড করা হয়েছে' : 'ইউজার পুনরায় সক্রিয় হয়েছে');
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, `users/${student.uid}`);
+      }
+    },
+    [isAdmin, logActivity, showToast]
+  );
+
+  const toggleAdminRole = useCallback(
+    async (student: UserProfile) => {
+      if (!isAdmin || !user) return;
+      if (student.email.toLowerCase() === BOOTSTRAP_ADMIN_EMAIL.toLowerCase() || student.uid === user.uid) {
+        showToast('নিজের বা প্রাইমারি অ্যাডমিনের রোল পরিবর্তন করা যাবে না');
+        return;
+      }
+      const nextRole: UserRole = student.role === 'admin' ? 'student' : 'admin';
+      try {
+        const batch = writeBatch(db);
+        batch.update(doc(db, 'users', student.uid), {
+          role: nextRole,
+          updatedAt: serverTimestamp(),
+        });
+        if (nextRole === 'admin') {
+          batch.set(doc(db, 'admins', student.uid), {
+            uid: student.uid,
+            email: student.email || 'admin@learnbiz.local',
+            name: student.displayName,
+            grantedBy: user.uid,
+            createdAt: serverTimestamp(),
+          });
+        } else {
+          batch.delete(doc(db, 'admins', student.uid));
+        }
+        await batch.commit();
+        await logActivity(`Role changed for ${student.email} -> ${nextRole}`);
+        showToast(`রোল "${nextRole}" এ পরিবর্তন হয়েছে`);
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, `users/${student.uid}`);
+      }
+    },
+    [isAdmin, user, logActivity, showToast]
+  );
+
+  const value: AppContextValue = {
+    user,
+    profile,
+    role,
+    isAdmin,
+    authReady,
+    theme,
+    toggleTheme,
+    route,
+    navigate,
+    site,
+    products,
+    reviews,
+    orders,
+    enrollments,
+    coupons,
+    students,
+    expenses,
+    logs,
+    toastMsg,
+    showToast,
+    loginWithGoogle,
+    logout,
+    formatPrice,
+    getEnrolledCount,
+    getUserEnrollment,
+    getUserPendingOrder,
+    toggleLessonComplete,
+    submitReview,
+    validateCoupon,
+    completeOnlineEnrollment,
+    submitManualEnrollment,
+    seedDefaultDatabase,
+    saveProduct,
+    deleteProduct,
+    toggleProductPublish,
+    updateOrderStatus,
+    createManualAdminEnrollment,
+    saveCoupon,
+    deleteCoupon,
+    approveReview,
+    deleteReview,
+    saveSiteConfig,
+    addExpense,
+    deleteExpense,
+    toggleSuspendUser,
+    toggleAdminRole,
+    checkoutTarget,
+    setCheckoutTarget,
+    authPromptOpen,
+    setAuthPromptOpen,
+  };
+
+  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
+};
+
+export function useApp() {
+  const ctx = useContext(AppContext);
+  if (!ctx) throw new Error('useApp must be used inside AppProvider');
+  return ctx;
+}
