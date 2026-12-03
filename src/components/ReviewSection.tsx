@@ -86,7 +86,7 @@ export const ReviewSection: React.FC<ReviewSectionProps> = ({ filterItemId = nul
       id="reviews"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
-      className={`relative overflow-hidden isolate py-14 md:py-20 bg-gradient-to-b from-[var(--card)] via-[var(--bg)] to-[var(--soft)]/60 border-y border-[var(--line)] ${
+      className={`relative overflow-hidden isolate py-14 md:py-20 bg-transparent ${
         paused ? 'lb-rev-paused' : ''
       }`}
     >

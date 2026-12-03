@@ -1,20 +1,35 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  ArrowLeft,
+  ArrowRight,
   Award,
   BookOpen,
   CheckCircle2,
+  ChevronDown,
   Circle,
   Clock,
   Download,
   ExternalLink,
   Eye,
   FileText,
+  GraduationCap,
+  HelpCircle,
+  LayoutDashboard,
   LogOut,
+  Mail,
+  MessageSquare,
+  Moon,
+  Phone,
   PlayCircle,
   Receipt,
+  Search,
+  Send,
   Settings,
   ShieldCheck,
+  ShoppingBag,
   Star,
+  Sun,
+  Users,
   X,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
@@ -23,16 +38,38 @@ import { getDigitalFileUrls } from '../utils/media';
 import { VideoPlayer } from './VideoPlayer';
 import { ProfileSettingsPanel } from './ProfileSettingsPanel';
 
+type StudentWorkspaceTab =
+  | 'overview'
+  | 'courses'
+  | 'resources'
+  | 'certificates'
+  | 'orders'
+  | 'reviews'
+  | 'support'
+  | 'profile';
+
 interface StudentDashboardProps {
   initialTab?: 'learning' | 'orders' | 'reviews' | 'profile';
   initialPlayId?: string;
 }
 
-export const StudentDashboard: React.FC<StudentDashboardProps> = ({ initialTab = 'learning', initialPlayId }) => {
+function mapRouteTab(t?: 'learning' | 'orders' | 'reviews' | 'profile'): StudentWorkspaceTab {
+  if (t === 'orders') return 'orders';
+  if (t === 'reviews') return 'reviews';
+  if (t === 'profile') return 'profile';
+  return 'overview';
+}
+
+export const StudentDashboard: React.FC<StudentDashboardProps> = ({
+  initialTab = 'learning',
+  initialPlayId,
+}) => {
   const {
     user,
     profile,
     isAdmin,
+    theme,
+    toggleTheme,
     products,
     enrollments,
     orders,
@@ -40,39 +77,88 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ initialTab =
     site,
     formatPrice,
     toggleLessonComplete,
+    submitReview,
     navigate,
     loginWithGoogle,
+    setAuthPromptOpen,
     logout,
     showToast,
   } = useApp();
 
-  const [tab, setTab] = useState<'learning' | 'orders' | 'reviews' | 'profile'>(initialTab);
+  const [tab, setTab] = useState<StudentWorkspaceTab>(() =>
+    initialPlayId ? 'courses' : mapRouteTab(initialTab)
+  );
   const [activeCourseId, setActiveCourseId] = useState<string | null>(initialPlayId || null);
   const [activeLesson, setActiveLesson] = useState<CourseLesson | null>(null);
+  const [courseFilter, setCourseFilter] = useState<'all' | 'active' | 'completed'>('all');
+  const [orderFilter, setOrderFilter] = useState<'all' | 'paid' | 'pending' | 'other'>('all');
+  const [globalSearch, setGlobalSearch] = useState('');
   const [receiptOrder, setReceiptOrder] = useState<Order | null>(null);
+  const [certificateProd, setCertificateProd] = useState<Product | null>(null);
   const [showPdfReader, setShowPdfReader] = useState(false);
+  const [inlineReaderId, setInlineReaderId] = useState<string | null>(null);
   const [headerImgBroken, setHeaderImgBroken] = useState(false);
+
+  // Review composer state
+  const [reviewItemId, setReviewItemId] = useState('');
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewText, setReviewText] = useState('');
+  const [reviewBusy, setReviewBusy] = useState(false);
+
+  // Support FAQ accordion
+  const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
 
   const headerPhotoUrl = profile?.photoURL ?? user?.photoURL ?? '';
   const headerDisplayName = profile?.displayName || user?.displayName || 'Student';
+  const brandBase = (site.sn || 'LearnBiz').trim();
 
   useEffect(() => {
     setHeaderImgBroken(false);
   }, [headerPhotoUrl]);
 
   useEffect(() => {
-    setTab(initialTab);
-  }, [initialTab]);
-
-  useEffect(() => {
     if (initialPlayId) {
       setActiveCourseId(initialPlayId);
+      setTab('courses');
+    } else {
+      setTab(mapRouteTab(initialTab));
     }
-  }, [initialPlayId]);
+  }, [initialTab, initialPlayId]);
 
   const myEnrollments = useMemo(
     () => (user ? enrollments.filter((e) => e.userId === user.uid && e.status === 'active') : []),
     [user, enrollments]
+  );
+
+  const enrolledPairs = useMemo(() => {
+    return myEnrollments
+      .map((enr) => {
+        const prod = products.find((p) => p.id === enr.itemId);
+        return prod ? { enr, prod } : null;
+      })
+      .filter((x): x is { enr: Enrollment; prod: Product } => x !== null);
+  }, [myEnrollments, products]);
+
+  const videoCoursePairs = useMemo(
+    () => enrolledPairs.filter(({ prod }) => prod.type === 'course' || prod.type === 'master'),
+    [enrolledPairs]
+  );
+
+  const digitalResourcePairs = useMemo(
+    () =>
+      enrolledPairs.filter(
+        ({ prod }) =>
+          prod.type === 'ebook' ||
+          prod.type === 'template' ||
+          Boolean(getDigitalFileUrls(prod.fileUrl).downloadUrl) ||
+          prod.modules.some((m) => m.lessons.some((l) => Boolean(getDigitalFileUrls(l.resourceUrl).downloadUrl)))
+      ),
+    [enrolledPairs]
+  );
+
+  const completedCourses = useMemo(
+    () => videoCoursePairs.filter(({ enr }) => enr.progressPct >= 100),
+    [videoCoursePairs]
   );
 
   const myOrders = useMemo(
@@ -90,7 +176,29 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ initialTab =
     [myEnrollments]
   );
 
-  const pendingCount = myOrders.filter((o) => o.status === 'pending').length;
+  const totalCourseLessons = useMemo(
+    () => videoCoursePairs.reduce((acc, { prod }) => acc + prod.modules.reduce((mAcc, m) => mAcc + m.lessons.length, 0), 0),
+    [videoCoursePairs]
+  );
+
+  const avgProgress = useMemo(() => {
+    if (videoCoursePairs.length === 0) return 0;
+    const sum = videoCoursePairs.reduce((acc, { enr }) => acc + enr.progressPct, 0);
+    return Math.round(sum / videoCoursePairs.length);
+  }, [videoCoursePairs]);
+
+  const pendingCount = useMemo(() => myOrders.filter((o) => o.status === 'pending').length, [myOrders]);
+
+  const continuePair = useMemo(() => {
+    if (videoCoursePairs.length === 0) return null;
+    return videoCoursePairs.find(({ enr }) => enr.progressPct < 100) || videoCoursePairs[0];
+  }, [videoCoursePairs]);
+
+  useEffect(() => {
+    if (!reviewItemId && enrolledPairs.length > 0) {
+      setReviewItemId(enrolledPairs[0].prod.id);
+    }
+  }, [enrolledPairs, reviewItemId]);
 
   const activePair = useMemo(() => {
     if (!activeCourseId) return null;
@@ -100,7 +208,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ initialTab =
     return { enr, prod };
   }, [activeCourseId, myEnrollments, products]);
 
-  // Select first lesson automatically when opening course player
+  // Select next unfinished lesson automatically when opening a course
   useEffect(() => {
     if (!activePair) {
       setActiveLesson(null);
@@ -113,36 +221,120 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ initialTab =
     }
   }, [activePair, activeLesson]);
 
+  // Instant workspace search across enrolled courses, lessons & orders
+  const searchResults = useMemo(() => {
+    const q = globalSearch.trim().toLowerCase();
+    if (!q) return [];
+    const results: { kind: string; label: string; action: () => void }[] = [];
+
+    enrolledPairs.forEach(({ prod }) => {
+      if (prod.title.toLowerCase().includes(q)) {
+        results.push({
+          kind: prod.type === 'ebook' || prod.type === 'template' ? 'Resource' : 'Course',
+          label: prod.title,
+          action: () => {
+            setActiveCourseId(prod.id);
+            setTab('courses');
+            setGlobalSearch('');
+          },
+        });
+      }
+      prod.modules.forEach((m) => {
+        m.lessons.forEach((l) => {
+          if (l.title.toLowerCase().includes(q)) {
+            results.push({
+              kind: 'Lesson',
+              label: `${prod.title} · ${l.title}`,
+              action: () => {
+                setActiveCourseId(prod.id);
+                setActiveLesson(l);
+                setTab('courses');
+                setGlobalSearch('');
+              },
+            });
+          }
+        });
+      });
+    });
+
+    myOrders.forEach((o) => {
+      if (`${o.id} ${o.itemTitle} ${o.trxId || ''}`.toLowerCase().includes(q)) {
+        results.push({
+          kind: 'Order',
+          label: `${o.id} · ${o.itemTitle}`,
+          action: () => {
+            setTab('orders');
+            setActiveCourseId(null);
+            setReceiptOrder(o);
+            setGlobalSearch('');
+          },
+        });
+      }
+    });
+
+    return results.slice(0, 8);
+  }, [globalSearch, enrolledPairs, myOrders]);
+
+  const filteredCoursePairs = useMemo(() => {
+    return enrolledPairs.filter(({ enr, prod }) => {
+      const isVideo = prod.type === 'course' || prod.type === 'master';
+      if (courseFilter === 'active') return !isVideo || enr.progressPct < 100;
+      if (courseFilter === 'completed') return isVideo && enr.progressPct >= 100;
+      return true;
+    });
+  }, [enrolledPairs, courseFilter]);
+
+  const filteredOrders = useMemo(() => {
+    return myOrders.filter((o) => {
+      if (orderFilter === 'paid') return o.status === 'paid';
+      if (orderFilter === 'pending') return o.status === 'pending';
+      if (orderFilter === 'other') return o.status !== 'paid' && o.status !== 'pending';
+      return true;
+    });
+  }, [myOrders, orderFilter]);
+
+  // Guest Fallback when visiting #dashboard while signed out
   if (!user) {
     return (
       <div className="max-w-[1360px] mx-auto px-4 md:px-7 py-20">
-        <div className="max-w-md mx-auto bg-[var(--card)] border border-[var(--line)] rounded-2xl p-8 text-center space-y-4">
+        <div className="max-w-md mx-auto bg-[var(--card)] border border-[var(--line)] rounded-2xl p-8 text-center space-y-5 shadow-[0_18px_45px_-28px_rgba(15,23,42,0.18)]">
           <div className="w-14 h-14 mx-auto rounded-2xl bg-[var(--soft)] text-[var(--red)] grid place-items-center">
             <BookOpen className="w-7 h-7" />
           </div>
-          <h1 className="text-2xl font-bold">স্টুডেন্ট ড্যাশবোর্ড</h1>
-          <p className="text-sm text-[var(--mute)]">
-            আপনার এনরোল করা কোর্স, প্রোগ্রেস ট্র্যাকার এবং পেমেন্ট রসিদ দেখতে গুগল অ্যাকাউন্ট দিয়ে লগইন করুন।
-          </p>
-          <button
-            type="button"
-            onClick={loginWithGoogle}
-            className="w-full py-3 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white font-semibold text-sm cursor-pointer"
-          >
-            Google দিয়ে লগইন করুন
-          </button>
+          <div className="space-y-1.5">
+            <h1 className="text-2xl font-bold text-[var(--ink)]">স্টুডেন্ট ড্যাশবোর্ড</h1>
+            <p className="text-sm text-[var(--mute)] leading-relaxed">
+              আপনার এনরোল করা কোর্স, ক্লাস ভিডিও, প্রোগ্রেস ট্র্যাকার এবং পেমেন্ট রসিদ দেখতে লগইন করুন।
+            </p>
+          </div>
+          <div className="space-y-2.5">
+            <button
+              type="button"
+              onClick={() => setAuthPromptOpen(true)}
+              className="w-full py-3 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white font-semibold text-sm cursor-pointer transition-colors"
+            >
+              লগইন / রেজিস্ট্রেশন করুন
+            </button>
+            <button
+              type="button"
+              onClick={loginWithGoogle}
+              className="w-full py-2.5 rounded-xl border border-[var(--line)] hover:border-[var(--red)] text-[var(--ink)] font-medium text-sm cursor-pointer transition-colors"
+            >
+              Continue with Google
+            </button>
+          </div>
         </div>
       </div>
     );
   }
 
-  const handleDownloadResource = (prod: Product) => {
-    const fileInfo = getDigitalFileUrls(prod.fileUrl);
+  const handleDownloadResource = (prod: Product, customUrl?: string, customName?: string) => {
+    const fileInfo = getDigitalFileUrls(customUrl || prod.fileUrl);
     if (fileInfo.downloadUrl) {
       const a = document.createElement('a');
       a.href = fileInfo.downloadUrl;
       if (fileInfo.isDataUrl) {
-        a.download = prod.fileName || `${prod.title}.pdf`;
+        a.download = customName || prod.fileName || `${prod.title}.pdf`;
       } else {
         a.target = '_blank';
         a.rel = 'noopener noreferrer';
@@ -154,7 +346,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ initialTab =
 
     const blob = new Blob(
       [
-        `LearnBiz Academy Resource\nTitle: ${prod.title}\nAuthor: ${prod.who}\n\nSummary:\n${prod.desc}\n\nKey Takeaways:\n${prod.outcomes.map((o, idx) => `${idx + 1}. ${o}`).join('\n')}\n`,
+        `${brandBase} Academy Resource\nTitle: ${prod.title}\nAuthor: ${prod.who}\n\nSummary:\n${prod.desc}\n\nKey Takeaways:\n${prod.outcomes.map((o, idx) => `${idx + 1}. ${o}`).join('\n')}\n`,
       ],
       { type: 'text/plain;charset=utf-8' }
     );
@@ -167,17 +359,125 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ initialTab =
     showToast('রিসোর্স ফাইল ডাউনলোড শুরু হয়েছে');
   };
 
-  const renderPlayer = (enr: Enrollment, prod: Product) => {
+  const handleSubmitNewReview = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!reviewText.trim()) {
+      showToast('রিভিউ লিখুন');
+      return;
+    }
+    const targetId = reviewItemId || enrolledPairs[0]?.prod.id || 'general';
+    setReviewBusy(true);
+    try {
+      await submitReview(targetId, reviewRating, reviewText.trim());
+      setReviewText('');
+      setReviewRating(5);
+    } finally {
+      setReviewBusy(false);
+    }
+  };
+
+  const navGroups: {
+    group: string;
+    items: { key: StudentWorkspaceTab; label: string; icon: React.ReactNode; badge?: number }[];
+  }[] = [
+    {
+      group: 'Overview',
+      items: [{ key: 'overview', label: 'Dashboard', icon: <LayoutDashboard className="w-4 h-4" /> }],
+    },
+    {
+      group: 'Learning',
+      items: [
+        {
+          key: 'courses',
+          label: 'My Courses',
+          icon: <PlayCircle className="w-4 h-4" />,
+          badge: videoCoursePairs.length || undefined,
+        },
+        {
+          key: 'resources',
+          label: 'eBooks & Library',
+          icon: <FileText className="w-4 h-4" />,
+          badge: digitalResourcePairs.length || undefined,
+        },
+        {
+          key: 'certificates',
+          label: 'Certificates',
+          icon: <Award className="w-4 h-4" />,
+          badge: completedCourses.length || undefined,
+        },
+      ],
+    },
+    {
+      group: 'Billing & Community',
+      items: [
+        {
+          key: 'orders',
+          label: 'Orders & Invoices',
+          icon: <Receipt className="w-4 h-4" />,
+          badge: pendingCount || undefined,
+        },
+        { key: 'reviews', label: 'My Reviews', icon: <Star className="w-4 h-4" /> },
+        { key: 'support', label: 'Help & Community', icon: <HelpCircle className="w-4 h-4" /> },
+      ],
+    },
+    {
+      group: 'Account',
+      items: [{ key: 'profile', label: 'Profile Settings', icon: <Settings className="w-4 h-4" /> }],
+    },
+  ];
+
+  const tabMeta: Record<StudentWorkspaceTab, { title: string; subtitle: string }> = {
+    overview: {
+      title: `স্বাগতম, ${headerDisplayName}`,
+      subtitle: 'আপনার এনরোল করা কোর্স, প্রোগ্রেস ও রিসোর্স ওভারভিউ',
+    },
+    courses: {
+      title: activePair ? activePair.prod.title : 'আমার কোর্স ও ক্লাসরুম',
+      subtitle: activePair
+        ? 'রেকর্ডেড ক্লাস, মডিউল তালিকা ও লেসন রিসোর্স'
+        : 'আপনার এনরোল করা সব ভিডিও কোর্স ও মাস্টারক্লাস',
+    },
+    resources: {
+      title: 'eBooks ও ডাউনলোড লাইব্রেরি',
+      subtitle: 'আপনার সংগৃহীত eBook, টেমপ্লেট ও লেসন PDF ফাইল',
+    },
+    certificates: {
+      title: 'কোর্স সার্টিফিকেট',
+      subtitle: '১০০% কোর্স সম্পন্ন করে ভেরিফাইড সার্টিফিকেট সংগ্রহ করুন',
+    },
+    orders: {
+      title: 'অর্ডার ও পেমেন্ট ইনভয়েস',
+      subtitle: 'সব ট্রানজেকশন হিস্ট্রি এবং প্রিন্টযোগ্য পেমেন্ট রসিদ',
+    },
+    reviews: {
+      title: 'আমার রিভিউ ও ফিডব্যাক',
+      subtitle: 'কোর্স ও লার্নিং অভিজ্ঞতা নিয়ে আপনার মতামত শেয়ার করুন',
+    },
+    support: {
+      title: 'হেল্পলাইন ও কমিউনিটি',
+      subtitle: 'সরাসরি মেন্টর সাপোর্ট, প্রাইভেট গ্রুপ ও সাধারণ প্রশ্নোত্তর',
+    },
+    profile: {
+      title: 'প্রোফাইল ও নিরাপত্তা সেটিংস',
+      subtitle: 'নাম, প্রোফাইল ছবি এবং অ্যাকাউন্ট পাসওয়ার্ড পরিবর্তন করুন',
+    },
+  };
+
+  const renderClassroomPlayer = (enr: Enrollment, prod: Product) => {
     const allLessons = prod.modules.flatMap((m) => m.lessons);
     const totalCount = allLessons.length;
+    const currentIdx = activeLesson ? allLessons.findIndex((l) => l.id === activeLesson.id) : -1;
+    const prevLesson = currentIdx > 0 ? allLessons[currentIdx - 1] : null;
+    const nextLesson = currentIdx >= 0 && currentIdx < allLessons.length - 1 ? allLessons[currentIdx + 1] : null;
     const isCompleted = activeLesson ? enr.completedLessons.includes(activeLesson.id) : false;
     const digitalUrls = getDigitalFileUrls(prod.fileUrl);
     const lessonResource = getDigitalFileUrls(activeLesson?.resourceUrl);
 
     return (
-      <div className="space-y-6">
-        <div className="flex items-center justify-between flex-wrap gap-3">
-          <div>
+      <div className="space-y-5">
+        {/* Classroom Header */}
+        <div className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
+          <div className="min-w-0">
             <button
               type="button"
               onClick={() => {
@@ -185,32 +485,42 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ initialTab =
                 setShowPdfReader(false);
                 navigate('#dashboard');
               }}
-              className="text-xs font-semibold text-[var(--red)] hover:underline cursor-pointer mb-1"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--red)] hover:underline cursor-pointer mb-1.5"
             >
-              ← আমার কোর্সগুলোতে ফিরে যান
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>কোর্স তালিকায় ফিরে যান</span>
             </button>
-            <h2 className="text-2xl font-bold text-[var(--ink)]">{prod.title}</h2>
+            <h2 className="text-xl sm:text-2xl font-bold text-[var(--ink)] truncate">{prod.title}</h2>
+            <div className="text-xs text-[var(--mute)] mt-0.5">
+              মেন্টর: {prod.who} · {prod.lang || 'বাংলা'}
+            </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 flex-wrap">
             {(prod.type === 'course' || prod.type === 'master') && (
-              <div className="text-right">
-                <div className="text-xs text-[var(--mute)]">সম্পন্ন হয়েছে</div>
+              <div className="text-left sm:text-right">
+                <div className="text-[11px] uppercase tracking-wider text-[var(--mute)]">কোর্স প্রোগ্রেস</div>
                 <div className="font-display font-bold text-lg text-[var(--red)] tabular-nums">
                   {enr.progressPct}% ({enr.completedLessons.length}/{totalCount})
                 </div>
               </div>
             )}
             {enr.progressPct >= 100 && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 text-xs font-bold">
-                <Award className="w-4 h-4" /> কোর্স সম্পন্ন!
-              </span>
+              <button
+                type="button"
+                onClick={() => setCertificateProd(prod)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer transition-colors"
+              >
+                <Award className="w-4 h-4" />
+                <span>সার্টিফিকেট দেখুন</span>
+              </button>
             )}
           </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-[1.5fr_1fr] gap-6 items-start">
-          {/* Main Lesson / Digital Reader Stage */}
+        {/* Main Classroom Grid */}
+        <div className="grid grid-cols-1 xl:grid-cols-[1.55fr_1fr] gap-6 items-start">
+          {/* Player / Reader Card */}
           <div className="bg-[var(--card)] border border-[var(--line)] rounded-2xl overflow-hidden">
             {prod.type === 'course' || prod.type === 'master' ? (
               <>
@@ -224,50 +534,84 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ initialTab =
                 />
 
                 {activeLesson && (
-                  <div className="p-5 flex items-center justify-between flex-wrap gap-3 border-t border-[var(--line)]">
-                    <div>
-                      <div className="font-semibold text-[var(--ink)]">{activeLesson.title}</div>
-                      <div className="text-xs text-[var(--mute)] tabular-nums">
-                        {activeLesson.duration || 15} মিনিট
-                        {activeLesson.videoUrl ? ' · HD রেকর্ডেড ভিডিও' : ''}
+                  <div className="p-5 space-y-4 border-t border-[var(--line)]">
+                    <div className="flex items-start justify-between flex-wrap gap-3">
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold text-[var(--red)]">
+                          লেসন {currentIdx + 1} / {totalCount}
+                        </div>
+                        <h3 className="font-bold text-lg text-[var(--ink)] mt-0.5">{activeLesson.title}</h3>
+                        <div className="text-xs text-[var(--mute)] tabular-nums mt-0.5">
+                          {activeLesson.duration || 15} মিনিট
+                          {activeLesson.videoUrl ? ' · HD রেকর্ডেড ভিডিও' : ''}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 flex-wrap">
+                        {lessonResource.downloadUrl && (
+                          <a
+                            href={lessonResource.downloadUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[var(--line)] hover:border-[var(--red)] text-xs font-semibold text-[var(--ink)]"
+                          >
+                            <Download className="w-3.5 h-3.5 text-[var(--red)]" />
+                            <span>লেসন PDF</span>
+                          </a>
+                        )}
+
+                        {digitalUrls.downloadUrl && (
+                          <button
+                            type="button"
+                            onClick={() => handleDownloadResource(prod)}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[var(--line)] hover:border-[var(--red)] text-xs font-semibold text-[var(--ink)] cursor-pointer"
+                          >
+                            <FileText className="w-3.5 h-3.5 text-[var(--red)]" />
+                            <span>কোর্স রিসোর্স</span>
+                          </button>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => toggleLessonComplete(enr, activeLesson.id, totalCount)}
+                          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
+                            isCompleted
+                              ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+                              : 'bg-[var(--red)] text-white hover:bg-[var(--red-d)]'
+                          }`}
+                        >
+                          <CheckCircle2 className="w-4 h-4" />
+                          <span>{isCompleted ? 'সম্পন্ন হয়েছে' : 'সম্পন্ন চিহ্নিত করুন'}</span>
+                        </button>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2 flex-wrap">
-                      {lessonResource.downloadUrl && (
-                        <a
-                          href={lessonResource.downloadUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-[var(--line)] hover:border-[var(--red)] text-xs font-semibold text-[var(--ink)]"
-                        >
-                          <Download className="w-3.5 h-3.5 text-[var(--red)]" />
-                          <span>লেসন PDF</span>
-                        </a>
-                      )}
+                    {activeLesson.summary && (
+                      <div className="p-4 rounded-xl bg-[var(--bg)] border border-[var(--line)] text-sm text-[var(--mute)] leading-relaxed">
+                        {activeLesson.summary}
+                      </div>
+                    )}
 
-                      {digitalUrls.downloadUrl && (
-                        <button
-                          type="button"
-                          onClick={() => handleDownloadResource(prod)}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-[var(--line)] hover:border-[var(--red)] text-xs font-semibold text-[var(--ink)] cursor-pointer"
-                        >
-                          <FileText className="w-3.5 h-3.5 text-[var(--red)]" />
-                          <span>কোর্স রিসোর্স</span>
-                        </button>
-                      )}
+                    {/* Previous / Next Lesson Controls */}
+                    <div className="pt-3 border-t border-[var(--line)] flex items-center justify-between gap-3">
+                      <button
+                        type="button"
+                        disabled={!prevLesson}
+                        onClick={() => prevLesson && setActiveLesson(prevLesson)}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[var(--line)] text-xs font-semibold text-[var(--ink)] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed hover:border-[var(--red)]"
+                      >
+                        <ArrowLeft className="w-3.5 h-3.5" />
+                        <span>আগের লেসন</span>
+                      </button>
 
                       <button
                         type="button"
-                        onClick={() => toggleLessonComplete(enr, activeLesson.id, totalCount)}
-                        className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
-                          isCompleted
-                            ? 'bg-emerald-600 text-white hover:bg-emerald-700'
-                            : 'bg-[var(--red)] text-white hover:bg-[var(--red-d)]'
-                        }`}
+                        disabled={!nextLesson}
+                        onClick={() => nextLesson && setActiveLesson(nextLesson)}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[var(--line)] text-xs font-semibold text-[var(--ink)] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed hover:border-[var(--red)]"
                       >
-                        <CheckCircle2 className="w-4 h-4" />
-                        <span>{isCompleted ? 'সম্পন্ন হয়েছে (আনমার্ক করুন)' : 'লেসন সম্পন্ন চিহ্নিত করুন'}</span>
+                        <span>পরবর্তী লেসন</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
                       </button>
                     </div>
                   </div>
@@ -279,8 +623,8 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ initialTab =
                   <div className="w-12 h-12 rounded-xl bg-[var(--soft)] text-[var(--red)] grid place-items-center shrink-0">
                     <FileText className="w-6 h-6" />
                   </div>
-                  <div>
-                    <h3 className="text-xl font-bold">{prod.title}</h3>
+                  <div className="min-w-0">
+                    <h3 className="text-xl font-bold text-[var(--ink)]">{prod.title}</h3>
                     <p className="text-sm text-[var(--mute)] mt-1">{prod.desc}</p>
                     {prod.fileName && (
                       <div className="text-xs font-mono-num text-[var(--red)] mt-1.5">{prod.fileName}</div>
@@ -290,7 +634,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ initialTab =
 
                 {prod.outcomes.length > 0 && (
                   <div className="p-4 rounded-xl bg-[var(--bg)] border border-[var(--line)] space-y-2">
-                    <div className="font-semibold text-sm">প্রধান বিষয়সমূহ:</div>
+                    <div className="font-semibold text-sm text-[var(--ink)]">প্রধান বিষয়সমূহ:</div>
                     <ul className="space-y-1.5 text-sm text-[var(--mute)]">
                       {prod.outcomes.map((o, idx) => (
                         <li key={idx}>• {o}</li>
@@ -335,24 +679,26 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ initialTab =
 
                 {showPdfReader && digitalUrls.previewUrl && (
                   <div className="rounded-xl overflow-hidden border border-[var(--line)] bg-neutral-100 dark:bg-neutral-900 h-[380px] sm:h-[540px]">
-                    <iframe
-                      src={digitalUrls.previewUrl}
-                      title={prod.title}
-                      className="w-full h-full border-0"
-                    />
+                    <iframe src={digitalUrls.previewUrl} title={prod.title} className="w-full h-full border-0" />
                   </div>
                 )}
               </div>
             )}
           </div>
 
-          {/* Playlist / Curriculum Sidebar */}
+          {/* Curriculum Playlist Sidebar */}
           {prod.modules.length > 0 && (
-            <div className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-4 space-y-4 max-h-[560px] overflow-y-auto">
-              <h4 className="font-bold text-base px-1">কোর্স লেসন তালিকা</h4>
+            <div className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-4 sm:p-5 space-y-4 max-h-[640px] overflow-y-auto xl:sticky xl:top-20">
+              <div className="flex items-center justify-between border-b border-[var(--line)] pb-3">
+                <h4 className="font-bold text-base text-[var(--ink)]">কোর্স লেসন তালিকা</h4>
+                <span className="text-xs text-[var(--mute)] tabular-nums">
+                  {enr.completedLessons.length}/{totalCount} সম্পন্ন
+                </span>
+              </div>
+
               {prod.modules.map((mod, mIdx) => (
                 <div key={mIdx} className="space-y-1.5">
-                  <div className="text-xs font-bold uppercase tracking-wider text-[var(--mute)] px-1">
+                  <div className="text-xs font-bold uppercase tracking-wider text-[var(--mute)] px-1 pt-1">
                     {mod.title}
                   </div>
                   {mod.lessons.map((lesson) => {
@@ -391,42 +737,92 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ initialTab =
   };
 
   return (
-    <div className="max-w-[1360px] mx-auto px-4 md:px-7 py-8 md:py-12 space-y-8">
-      {/* Header Banner */}
-      <div className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
-          {headerPhotoUrl && !headerImgBroken ? (
-            <img
-              src={headerPhotoUrl}
-              alt={headerDisplayName}
-              referrerPolicy="no-referrer"
-              onError={() => setHeaderImgBroken(true)}
-              className="w-12 h-12 sm:w-14 sm:h-14 rounded-full object-cover border border-[var(--line)] shrink-0"
-            />
-          ) : (
-            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-[var(--red)] text-white grid place-items-center font-display font-bold text-xl shrink-0">
-              {headerDisplayName.charAt(0).toUpperCase()}
-            </div>
-          )}
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-xl sm:text-2xl font-bold text-[var(--ink)] truncate">
-                স্বাগতম, {headerDisplayName}
-              </h1>
-              <span className="text-xs font-semibold text-[var(--red)]">
-                · {isAdmin ? 'Administrator' : 'Student Account'}
-              </span>
-            </div>
-            <p className="text-xs sm:text-sm text-[var(--mute)] truncate">{user.email}</p>
+    <div className="min-h-screen grid grid-cols-1 lg:grid-cols-[260px_1fr] bg-[#f6f7f9] dark:bg-[var(--bg)] text-[var(--ink)]">
+      {/* Left SaaS Sidebar (Matches AdminDashboard dark #101014 architecture) */}
+      <aside className="bg-[#101014] text-[#c9c5c1] p-4 lg:sticky lg:top-0 lg:h-screen overflow-y-auto flex flex-col gap-3">
+        {/* Brand Row */}
+        <div className="flex items-center justify-between gap-2 pb-3 lg:pb-4 border-b border-white/10">
+          <a
+            href="#home"
+            onClick={(e) => {
+              e.preventDefault();
+              navigate('#home');
+            }}
+            className="flex items-center gap-2.5 text-white font-display font-bold text-lg px-1"
+          >
+            <span className="w-7 h-7 rounded-md bg-[var(--red)] text-white grid place-items-center shrink-0">
+              <GraduationCap className="w-4 h-4" />
+            </span>
+            <span>{brandBase} Student</span>
+          </a>
+
+          <div className="flex lg:hidden items-center gap-1.5">
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => navigate('#admin')}
+                className="px-2.5 py-1.5 rounded-lg bg-white/10 text-white text-xs font-semibold cursor-pointer"
+              >
+                Admin
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={logout}
+              className="p-2 rounded-lg bg-white/10 text-white cursor-pointer"
+              aria-label="Logout"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
+        {/* Navigation Groups (Horizontal scroll on mobile, vertical stack on desktop) */}
+        <div className="flex lg:flex-col gap-1.5 overflow-x-auto lg:overflow-visible pb-1 lg:pb-0 flex-1">
+          {navGroups.map((g) => (
+            <React.Fragment key={g.group}>
+              <div className="hidden lg:block text-[11px] uppercase tracking-wider text-neutral-500 px-3 pt-3 pb-1">
+                {g.group}
+              </div>
+              {g.items.map((item) => {
+                const active = tab === item.key;
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => {
+                      setTab(item.key);
+                      if (item.key !== 'courses') {
+                        setActiveCourseId(null);
+                      }
+                    }}
+                    className={`min-h-[42px] flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
+                      active
+                        ? 'bg-gradient-to-r from-[var(--red)] to-[#ff5c1a] text-white'
+                        : 'text-[#b8b3af] hover:bg-[#1b1b21] hover:text-white'
+                    }`}
+                  >
+                    {item.icon}
+                    <span>{item.label}</span>
+                    {item.badge ? (
+                      <span className="ml-auto px-2 py-0.5 rounded-full bg-white text-[#101014] text-[11px] font-bold tabular-nums">
+                        {item.badge}
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </React.Fragment>
+          ))}
+        </div>
+
+        {/* Desktop Sidebar Footer Actions */}
+        <div className="hidden lg:flex flex-col gap-1.5 pt-3 border-t border-white/10">
           {isAdmin && (
             <button
               type="button"
               onClick={() => navigate('#admin')}
-              className="lb-press inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#1c1b1a] text-white text-sm font-semibold hover:opacity-90 cursor-pointer"
+              className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium text-[#f5b09a] bg-white/5 hover:bg-white/10 transition-colors cursor-pointer"
             >
               <ShieldCheck className="w-4 h-4 text-[var(--red)]" />
               <span>Admin Panel</span>
@@ -434,165 +830,268 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ initialTab =
           )}
           <button
             type="button"
-            onClick={() => {
-              setActiveCourseId(null);
-              setTab('profile');
-            }}
-            className={`lb-press inline-flex items-center gap-2 px-4 py-2 rounded-lg border text-sm font-medium cursor-pointer ${
-              tab === 'profile' && !activePair
-                ? 'border-[var(--red)] bg-[var(--soft)] text-[var(--red)]'
-                : 'border-[var(--line)] text-[var(--ink)] hover:border-[var(--red)]'
-            }`}
+            onClick={() => navigate('#home')}
+            className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium text-[#b8b3af] hover:bg-[#1b1b21] hover:text-white transition-colors cursor-pointer"
           >
-            <Settings className="w-4 h-4" />
-            <span>Profile Settings</span>
+            <ExternalLink className="w-4 h-4" />
+            <span>ওয়েবসাইটে ফিরুন</span>
           </button>
           <button
             type="button"
             onClick={logout}
-            className="lb-press inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-[var(--line)] text-sm font-medium text-[var(--ink)] hover:border-[var(--red)] cursor-pointer"
+            className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium text-[#b8b3af] hover:bg-[#1b1b21] hover:text-white transition-colors cursor-pointer"
           >
             <LogOut className="w-4 h-4" />
             <span>Logout</span>
           </button>
         </div>
-      </div>
+      </aside>
 
-      {/* KPI Strip */}
-      {!activePair && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          {[
-            { label: 'এনরোল করা প্রোগ্রাম', val: myEnrollments.length },
-            { label: 'সম্পন্ন লেসন', val: totalCompletedLessons },
-            { label: 'সফল পেমেন্ট', val: myOrders.filter((o) => o.status === 'paid').length },
-            { label: 'অপেক্ষমাণ অর্ডার', val: pendingCount },
-          ].map((k) => (
-            <div key={k.label} className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-5 transition-transform duration-200 hover:-translate-y-0.5">
-              <div className="text-xs text-[var(--mute)]">{k.label}</div>
-              <div className="font-display font-bold text-2xl md:text-3xl text-[var(--ink)] mt-1 tabular-nums">
-                {k.val}
+      {/* Main Workspace */}
+      <div className="min-w-0 px-4 md:px-7 pb-16">
+        {/* Sticky Top Workspace Bar */}
+        <div className="sticky top-0 z-20 bg-[#f6f7f9]/95 dark:bg-[var(--bg)]/95 backdrop-blur-md border-b border-[var(--line)] py-3.5 mb-6 flex flex-wrap items-center gap-3">
+          <div className="relative flex-1 min-w-[200px] max-w-md">
+            <Search className="w-4 h-4 text-[var(--mute)] absolute left-3.5 top-3" />
+            <input
+              type="text"
+              value={globalSearch}
+              onChange={(e) => setGlobalSearch(e.target.value)}
+              placeholder="আপনার কোর্স, লেসন বা অর্ডার খুঁজুন..."
+              className="w-full pl-10 pr-4 py-2 rounded-xl border border-[var(--line)] bg-[var(--card)] text-sm text-[var(--ink)] placeholder:text-[var(--mute)]"
+            />
+            {searchResults.length > 0 && (
+              <div className="absolute left-0 right-0 top-11 bg-[var(--card)] border border-[var(--line)] rounded-xl shadow-xl z-30 overflow-hidden">
+                {searchResults.map((r, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={r.action}
+                    className="w-full text-left px-4 py-2.5 border-b last:border-0 border-[var(--line)] hover:bg-[var(--bg)] text-sm cursor-pointer"
+                  >
+                    <div className="text-[11px] text-[var(--mute)]">{r.kind}</div>
+                    <div className="font-medium text-[var(--ink)] truncate">{r.label}</div>
+                  </button>
+                ))}
               </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {activePair ? (
-        renderPlayer(activePair.enr, activePair.prod)
-      ) : (
-        <>
-          {/* Dashboard Tabs */}
-          <div className="flex flex-wrap gap-2 border-b border-[var(--line)] pb-3">
-            {[
-              { key: 'learning' as const, label: `আমার কোর্স ও রিসোর্স (${myEnrollments.length})` },
-              { key: 'orders' as const, label: `অর্ডার ও পেমেন্ট হিস্ট্রি (${myOrders.length})` },
-              { key: 'reviews' as const, label: `আমার রিভিউ (${myReviews.length})` },
-              { key: 'profile' as const, label: 'প্রোফাইল সেটিংস' },
-            ].map((t) => (
-              <button
-                key={t.key}
-                type="button"
-                onClick={() => setTab(t.key)}
-                className={`lb-press px-4 py-2 rounded-xl text-sm font-semibold whitespace-nowrap cursor-pointer ${
-                  tab === t.key
-                    ? 'bg-[var(--red)] text-white shadow-[0_8px_18px_-6px_rgba(255,59,0,0.45)]'
-                    : 'bg-[var(--card)] border border-[var(--line)] text-[var(--ink)] hover:border-[var(--red)]'
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
+            )}
           </div>
 
-          {/* Tab Content */}
-          {tab === 'learning' && (
-            <div className="grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-8 items-start">
-              <div>
-                {myEnrollments.length === 0 ? (
-                  <div className="bg-[var(--card)] border border-dashed border-[var(--line)] rounded-2xl p-10 text-center space-y-4">
-                    <div className="w-12 h-12 rounded-xl bg-[var(--soft)] text-[var(--red)] grid place-items-center mx-auto">
-                      <BookOpen className="w-6 h-6" />
-                    </div>
-                    <h3 className="text-lg font-bold">আপনি এখনো কোনো কোর্সে এনরোল করেননি</h3>
-                    <p className="text-sm text-[var(--mute)] max-w-md mx-auto">
-                      আমাদের প্র্যাক্টিক্যাল কোর্স বা eBook সংগ্রহ করলে এখানে আপনার লার্নিং ড্যাশবোর্ড চালু হয়ে যাবে।
-                    </p>
+          <div className="ml-auto flex items-center gap-2">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="p-2 rounded-lg border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] cursor-pointer hover:border-[var(--red)] transition-colors"
+              aria-label="Toggle theme"
+            >
+              {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => navigate('#courses')}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--red)] hover:bg-[var(--red-d)] text-white text-xs font-semibold cursor-pointer transition-colors"
+            >
+              <ShoppingBag className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">নতুন কোর্স দেখুন</span>
+              <span className="sm:hidden">কোর্স</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setActiveCourseId(null);
+                setTab('profile');
+              }}
+              className="inline-flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full border border-[var(--line)] bg-[var(--card)] hover:border-[var(--red)] transition-colors cursor-pointer"
+            >
+              {headerPhotoUrl && !headerImgBroken ? (
+                <img
+                  src={headerPhotoUrl}
+                  alt={headerDisplayName}
+                  referrerPolicy="no-referrer"
+                  onError={() => setHeaderImgBroken(true)}
+                  className="w-7 h-7 rounded-full object-cover"
+                />
+              ) : (
+                <span className="w-7 h-7 rounded-full bg-[var(--red)] text-white grid place-items-center text-xs font-bold">
+                  {headerDisplayName.charAt(0).toUpperCase()}
+                </span>
+              )}
+              <span className="hidden sm:inline text-xs font-semibold text-[var(--ink)] max-w-[120px] truncate">
+                {headerDisplayName}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        {/* Page Section Heading (Hidden inside active Classroom Player for cleaner theater focus) */}
+        {!activePair && (
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h1 className="text-2xl font-bold text-[var(--ink)]">{tabMeta[tab].title}</h1>
+              <p className="text-sm text-[var(--mute)] mt-0.5">{tabMeta[tab].subtitle}</p>
+            </div>
+            <div className="text-xs text-[var(--mute)]">
+              {user.email} · {isAdmin ? 'Administrator' : 'Verified Student'}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 1: OVERVIEW */}
+        {tab === 'overview' && (
+          <div className="space-y-6">
+            {/* KPI Strip */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              {[
+                {
+                  label: 'এনরোল করা প্রোগ্রাম',
+                  val: myEnrollments.length,
+                  sub: `${videoCoursePairs.length} কোর্স · ${digitalResourcePairs.length} রিসোর্স`,
+                },
+                {
+                  label: 'সম্পন্ন লেসন',
+                  val: `${totalCompletedLessons}/${totalCourseLessons || 0}`,
+                  sub: 'সব কোর্স মিলিয়ে',
+                },
+                {
+                  label: 'গড় কমপ্লিশন',
+                  val: `${avgProgress}%`,
+                  sub: videoCoursePairs.length ? `${videoCoursePairs.length}টি অ্যাক্টিভ কোর্স` : 'কোনো কোর্স নেই',
+                },
+                {
+                  label: 'অর্জিত সার্টিফিকেট',
+                  val: completedCourses.length,
+                  sub: pendingCount > 0 ? `${pendingCount}টি অর্ডার যাচাইাধীন` : `${myOrders.filter((o) => o.status === 'paid').length}টি পেইড অর্ডার`,
+                },
+              ].map((k) => (
+                <div key={k.label} className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-4 sm:p-5">
+                  <div className="text-xs text-[var(--mute)]">{k.label}</div>
+                  <div className="font-display font-bold text-2xl sm:text-3xl text-[var(--ink)] mt-1 tabular-nums">
+                    {k.val}
+                  </div>
+                  <div className="text-xs text-[var(--mute)] mt-1">{k.sub}</div>
+                </div>
+              ))}
+            </div>
+
+            {/* Continue Learning Banner OR Empty Onboarding */}
+            {continuePair ? (
+              <div className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-5 sm:p-6 grid grid-cols-1 md:grid-cols-[240px_1fr] gap-5 items-center">
+                <div className="aspect-video rounded-xl overflow-hidden bg-neutral-900 border border-[var(--line)]">
+                  <img
+                    src={continuePair.prod.img}
+                    alt={continuePair.prod.title}
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+                <div className="space-y-3 min-w-0">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <span className="text-xs font-bold uppercase tracking-wider text-[var(--red)]">
+                      {continuePair.enr.progressPct >= 100 ? 'কোর্স সম্পন্ন' : 'শেখা চালিয়ে যান'}
+                    </span>
+                    <span className="text-xs font-semibold text-[var(--mute)] tabular-nums">
+                      {continuePair.enr.progressPct}% সম্পন্ন
+                    </span>
+                  </div>
+                  <h2 className="text-xl font-bold text-[var(--ink)] truncate">{continuePair.prod.title}</h2>
+                  <div className="w-full h-2 rounded-full bg-[var(--bg)] border border-[var(--line)] overflow-hidden">
+                    <div
+                      className="h-full bg-[var(--red)] transition-all"
+                      style={{ width: `${continuePair.enr.progressPct}%` }}
+                    />
+                  </div>
+                  <div className="flex flex-wrap items-center gap-3 pt-1">
                     <button
                       type="button"
-                      onClick={() => navigate('#courses')}
-                      className="px-5 py-2.5 rounded-xl bg-[var(--red)] text-white text-sm font-semibold cursor-pointer"
+                      onClick={() => {
+                        setActiveCourseId(continuePair.prod.id);
+                        setTab('courses');
+                      }}
+                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white text-sm font-semibold cursor-pointer transition-colors"
                     >
-                      কোর্সগুলো দেখুন
+                      <PlayCircle className="w-4 h-4" />
+                      <span>ক্লাসরুমে প্রবেশ করুন</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTab('courses')}
+                      className="px-4 py-2.5 rounded-xl border border-[var(--line)] hover:border-[var(--red)] text-sm font-medium text-[var(--ink)] cursor-pointer transition-colors"
+                    >
+                      সব কোর্স দেখুন
                     </button>
                   </div>
+                </div>
+              </div>
+            ) : (
+              <div className="bg-[var(--card)] border border-dashed border-[var(--line)] rounded-2xl p-10 text-center space-y-4">
+                <div className="w-12 h-12 rounded-xl bg-[var(--soft)] text-[var(--red)] grid place-items-center mx-auto">
+                  <BookOpen className="w-6 h-6" />
+                </div>
+                <h3 className="text-lg font-bold text-[var(--ink)]">আপনার লার্নিং জার্নি শুরু করুন</h3>
+                <p className="text-sm text-[var(--mute)] max-w-md mx-auto">
+                  এখনো কোনো কোর্স বা eBook-এ এনরোল করা নেই। ক্যাটালগ থেকে প্রোগ্রাম বেছে নিয়ে এনরোল করুন।
+                </p>
+                <button
+                  type="button"
+                  onClick={() => navigate('#courses')}
+                  className="px-5 py-2.5 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white text-sm font-semibold cursor-pointer"
+                >
+                  সব প্রোগ্রাম দেখুন
+                </button>
+              </div>
+            )}
+
+            {/* Two-Column Overview Grid */}
+            <div className="grid grid-cols-1 lg:grid-cols-[1.4fr_1fr] gap-5 items-start">
+              {/* My Active Enrollments */}
+              <div className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-5 space-y-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-bold text-base text-[var(--ink)]">সাম্প্রতিক প্রোগ্রাম</h3>
+                  {enrolledPairs.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setTab('courses')}
+                      className="text-xs font-semibold text-[var(--red)] hover:underline cursor-pointer"
+                    >
+                      সবগুলো দেখুন →
+                    </button>
+                  )}
+                </div>
+
+                {enrolledPairs.length === 0 ? (
+                  <p className="text-sm text-[var(--mute)] py-4">কোনো এনরোলমেন্ট পাওয়া যায়নি।</p>
                 ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                    {myEnrollments.map((enr) => {
-                      const prod = products.find((p) => p.id === enr.itemId);
-                      if (!prod) return null;
+                  <div className="divide-y divide-[var(--line)]">
+                    {enrolledPairs.slice(0, 5).map(({ enr, prod }) => {
                       const isCourse = prod.type === 'course' || prod.type === 'master';
                       return (
-                        <div
-                          key={enr.id}
-                          className="bg-[var(--card)] border border-[var(--line)] rounded-2xl overflow-hidden flex flex-col"
-                        >
-                          <div className="aspect-video bg-neutral-900 overflow-hidden">
+                        <div key={enr.id} className="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-3">
+                          <div className="flex items-center gap-3 min-w-0">
                             <img
                               src={prod.img}
                               alt={prod.title}
                               referrerPolicy="no-referrer"
-                              className="w-full h-full object-cover"
+                              className="w-12 h-9 rounded-lg object-cover border border-[var(--line)] shrink-0"
                             />
-                          </div>
-                          <div className="p-5 flex-1 flex flex-col gap-3">
-                            <div className="text-xs font-semibold text-emerald-600">
-                              Active Access · {isCourse ? `${enr.progressPct}% সম্পন্ন` : 'ডাউনলোডের জন্য প্রস্তুত'}
-                            </div>
-                            <h3 className="font-bold text-lg text-[var(--ink)]">{prod.title}</h3>
-
-                            {isCourse && (
-                              <div className="w-full h-2 bg-[var(--bg)] rounded-full overflow-hidden border border-[var(--line)]">
-                                <div
-                                  className="h-full bg-[var(--red)] transition-all"
-                                  style={{ width: `${enr.progressPct}%` }}
-                                />
+                            <div className="min-w-0">
+                              <div className="font-semibold text-sm text-[var(--ink)] truncate">{prod.title}</div>
+                              <div className="text-xs text-[var(--mute)] tabular-nums">
+                                {isCourse ? `${enr.progressPct}% সম্পন্ন` : 'eBook / ডাউনলোড'}
                               </div>
-                            )}
-
-                            <div className="mt-auto pt-3 flex items-center gap-2">
-                              {isCourse ? (
-                                <button
-                                  type="button"
-                                  onClick={() => setActiveCourseId(prod.id)}
-                                  className="flex-1 py-2.5 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white text-sm font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
-                                >
-                                  <PlayCircle className="w-4 h-4" />
-                                  <span>ক্লাস শুরু করুন</span>
-                                </button>
-                              ) : (
-                                <>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setActiveCourseId(prod.id);
-                                      setShowPdfReader(true);
-                                    }}
-                                    className="flex-1 py-2.5 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white text-sm font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
-                                  >
-                                    <Download className="w-4 h-4" />
-                                    <span>পড়ুন ও ডাউনলোড</span>
-                                  </button>
-                                </>
-                              )}
-                              <button
-                                type="button"
-                                onClick={() => navigate(`#c/${prod.id}`)}
-                                className="px-3.5 py-2.5 rounded-xl border border-[var(--line)] text-sm font-medium cursor-pointer"
-                              >
-                                বিবরণ
-                              </button>
                             </div>
                           </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setActiveCourseId(prod.id);
+                              setTab('courses');
+                            }}
+                            className="px-3 py-1.5 rounded-lg border border-[var(--line)] hover:border-[var(--red)] text-xs font-semibold text-[var(--ink)] shrink-0 cursor-pointer"
+                          >
+                            {isCourse ? 'খুলুন' : 'ডাউনলোড'}
+                          </button>
                         </div>
                       );
                     })}
@@ -600,36 +1099,377 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ initialTab =
                 )}
               </div>
 
-              <aside className="space-y-4">
-                <div className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-5 space-y-3">
-                  <div className="font-bold text-base">Student Helpline</div>
-                  <p className="text-xs text-[var(--mute)]">কোর্স অ্যাক্সেস বা পেমেন্ট সংক্রান্ত যেকোনো প্রয়োজনে যোগাযোগ করুন:</p>
-                  <div className="font-mono-num font-bold text-sm text-[var(--ink)]">{site.ph}</div>
-                  <div className="text-xs text-[var(--mute)]">{site.em}</div>
+              {/* Recent Orders & Support Card */}
+              <div className="space-y-5">
+                <div className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-5 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-bold text-base text-[var(--ink)]">সাম্প্রতিক অর্ডার</h3>
+                    {myOrders.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setTab('orders')}
+                        className="text-xs font-semibold text-[var(--red)] hover:underline cursor-pointer"
+                      >
+                        সব অর্ডার →
+                      </button>
+                    )}
+                  </div>
+
+                  {myOrders.length === 0 ? (
+                    <p className="text-sm text-[var(--mute)]">কোনো অর্ডার হিস্ট্রি নেই।</p>
+                  ) : (
+                    <div className="divide-y divide-[var(--line)]">
+                      {myOrders.slice(0, 4).map((o) => (
+                        <div key={o.id} className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-2 text-sm">
+                          <div className="min-w-0">
+                            <div className="font-medium text-[var(--ink)] truncate">{o.itemTitle}</div>
+                            <div className="text-xs text-[var(--mute)] tabular-nums">
+                              {new Date(o.createdAtMs).toLocaleDateString('en-GB')} · {formatPrice(o.amount)}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setReceiptOrder(o)}
+                            className={`text-xs font-semibold px-2.5 py-1 rounded-lg border border-[var(--line)] cursor-pointer shrink-0 ${
+                              o.status === 'paid'
+                                ? 'text-emerald-600'
+                                : o.status === 'pending'
+                                  ? 'text-amber-600'
+                                  : 'text-[var(--red)]'
+                            }`}
+                          >
+                            {o.status === 'paid' ? 'রসিদ' : o.status}
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
-                {/^https?:\/\//.test(site.comm || '') && (
-                  <div className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-5 space-y-3">
-                    <div className="font-bold text-base">কমিউনিটি সাপোর্ট</div>
-                    <p className="text-xs text-[var(--mute)]">আমাদের প্রাইভেট কমিউনিটি গ্রুপে যুক্ত হয়ে সরাসরি প্রশ্ন করুন।</p>
-                    <a
-                      href={site.comm}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-block px-4 py-2 rounded-lg border border-[var(--line)] hover:border-[var(--red)] text-xs font-semibold"
-                    >
-                      Join Community
-                    </a>
-                  </div>
-                )}
-              </aside>
+                <div className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-5 space-y-2">
+                  <div className="font-bold text-sm text-[var(--ink)]">সাপোর্ট প্রয়োজন?</div>
+                  <p className="text-xs text-[var(--mute)]">
+                    কোর্স অ্যাক্সেস বা পেমেন্ট সংক্রান্ত যেকোনো সহায়তার জন্য সরাসরি কথা বলুন।
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setTab('support')}
+                    className="mt-1 inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--red)] hover:underline cursor-pointer"
+                  >
+                    <span>হেল্পলাইন ও কমিউনিটি খুলুন</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
             </div>
-          )}
+          </div>
+        )}
 
-          {tab === 'orders' && (
+        {/* TAB 2: MY COURSES & CLASSROOM PLAYER */}
+        {tab === 'courses' && (
+          activePair ? (
+            renderClassroomPlayer(activePair.enr, activePair.prod)
+          ) : (
+            <div className="space-y-6">
+              <div className="flex flex-wrap items-center gap-2">
+                {(
+                  [
+                    ['all', `সব (${enrolledPairs.length})`],
+                    ['active', 'চলমান'],
+                    ['completed', `সম্পন্ন (${completedCourses.length})`],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setCourseFilter(key)}
+                    className={`px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer transition-colors ${
+                      courseFilter === key
+                        ? 'bg-[var(--red)] text-white'
+                        : 'bg-[var(--card)] border border-[var(--line)] text-[var(--ink)] hover:border-[var(--red)]'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              {filteredCoursePairs.length === 0 ? (
+                <div className="bg-[var(--card)] border border-dashed border-[var(--line)] rounded-2xl p-10 text-center space-y-3">
+                  <p className="text-sm text-[var(--mute)]">এই ক্যাটাগরিতে কোনো কোর্স পাওয়া যায়নি।</p>
+                  <button
+                    type="button"
+                    onClick={() => navigate('#courses')}
+                    className="px-4 py-2 rounded-xl bg-[var(--red)] text-white text-xs font-semibold cursor-pointer"
+                  >
+                    কোর্স ব্রাউজ করুন
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+                  {filteredCoursePairs.map(({ enr, prod }) => {
+                    const isCourse = prod.type === 'course' || prod.type === 'master';
+                    const totalLessons = prod.modules.reduce((acc, m) => acc + m.lessons.length, 0);
+                    return (
+                      <div
+                        key={enr.id}
+                        className="bg-[var(--card)] border border-[var(--line)] rounded-2xl overflow-hidden flex flex-col"
+                      >
+                        <div className="aspect-video bg-neutral-900 overflow-hidden">
+                          <img
+                            src={prod.img}
+                            alt={prod.title}
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover"
+                          />
+                        </div>
+                        <div className="p-5 flex-1 flex flex-col gap-3">
+                          <div className="text-xs font-semibold text-emerald-600 tabular-nums">
+                            Active Access · {isCourse ? `${enr.progressPct}% সম্পন্ন (${enr.completedLessons.length}/${totalLessons})` : 'ডাউনলোড প্রস্তুত'}
+                          </div>
+                          <h3 className="font-bold text-lg text-[var(--ink)]">{prod.title}</h3>
+
+                          {isCourse && (
+                            <div className="w-full h-2 bg-[var(--bg)] rounded-full overflow-hidden border border-[var(--line)]">
+                              <div className="h-full bg-[var(--red)] transition-all" style={{ width: `${enr.progressPct}%` }} />
+                            </div>
+                          )}
+
+                          <div className="mt-auto pt-3 flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setActiveCourseId(prod.id);
+                                if (!isCourse) setShowPdfReader(true);
+                              }}
+                              className="flex-1 py-2.5 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white text-sm font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                            >
+                              {isCourse ? <PlayCircle className="w-4 h-4" /> : <Download className="w-4 h-4" />}
+                              <span>{isCourse ? 'ক্লাস শুরু করুন' : 'পড়ুন ও ডাউনলোড'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => navigate(`#c/${prod.id}`)}
+                              className="px-3.5 py-2.5 rounded-xl border border-[var(--line)] hover:border-[var(--red)] text-sm font-medium text-[var(--ink)] cursor-pointer"
+                            >
+                              বিবরণ
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )
+        )}
+
+        {/* TAB 3: EBOOKS & RESOURCES LIBRARY */}
+        {tab === 'resources' && (
+          <div className="space-y-6">
+            {digitalResourcePairs.length === 0 ? (
+              <div className="bg-[var(--card)] border border-dashed border-[var(--line)] rounded-2xl p-10 text-center space-y-3">
+                <FileText className="w-8 h-8 text-[var(--red)] mx-auto" />
+                <h3 className="text-lg font-bold text-[var(--ink)]">কোনো eBook বা PDF ফাইল নেই</h3>
+                <p className="text-sm text-[var(--mute)]">
+                  আপনি কোনো eBook বা টেমপ্লেট সংগ্রহ করলে সেগুলো এখান থেকে পড়তে ও ডাউনলোড করতে পারবেন।
+                </p>
+                <button
+                  type="button"
+                  onClick={() => navigate('#ebooks')}
+                  className="px-5 py-2.5 rounded-xl bg-[var(--red)] text-white text-sm font-semibold cursor-pointer"
+                >
+                  eBooks দেখুন
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {digitalResourcePairs.map(({ enr, prod }) => {
+                  const urls = getDigitalFileUrls(prod.fileUrl);
+                  const lessonPdfs = prod.modules.flatMap((m) =>
+                    m.lessons.filter((l) => Boolean(getDigitalFileUrls(l.resourceUrl).downloadUrl))
+                  );
+                  const isOpen = inlineReaderId === prod.id;
+
+                  return (
+                    <div
+                      key={enr.id}
+                      className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-5 space-y-4"
+                    >
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div className="flex items-start gap-4 min-w-0">
+                          <img
+                            src={prod.img}
+                            alt={prod.title}
+                            referrerPolicy="no-referrer"
+                            className="w-16 h-16 rounded-xl object-cover border border-[var(--line)] shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <div className="text-xs font-semibold text-[var(--red)] uppercase">
+                              {prod.type} {prod.size ? `· ${prod.size}` : ''}
+                            </div>
+                            <h3 className="font-bold text-lg text-[var(--ink)] truncate">{prod.title}</h3>
+                            {prod.fileName && (
+                              <div className="text-xs font-mono-num text-[var(--mute)] truncate">{prod.fileName}</div>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleDownloadResource(prod)}
+                            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white text-xs font-semibold cursor-pointer"
+                          >
+                            <Download className="w-4 h-4" />
+                            <span>ডাউনলোড</span>
+                          </button>
+
+                          {urls.previewUrl && (
+                            <button
+                              type="button"
+                              onClick={() => setInlineReaderId(isOpen ? null : prod.id)}
+                              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-[var(--line)] hover:border-[var(--red)] text-xs font-semibold text-[var(--ink)] cursor-pointer"
+                            >
+                              <Eye className="w-4 h-4 text-[var(--red)]" />
+                              <span>{isOpen ? 'রিডার বন্ধ' : 'অনলাইনে পড়ুন'}</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {lessonPdfs.length > 0 && (
+                        <div className="pt-3 border-t border-[var(--line)] flex flex-wrap gap-2">
+                          {lessonPdfs.map((l) => (
+                            <button
+                              key={l.id}
+                              type="button"
+                              onClick={() => handleDownloadResource(prod, l.resourceUrl, `${l.title}.pdf`)}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bg)] border border-[var(--line)] hover:border-[var(--red)] text-xs font-medium text-[var(--ink)] cursor-pointer"
+                            >
+                              <Download className="w-3.5 h-3.5 text-[var(--red)]" />
+                              <span>{l.title}</span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+
+                      {isOpen && urls.previewUrl && (
+                        <div className="rounded-xl overflow-hidden border border-[var(--line)] bg-neutral-100 dark:bg-neutral-900 h-[420px]">
+                          <iframe src={urls.previewUrl} title={prod.title} className="w-full h-full border-0" />
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB 4: CERTIFICATES */}
+        {tab === 'certificates' && (
+          <div className="space-y-5">
+            {videoCoursePairs.length === 0 ? (
+              <div className="bg-[var(--card)] border border-dashed border-[var(--line)] rounded-2xl p-10 text-center space-y-3">
+                <Award className="w-8 h-8 text-[var(--red)] mx-auto" />
+                <h3 className="text-lg font-bold text-[var(--ink)]">কোনো কোর্স সার্টিফিকেট এখনো আনলক হয়নি</h3>
+                <p className="text-sm text-[var(--mute)]">
+                  যেকোনো ভিডিও কোর্স ১০০% সম্পন্ন করলে সাথে সাথেই আপনার নামের ডিজিটাল সার্টিফিকেট তৈরি হয়ে যাবে।
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                {videoCoursePairs.map(({ enr, prod }) => {
+                  const totalLessons = prod.modules.reduce((acc, m) => acc + m.lessons.length, 0);
+                  const remaining = Math.max(0, totalLessons - enr.completedLessons.length);
+                  const unlocked = enr.progressPct >= 100;
+
+                  return (
+                    <div
+                      key={enr.id}
+                      className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-5 flex flex-col justify-between gap-4"
+                    >
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-bold uppercase tracking-wider text-[var(--red)]">
+                            {unlocked ? 'Certificate Unlocked' : 'In Progress'}
+                          </span>
+                          <span className="text-xs font-semibold text-[var(--mute)] tabular-nums">
+                            {enr.progressPct}%
+                          </span>
+                        </div>
+                        <h3 className="text-lg font-bold text-[var(--ink)]">{prod.title}</h3>
+                        <p className="text-xs text-[var(--mute)]">
+                          {unlocked
+                            ? 'অভিনন্দন! আপনি কোর্সের সবগুলো লেসন সফলভাবে সম্পন্ন করেছেন।'
+                            : `সার্টিফিকেট আনলক করতে আরও ${remaining}টি লেসন সম্পন্ন করুন।`}
+                        </p>
+                        <div className="w-full h-2 rounded-full bg-[var(--bg)] border border-[var(--line)] overflow-hidden">
+                          <div className="h-full bg-[var(--red)] transition-all" style={{ width: `${enr.progressPct}%` }} />
+                        </div>
+                      </div>
+
+                      {unlocked ? (
+                        <button
+                          type="button"
+                          onClick={() => setCertificateProd(prod)}
+                          className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
+                        >
+                          <Award className="w-4 h-4" />
+                          <span>সার্টিফিকেট দেখুন ও ডাউনলোড করুন</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveCourseId(prod.id);
+                            setTab('courses');
+                          }}
+                          className="w-full py-2.5 rounded-xl border border-[var(--line)] hover:border-[var(--red)] text-sm font-semibold text-[var(--ink)] cursor-pointer"
+                        >
+                          কোর্স সম্পন্ন করুন →
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB 5: ORDERS & INVOICES */}
+        {tab === 'orders' && (
+          <div className="space-y-4">
+            <div className="flex flex-wrap gap-2">
+              {(
+                [
+                  ['all', `সব (${myOrders.length})`],
+                  ['paid', `Paid (${myOrders.filter((o) => o.status === 'paid').length})`],
+                  ['pending', `Pending (${pendingCount})`],
+                  ['other', 'অন্যান্য'],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setOrderFilter(key)}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer ${
+                    orderFilter === key
+                      ? 'bg-[var(--red)] text-white'
+                      : 'bg-[var(--card)] border border-[var(--line)] text-[var(--ink)] hover:border-[var(--red)]'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
             <div className="bg-[var(--card)] border border-[var(--line)] rounded-2xl overflow-hidden">
-              {myOrders.length === 0 ? (
-                <div className="p-10 text-center text-[var(--mute)]">আপনার কোনো অর্ডার হিস্ট্রি নেই।</div>
+              {filteredOrders.length === 0 ? (
+                <div className="p-10 text-center text-[var(--mute)] text-sm">এই ফিল্টারে কোনো অর্ডার নেই।</div>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm text-left">
@@ -644,20 +1484,20 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ initialTab =
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[var(--line)]">
-                      {myOrders.map((o) => (
+                      {filteredOrders.map((o) => (
                         <tr key={o.id} className="hover:bg-[var(--bg)]/50">
                           <td className="py-3.5 px-4 font-mono-num text-xs font-semibold">
-                            <div>{o.id}</div>
+                            <div className="text-[var(--ink)]">{o.id}</div>
                             <div className="text-[var(--mute)] font-normal">
                               {new Date(o.createdAtMs).toLocaleDateString('en-GB')}
                             </div>
                           </td>
-                          <td className="py-3.5 px-4 font-medium">{o.itemTitle}</td>
+                          <td className="py-3.5 px-4 font-medium text-[var(--ink)]">{o.itemTitle}</td>
                           <td className="py-3.5 px-4 text-xs">
-                            <div>{o.method}</div>
+                            <div className="text-[var(--ink)]">{o.method}</div>
                             {o.trxId && <div className="text-[var(--mute)] font-mono-num">{o.trxId}</div>}
                           </td>
-                          <td className="py-3.5 px-4 text-right font-mono-num font-semibold">
+                          <td className="py-3.5 px-4 text-right font-mono-num font-semibold text-[var(--ink)] tabular-nums">
                             {formatPrice(o.amount)}
                           </td>
                           <td className="py-3.5 px-4">
@@ -682,7 +1522,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ initialTab =
                             <button
                               type="button"
                               onClick={() => setReceiptOrder(o)}
-                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[var(--line)] hover:border-[var(--red)] text-xs font-semibold cursor-pointer"
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[var(--line)] hover:border-[var(--red)] text-xs font-semibold text-[var(--ink)] cursor-pointer"
                             >
                               <Receipt className="w-3.5 h-3.5" />
                               <span>Receipt</span>
@@ -695,19 +1535,99 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ initialTab =
                 </div>
               )}
             </div>
-          )}
+          </div>
+        )}
 
-          {tab === 'reviews' && (
+        {/* TAB 6: REVIEWS */}
+        {tab === 'reviews' && (
+          <div className="grid grid-cols-1 lg:grid-cols-[1fr_1.3fr] gap-6 items-start">
+            {/* Inline Review Composer */}
+            <form
+              onSubmit={handleSubmitNewReview}
+              className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-5 space-y-4"
+            >
+              <div className="flex items-center gap-2 font-bold text-base text-[var(--ink)]">
+                <MessageSquare className="w-4 h-4 text-[var(--red)]" />
+                <span>নতুন রিভিউ লিখুন</span>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[var(--mute)] mb-1.5">প্রোগ্রাম নির্বাচন করুন</label>
+                <select
+                  value={reviewItemId}
+                  onChange={(e) => setReviewItemId(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--bg)] text-sm text-[var(--ink)]"
+                >
+                  {enrolledPairs.length > 0 ? (
+                    enrolledPairs.map(({ prod }) => (
+                      <option key={prod.id} value={prod.id}>
+                        {prod.title}
+                      </option>
+                    ))
+                  ) : (
+                    products.slice(0, 8).map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.title}
+                      </option>
+                    ))
+                  )}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[var(--mute)] mb-1.5">রেটিং দিন</label>
+                <div className="flex items-center gap-1.5">
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      onClick={() => setReviewRating(n)}
+                      className="p-1.5 rounded-lg hover:bg-[var(--bg)] cursor-pointer"
+                      aria-label={`${n} stars`}
+                    >
+                      <Star
+                        className={`w-5 h-5 ${
+                          n <= reviewRating ? 'text-amber-500 fill-amber-500' : 'text-[var(--mute)] opacity-35'
+                        }`}
+                      />
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[var(--mute)] mb-1.5">আপনার অভিজ্ঞতা</label>
+                <textarea
+                  rows={4}
+                  value={reviewText}
+                  onChange={(e) => setReviewText(e.target.value)}
+                  placeholder="কোর্স বা গাইডলাইনটি আপনার ব্যবসার জন্য কতটা উপকারী ছিল লিখুন..."
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--bg)] text-sm text-[var(--ink)] resize-none"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={reviewBusy}
+                className="w-full py-2.5 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+              >
+                <Send className="w-4 h-4" />
+                <span>{reviewBusy ? 'সাবমিট হচ্ছে...' : 'রিভিউ সাবমিট করুন'}</span>
+              </button>
+            </form>
+
+            {/* Submitted Reviews List */}
             <div className="space-y-4">
               {myReviews.length === 0 ? (
-                <div className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-10 text-center text-[var(--mute)]">
-                  আপনি এখনো কোনো রিভিউ দেননি।
+                <div className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-10 text-center text-sm text-[var(--mute)]">
+                  আপনি এখনো কোনো রিভিউ দেননি। পাশের ফর্ম থেকে প্রথম রিভিউ দিন।
                 </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {myReviews.map((r) => (
-                    <div key={r.id} className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-5 space-y-2">
-                      <div className="flex items-center justify-between">
+                myReviews.map((r) => {
+                  const targetProd = products.find((p) => p.id === r.itemId);
+                  return (
+                    <div key={r.id} className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-5 space-y-2.5">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
                         <div className="flex items-center gap-0.5 text-amber-500">
                           {Array.from({ length: 5 }).map((_, idx) => (
                             <Star key={idx} className={`w-4 h-4 ${idx < r.rating ? 'fill-current' : 'opacity-25'}`} />
@@ -721,17 +1641,100 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ initialTab =
                           {r.status === 'approved' ? 'Published' : 'Awaiting Approval'}
                         </span>
                       </div>
-                      <p className="text-sm text-[var(--ink)]">{r.text}</p>
+                      {targetProd && (
+                        <div className="text-xs font-semibold text-[var(--mute)]">{targetProd.title}</div>
+                      )}
+                      <p className="text-sm text-[var(--ink)] leading-relaxed">{r.text}</p>
                     </div>
-                  ))}
-                </div>
+                  );
+                })
               )}
             </div>
-          )}
+          </div>
+        )}
 
-          {tab === 'profile' && <ProfileSettingsPanel />}
-        </>
-      )}
+        {/* TAB 7: HELP & COMMUNITY */}
+        {tab === 'support' && (
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <div className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-6 space-y-4">
+                <div className="w-11 h-11 rounded-xl bg-[var(--soft)] text-[var(--red)] grid place-items-center">
+                  <Phone className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-lg text-[var(--ink)]">Student Helpline</h3>
+                  <p className="text-sm text-[var(--mute)] mt-1">
+                    কোর্স অ্যাক্সেস, ভিডিও লোডিং বা পেমেন্ট ভেরিফিকেশন সংক্রান্ত যেকোনো প্রয়োজনে যোগাযোগ করুন।
+                  </p>
+                </div>
+                <div className="space-y-1.5 text-sm">
+                  <div className="font-mono-num font-bold text-[var(--ink)]">{site.ph}</div>
+                  <div className="inline-flex items-center gap-1.5 text-[var(--mute)]">
+                    <Mail className="w-4 h-4" />
+                    <span>{site.em}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-6 space-y-4">
+                <div className="w-11 h-11 rounded-xl bg-[var(--soft)] text-[var(--red)] grid place-items-center">
+                  <Users className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-lg text-[var(--ink)]">প্রাইভেট স্টুডেন্ট কমিউনিটি</h3>
+                  <p className="text-sm text-[var(--mute)] mt-1">
+                    মেন্টর ও অন্যান্য উদ্যোক্তা শিক্ষার্থীদের সাথে আলোচনা এবং সাপ্তাহিক আপডেট পেতে গ্রুপে যুক্ত হোন।
+                  </p>
+                </div>
+                {/^https?:\/\//.test(site.comm || '') ? (
+                  <a
+                    href={site.comm}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white text-xs font-semibold"
+                  >
+                    <span>কমিউনিটিতে যোগ দিন</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                ) : (
+                  <div className="text-xs text-[var(--mute)]">কমিউনিটি লিংক শীঘ্রই যুক্ত করা হবে।</div>
+                )}
+              </div>
+            </div>
+
+            {site.faq.length > 0 && (
+              <div className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-6 space-y-3">
+                <h3 className="font-bold text-lg text-[var(--ink)]">সাধারণ প্রশ্ন ও সমাধান</h3>
+                <div className="divide-y divide-[var(--line)]">
+                  {site.faq.map((item, idx) => {
+                    const isOpen = openFaqIdx === idx;
+                    return (
+                      <div key={idx} className="py-3 first:pt-1 last:pb-1">
+                        <button
+                          type="button"
+                          onClick={() => setOpenFaqIdx(isOpen ? null : idx)}
+                          className="w-full flex items-center justify-between gap-3 text-left font-semibold text-sm text-[var(--ink)] cursor-pointer"
+                        >
+                          <span>{item.q}</span>
+                          <ChevronDown
+                            className={`w-4 h-4 text-[var(--mute)] shrink-0 transition-transform ${
+                              isOpen ? 'rotate-180 text-[var(--red)]' : ''
+                            }`}
+                          />
+                        </button>
+                        {isOpen && <p className="mt-2 text-sm text-[var(--mute)] leading-relaxed">{item.a}</p>}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB 8: PROFILE SETTINGS */}
+        {tab === 'profile' && <ProfileSettingsPanel />}
+      </div>
 
       {/* Printable Receipt Modal */}
       {receiptOrder && (
@@ -752,30 +1755,30 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ initialTab =
             </button>
             <div className="border-b border-[var(--line)] pb-3">
               <div className="text-xs font-bold uppercase tracking-wider text-[var(--red)]">Payment Receipt</div>
-              <h3 className="text-xl font-bold mt-1">{site.sn} Academy</h3>
+              <h3 className="text-xl font-bold mt-1 text-[var(--ink)]">{brandBase} Academy</h3>
             </div>
             <div className="space-y-2 text-sm tabular-nums">
               <div className="flex justify-between">
                 <span className="text-[var(--mute)]">Order ID</span>
-                <span className="font-mono-num font-semibold">{receiptOrder.id}</span>
+                <span className="font-mono-num font-semibold text-[var(--ink)]">{receiptOrder.id}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-[var(--mute)]">Student</span>
-                <span className="font-medium">{receiptOrder.userName}</span>
+                <span className="font-medium text-[var(--ink)]">{receiptOrder.userName}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-[var(--mute)]">Program</span>
-                <span className="font-medium text-right max-w-[200px]">{receiptOrder.itemTitle}</span>
+                <span className="font-medium text-right max-w-[200px] text-[var(--ink)]">{receiptOrder.itemTitle}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-[var(--mute)]">Method</span>
-                <span>{receiptOrder.method}</span>
+                <span className="text-[var(--ink)]">{receiptOrder.method}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-[var(--mute)]">TrxID</span>
-                <span className="font-mono-num">{receiptOrder.trxId || receiptOrder.id}</span>
+                <span className="font-mono-num text-[var(--ink)]">{receiptOrder.trxId || receiptOrder.id}</span>
               </div>
-              <div className="flex justify-between pt-2 border-t border-[var(--line)] font-bold text-base">
+              <div className="flex justify-between pt-2 border-t border-[var(--line)] font-bold text-base text-[var(--ink)]">
                 <span>Total</span>
                 <span className="text-[var(--red)]">{formatPrice(receiptOrder.amount)}</span>
               </div>
@@ -787,6 +1790,76 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ initialTab =
                 className="px-4 py-2 rounded-lg bg-[var(--red)] text-white text-xs font-semibold cursor-pointer"
               >
                 Print Receipt
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Printable Certificate Modal */}
+      {certificateProd && (
+        <div
+          className="fixed inset-0 z-50 bg-black/65 grid place-items-center p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setCertificateProd(null);
+          }}
+        >
+          <div className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-6 sm:p-8 max-w-xl w-full relative space-y-6">
+            <button
+              type="button"
+              onClick={() => setCertificateProd(null)}
+              aria-label="Close"
+              className="absolute right-4 top-4 text-[var(--mute)] hover:text-[var(--ink)] cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="border-2 border-[var(--red)]/30 rounded-xl p-6 sm:p-8 text-center space-y-4 bg-[var(--bg)]">
+              <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-[var(--soft)] text-[var(--red)]">
+                <Award className="w-6 h-6" />
+              </div>
+              <div className="text-xs font-extrabold uppercase tracking-[0.2em] text-[var(--red)]">
+                Certificate of Completion
+              </div>
+              <div className="text-sm text-[var(--mute)]">This certifies that</div>
+              <div className="font-display text-2xl sm:text-3xl font-extrabold text-[var(--ink)]">
+                {headerDisplayName}
+              </div>
+              <div className="text-sm text-[var(--mute)]">has successfully completed all modules of</div>
+              <div className="font-bold text-lg sm:text-xl text-[var(--ink)]">{certificateProd.title}</div>
+
+              <div className="pt-4 mt-4 border-t border-[var(--line)] grid grid-cols-3 gap-2 text-xs text-[var(--mute)]">
+                <div>
+                  <div className="font-semibold text-[var(--ink)]">{brandBase} Academy</div>
+                  <div>Issued By</div>
+                </div>
+                <div>
+                  <div className="font-semibold text-[var(--ink)]">{certificateProd.who}</div>
+                  <div>Instructor</div>
+                </div>
+                <div>
+                  <div className="font-mono-num font-semibold text-[var(--ink)]">
+                    LB-{user.uid.slice(0, 4).toUpperCase()}-{certificateProd.id}
+                  </div>
+                  <div>Credential ID</div>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setCertificateProd(null)}
+                className="px-4 py-2 rounded-lg border border-[var(--line)] text-xs font-semibold text-[var(--ink)] cursor-pointer"
+              >
+                বন্ধ করুন
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="px-4 py-2 rounded-lg bg-[var(--red)] hover:bg-[var(--red-d)] text-white text-xs font-semibold cursor-pointer"
+              >
+                Print / Save PDF
               </button>
             </div>
           </div>

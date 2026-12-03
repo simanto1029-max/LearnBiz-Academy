@@ -81,9 +81,12 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
           এই বিভাগে কোনো প্রোগ্রাম পাওয়া যায়নি।
         </div>
       ) : (
-        <StaggerGrid className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        <StaggerGrid className="flex flex-wrap justify-center gap-6">
           {items.map((item) => (
-            <StaggerItem key={item.id}>
+            <StaggerItem
+              key={item.id}
+              className="w-full sm:w-[calc(50%-12px)] lg:w-[calc(33.333%-16px)] max-w-[420px]"
+            >
               <ProductCard product={item} />
             </StaggerItem>
           ))}

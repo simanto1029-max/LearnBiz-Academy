@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Search, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { FOUNDER_PORTRAIT_IMG } from '../data/defaults';
 import { ProductType } from '../types';
@@ -13,19 +13,14 @@ import { ReviewSection } from './ReviewSection';
 export const HomePage: React.FC = () => {
   const { site, products, navigate, showToast } = useApp();
   const [activeTab, setActiveTab] = useState<'all' | ProductType>('all');
-  const [searchQuery, setSearchQuery] = useState('');
   const [videoModalOpen, setVideoModalOpen] = useState(false);
 
   const publishedProducts = useMemo(() => products.filter((p) => p.published), [products]);
 
   const filteredProducts = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return publishedProducts.filter((p) => {
-      if (activeTab !== 'all' && p.type !== activeTab) return false;
-      if (q && !`${p.title} ${p.desc} ${p.who}`.toLowerCase().includes(q)) return false;
-      return true;
-    });
-  }, [publishedProducts, activeTab, searchQuery]);
+    if (activeTab === 'all') return publishedProducts;
+    return publishedProducts.filter((p) => p.type === activeTab);
+  }, [publishedProducts, activeTab]);
 
   const courseCount = publishedProducts.filter((p) => p.type === 'course' || p.type === 'master').length;
   const resourceCount = publishedProducts.length - courseCount;
@@ -49,7 +44,7 @@ export const HomePage: React.FC = () => {
 
   return (
     <div>
-      {/* Cloudhub-Inspired Hero Section */}
+      {/* Hero Section */}
       <HeroSection
         courseCount={courseCount}
         resourceCount={resourceCount}
@@ -57,8 +52,8 @@ export const HomePage: React.FC = () => {
         onOpenVideo={handleOpenVideo}
       />
 
-      {/* Programs Catalog */}
-      <section id="programs" className="py-12 md:py-16">
+      {/* Programs Catalog (No Search, Single-Line Centered Filter Tabs, Centered Cards) */}
+      <section id="programs" className="py-10 md:py-14">
         <div className="max-w-[1360px] mx-auto px-4 md:px-7">
           <Reveal>
             <div className="text-center mb-6 sm:mb-7 space-y-2">
@@ -71,10 +66,10 @@ export const HomePage: React.FC = () => {
             </div>
           </Reveal>
 
+          {/* Centered Single-Line Filter Tabs (PC + Mobile) */}
           <Reveal delay={0.05}>
-            <div className="flex flex-col md:flex-row items-center justify-between gap-4 mb-8">
-              {/* Animated Segmented Filter Tabs */}
-              <div className="flex flex-wrap justify-center gap-1 p-1.5 bg-[var(--card)] border border-[var(--line)] rounded-2xl sm:rounded-full max-w-full shadow-xs">
+            <div className="flex justify-center mb-8 sm:mb-10">
+              <div className="inline-flex flex-nowrap items-center justify-center gap-0.5 sm:gap-1 p-1 sm:p-1.5 bg-[var(--card)] border border-[var(--line)] rounded-full max-w-full overflow-x-auto">
                 {tabs.map((t) => {
                   const active = activeTab === t.key;
                   return (
@@ -83,7 +78,7 @@ export const HomePage: React.FC = () => {
                       type="button"
                       onClick={() => setActiveTab(t.key)}
                       aria-pressed={active}
-                      className={`relative px-3.5 sm:px-4 py-1.5 rounded-xl sm:rounded-full text-xs sm:text-sm font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                      className={`relative px-2.5 sm:px-4 py-1.5 rounded-full text-[11px] sm:text-sm font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                         active ? 'text-white' : 'text-[var(--ink)] hover:text-[var(--red)]'
                       }`}
                     >
@@ -91,7 +86,7 @@ export const HomePage: React.FC = () => {
                         <motion.span
                           layoutId="home-catalog-tab"
                           transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-                          className="absolute inset-0 rounded-xl sm:rounded-full bg-[var(--red)] shadow-sm"
+                          className="absolute inset-0 rounded-full bg-[var(--red)]"
                         />
                       )}
                       <span className="relative z-10">{t.label}</span>
@@ -99,30 +94,20 @@ export const HomePage: React.FC = () => {
                   );
                 })}
               </div>
-
-              {/* Quick Inline Search */}
-              <div className="relative w-full md:w-[300px]">
-                <Search className="w-4 h-4 text-[var(--mute)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="কোর্স বা eBook খুঁজুন..."
-                  aria-label="Search programs"
-                  className="w-full pl-10 pr-4 py-2.5 rounded-full border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] text-sm focus:outline-none focus:border-[var(--red)] transition-colors"
-                />
-              </div>
             </div>
           </Reveal>
 
           {filteredProducts.length === 0 ? (
-            <div className="p-10 rounded-2xl border border-dashed border-[var(--line)] bg-[var(--card)] text-center text-[var(--mute)]">
+            <div className="p-10 rounded-2xl border border-dashed border-[var(--line)] text-center text-[var(--mute)] max-w-xl mx-auto">
               এই বিভাগে কোনো প্রোগ্রাম পাওয়া যায়নি।
             </div>
           ) : (
-            <StaggerGrid key={activeTab} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            <StaggerGrid key={activeTab} className="flex flex-wrap justify-center gap-6">
               {filteredProducts.map((item) => (
-                <StaggerItem key={item.id}>
+                <StaggerItem
+                  key={item.id}
+                  className="w-full sm:w-[calc(50%-12px)] lg:w-[calc(33.333%-16px)] max-w-[420px]"
+                >
                   <ProductCard product={item} />
                 </StaggerItem>
               ))}
@@ -131,19 +116,19 @@ export const HomePage: React.FC = () => {
         </div>
       </section>
 
-      {/* Founder Section */}
+      {/* Seamless Borderless Founder Section */}
       <section id="founder" className="py-12 md:py-16">
-        <Reveal className="max-w-[1360px] mx-auto px-4 md:px-7 grid grid-cols-1 md:grid-cols-[1.2fr_0.8fr] gap-8 items-stretch">
-          <div className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-7 md:p-10 flex flex-col justify-center space-y-4">
+        <Reveal className="max-w-[1200px] mx-auto px-4 md:px-7 grid grid-cols-1 md:grid-cols-[1.15fr_0.85fr] gap-8 lg:gap-12 items-center">
+          <div className="space-y-4">
             <span className="text-xs font-bold tracking-wider text-[var(--red)]">প্রতিষ্ঠাতার বার্তা</span>
             <h2 className="text-2xl md:text-4xl font-bold text-[var(--ink)]">প্রতিষ্ঠাতার কথা</h2>
-            <blockquote className="text-base md:text-lg text-[var(--mute)] leading-relaxed pt-2">
+            <blockquote className="text-base md:text-lg text-[var(--mute)] leading-relaxed pt-1">
               “{site.fm}”
             </blockquote>
             <div className="pt-2 font-semibold text-[var(--ink)]">{site.fn}</div>
           </div>
 
-          <div className="group rounded-2xl overflow-hidden border border-[var(--line)] bg-[var(--card)] aspect-[4/5] max-h-[460px] w-full">
+          <div className="group rounded-2xl overflow-hidden aspect-[4/5] max-h-[440px] w-full max-w-[380px] mx-auto md:ml-auto">
             <img
               src={site.fimg || FOUNDER_PORTRAIT_IMG}
               alt={site.fn}
@@ -154,14 +139,14 @@ export const HomePage: React.FC = () => {
         </Reveal>
       </section>
 
-      {/* Reviews Carousel */}
-      <Reveal>
-        <ReviewSection />
-      </Reveal>
-
-      {/* FAQ Section */}
+      {/* FAQ Section FIRST */}
       <Reveal>
         <PremiumFAQ items={site.faq} />
+      </Reveal>
+
+      {/* Reviews Carousel AFTER FAQ */}
+      <Reveal>
+        <ReviewSection />
       </Reveal>
 
       {/* How-To Video Modal */}

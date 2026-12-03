@@ -29,7 +29,7 @@ const LEGAL_COPY: Record<LegalKey, { title: string; body: string[] }> = {
 };
 
 export const Footer: React.FC = () => {
-  const { route, site, navigate, isAdmin } = useApp();
+  const { user, route, site, navigate, isAdmin } = useApp();
   const rootRef = useRef<HTMLElement | null>(null);
   const boxRef = useRef<HTMLDivElement | null>(null);
   const [inView, setInView] = useState(false);
@@ -54,7 +54,7 @@ export const Footer: React.FC = () => {
     setInView(true);
   }, [route.name]);
 
-  if (route.name === 'admin') return null;
+  if (route.name === 'admin' || (route.name === 'dashboard' && user)) return null;
 
   const brandName = site.sn || 'LearnBiz';
   const wordmark = `${brandName} Academy`;
@@ -77,7 +77,7 @@ export const Footer: React.FC = () => {
       <footer
         id="contact"
         ref={rootRef}
-        className={`relative overflow-hidden isolate bg-[var(--card)] pt-12 md:pt-16 px-4 sm:px-7 md:px-10 pb-6 mt-12 border-t border-[var(--line)] ${
+        className={`relative overflow-hidden isolate bg-transparent pt-12 md:pt-16 px-4 sm:px-7 md:px-10 pb-6 mt-8 ${
           inView ? 'lb-footer-in' : ''
         }`}
       >
@@ -115,11 +115,11 @@ export const Footer: React.FC = () => {
         />
 
         <div className="max-w-[1260px] mx-auto">
-          {/* Frosted Glass Container */}
+          {/* Seamless Footer Container */}
           <div
             ref={boxRef}
             onPointerMove={handlePointerMove}
-            className="relative rounded-[28px] md:rounded-[34px] bg-[var(--bg)]/85 dark:bg-[var(--bg)]/90 border border-[var(--red)]/15 shadow-[0_40px_90px_-56px_rgba(255,59,0,0.42)] backdrop-blur-md px-5 sm:px-9 md:px-12 pt-7 sm:pt-10 md:pt-12 pb-0 overflow-hidden"
+            className="relative px-2 sm:px-6 md:px-8 pt-6 sm:pt-8 md:pt-10 pb-0 overflow-hidden"
           >
             {/* Interactive cursor spotlight */}
             <div

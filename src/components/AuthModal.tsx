@@ -26,7 +26,7 @@ export const AuthModal: React.FC = () => {
     sendForgotPasswordEmail,
   } = useApp();
 
-  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [mode, setMode] = useState<'login' | 'register'>('register');
   const [busy, setBusy] = useState(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -38,6 +38,7 @@ export const AuthModal: React.FC = () => {
 
   useEffect(() => {
     if (authPromptOpen) {
+      setMode('register');
       clearAuthError();
       setLocalError(null);
       setResetSentMsg(null);

@@ -2,19 +2,24 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowRight,
+  BookOpen,
   ChevronDown,
+  Clock,
   Download,
   FileText,
   Lock,
+  Minus,
   Play,
   PlayCircle,
+  Plus,
   ShieldCheck,
+  Star,
+  Users,
   X,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { CourseLesson } from '../types';
 import { PREMIUM_EASE, Reveal, StaggerGrid, StaggerItem } from './MotionPrimitives';
-import { PremiumFAQ } from './PremiumFAQ';
 import { ProductCard } from './ProductCard';
 import { ReviewSection } from './ReviewSection';
 import { VideoPlayer } from './VideoPlayer';
@@ -34,6 +39,7 @@ function formatDuration(mins: number): string {
 export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
   const {
     products,
+    reviews,
     site,
     user,
     navigate,
@@ -49,13 +55,28 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
   const product = useMemo(() => products.find((p) => p.id === id), [products, id]);
   const [previewLesson, setPreviewLesson] = useState<CourseLesson | null>(null);
   const [imgError, setImgError] = useState(false);
-  const [openModuleIdx, setOpenModuleIdx] = useState<number | null>(0);
+  const [expandedModules, setExpandedModules] = useState<number[]>([]);
+  const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
 
   useEffect(() => {
     setImgError(false);
     setPreviewLesson(null);
-    setOpenModuleIdx(0);
+    setExpandedModules([]);
+    setOpenFaqIdx(0);
   }, [id]);
+
+  // Compute product review stats before early return to keep hook order fixed
+  const { ratingAvg, ratingCount } = useMemo(() => {
+    const approved = reviews.filter((r) => r.status === 'approved');
+    const itemRevs = approved.filter((r) => r.itemId === id);
+    const source = itemRevs.length > 0 ? itemRevs : approved;
+    if (source.length === 0) return { ratingAvg: '5.0', ratingCount: 1 };
+    const sum = source.reduce((acc, r) => acc + (Number(r.rating) || 5), 0);
+    return {
+      ratingAvg: (sum / source.length).toFixed(1),
+      ratingCount: itemRevs.length > 0 ? itemRevs.length : approved.length,
+    };
+  }, [reviews, id]);
 
   if (!product) {
     return (
@@ -104,6 +125,28 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
 
   const faqItems = product.faq && product.faq.length > 0 ? product.faq : site.faq.slice(0, 4);
 
+  const parsedBadges = (product.badges || '')
+    .split(',')
+    .map((b) => b.trim().toUpperCase())
+    .filter(Boolean);
+  const fallbackPrimary =
+    product.type === 'ebook'
+      ? 'EBOOK EDITION'
+      : product.type === 'template'
+        ? 'PRO TEMPLATES'
+        : product.type === 'master'
+          ? 'MASTERCLASS'
+          : 'FULL COURSE';
+  const fallbackSecondary =
+    product.type === 'ebook' ? 'PDF DOWNLOAD' : product.type === 'template' ? 'ZIP BUNDLE' : 'RECORDED';
+
+  const primaryBadge = parsedBadges[0] || fallbackPrimary;
+  const secondaryBadge = parsedBadges[1] || fallbackSecondary;
+
+  const toggleModule = (idx: number) => {
+    setExpandedModules((prev) => (prev.includes(idx) ? prev.filter((i) => i !== idx) : [...prev, idx]));
+  };
+
   const handleEnrollClick = () => {
     if (userEnrollment) {
       navigate(`#dashboard?play=${product.id}`);
@@ -133,13 +176,64 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
 
   return (
     <div>
-      {/* Main PDP Grid: Mobile stacks Title+Cover -> Curriculum -> Price Card -> FAQ; Desktop splits Left (Cover/Curriculum/FAQ) | Right Sticky (Price Card) */}
+      {/* Main PDP Grid: Mobile stacks Title+Cover -> Curriculum -> Price Card -> Normal FAQ; Desktop splits Left (Cover/Curriculum/FAQ) | Right Sticky (Price Card) */}
       <div className="max-w-[1360px] mx-auto px-4 md:px-7 py-6 sm:py-8 md:py-10 grid grid-cols-1 lg:grid-cols-[1fr_390px] gap-7 lg:gap-9 items-start">
-        {/* 1. Hero Title + Showcase Cover */}
+        {/* 1. Hero Header + Showcase Cover */}
         <div className="space-y-4 min-w-0 lg:col-start-1 lg:row-start-1">
-          <h1 className="text-2xl sm:text-3xl md:text-[38px] font-bold text-[var(--ink)] leading-[1.2] tracking-tight text-balance">
-            {product.title}
-          </h1>
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#161922] dark:bg-white text-white dark:text-[#111216] text-[10px] font-extrabold tracking-[0.06em] uppercase">
+                {primaryBadge}
+              </span>
+              <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#eef2ff] dark:bg-indigo-950/70 text-[#4338ca] dark:text-indigo-300 text-[10px] font-extrabold tracking-[0.06em] uppercase">
+                {secondaryBadge}
+              </span>
+            </div>
+
+            <h1 className="text-2xl sm:text-3xl md:text-[38px] font-extrabold text-[var(--ink)] leading-[1.2] tracking-tight text-balance">
+              {product.title}
+            </h1>
+
+            {product.desc && (
+              <p className="text-sm sm:text-base text-[var(--mute)] leading-relaxed max-w-3xl">
+                {product.desc}
+              </p>
+            )}
+
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs sm:text-[13px] text-[var(--mute)] tabular-nums pt-0.5">
+              <span className="inline-flex items-center gap-1 font-semibold text-[var(--ink)]">
+                <Star className="w-4 h-4 text-amber-400 fill-amber-400 shrink-0" />
+                <span>
+                  {ratingAvg} <span className="font-normal text-[var(--mute)]">({ratingCount})</span>
+                </span>
+              </span>
+
+              {(product.size || totalLessons > 0) && (
+                <span className="inline-flex items-center gap-1.5">
+                  {isCourse ? (
+                    <PlayCircle className="w-4 h-4 shrink-0 opacity-80" />
+                  ) : (
+                    <FileText className="w-4 h-4 shrink-0 opacity-80" />
+                  )}
+                  <span>{product.size || `${totalLessons}টি লেসন`}</span>
+                </span>
+              )}
+
+              {product.who && (
+                <span className="inline-flex items-center gap-1.5">
+                  <BookOpen className="w-4 h-4 shrink-0 opacity-80" />
+                  <span>by {product.who}</span>
+                </span>
+              )}
+
+              <span className="inline-flex items-center gap-1.5">
+                <Users className="w-4 h-4 shrink-0 opacity-80" />
+                <span>
+                  {enrolledCount}+ {product.type === 'ebook' ? 'Readers' : 'Students'}
+                </span>
+              </span>
+            </div>
+          </div>
 
           {/* High-Impact Media Frame */}
           <div className="relative rounded-2xl overflow-hidden border border-[var(--line)] aspect-video bg-neutral-900 shadow-sm group">
@@ -178,7 +272,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
           </div>
         </div>
 
-        {/* 2. Digital File Delivery & Course Curriculum */}
+        {/* 2. Digital File Delivery & Premium Course Curriculum Details */}
         {(!isCourse || (product.modules.length > 0 && isSectionOn('cur'))) && (
           <Reveal className="space-y-8 min-w-0 lg:col-start-1 lg:row-start-2">
             {/* Digital File Delivery Showcase for eBooks / Templates */}
@@ -212,47 +306,84 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
               </div>
             )}
 
-            {/* Neat & Smooth Animated Course Curriculum */}
+            {/* Clean Screenshot-Matched Course Curriculum (All Collapsed Initially, Centered Title Only) */}
             {product.modules.length > 0 && isSectionOn('cur') && (
-              <div className="space-y-4">
-                <h2 className="text-xl sm:text-2xl font-bold text-[var(--ink)]">
-                  কোর্স <span className="text-[var(--red)]">কারিকুলাম</span>
+              <div className="space-y-5">
+                <h2 className="text-2xl sm:text-3xl font-extrabold text-center text-[var(--ink)]">
+                  কোর্স কারিকুলাম
                 </h2>
 
-                <div className="bg-[var(--card)] border border-[var(--line)] rounded-2xl divide-y divide-[var(--line)] overflow-hidden">
+                <div className="space-y-3">
                   {product.modules.map((mod, mIdx) => {
-                    const isOpen = openModuleIdx === mIdx;
+                    const isOpen = expandedModules.includes(mIdx);
+                    const modMinutes = mod.lessons.reduce((acc, l) => acc + (Number(l.duration) || 0), 0);
+                    const badgePalette =
+                      mIdx % 3 === 0
+                        ? 'bg-blue-50 text-blue-600 border-blue-200/80 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800/60'
+                        : mIdx % 3 === 1
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200/80 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/60'
+                          : 'bg-sky-50 text-sky-700 border-sky-200/80 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800/60';
+
                     return (
-                      <div key={mIdx}>
+                      <div
+                        key={mIdx}
+                        className={`rounded-2xl border bg-[var(--card)] overflow-hidden transition-all duration-200 ${
+                          isOpen
+                            ? 'border-[var(--red)]/40 shadow-[0_14px_32px_-20px_rgba(255,59,0,0.18)]'
+                            : 'border-[var(--line)] hover:border-[var(--red)]/30 shadow-[0_4px_14px_-10px_rgba(15,23,42,0.08)]'
+                        }`}
+                      >
                         <button
                           type="button"
-                          onClick={() => setOpenModuleIdx(isOpen ? null : mIdx)}
+                          onClick={() => toggleModule(mIdx)}
                           aria-expanded={isOpen}
-                          className="w-full flex items-center justify-between gap-3 px-4 sm:px-6 py-4 cursor-pointer text-left hover:bg-[var(--bg)]/70 transition-colors"
+                          className="w-full flex items-center justify-between gap-3 px-4 sm:px-5 py-4 cursor-pointer text-left hover:bg-[var(--bg)]/45 transition-colors"
                         >
-                          <div className="flex items-center gap-3.5 min-w-0">
+                          <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
                             <span
-                              className={`w-8 h-8 rounded-lg grid place-items-center font-display font-bold text-xs shrink-0 tabular-nums transition-colors ${
-                                isOpen ? 'bg-[var(--red)] text-white' : 'bg-[var(--soft)] text-[var(--red)]'
+                              className={`w-11 h-11 rounded-xl grid place-items-center font-display font-extrabold text-sm shrink-0 tabular-nums transition-colors ${
+                                isOpen
+                                  ? 'bg-[var(--red)] text-white shadow-[0_8px_18px_-6px_rgba(255,59,0,0.5)]'
+                                  : 'bg-[#fff0ed] dark:bg-[var(--soft)] text-[var(--red)]'
                               }`}
                             >
                               {String(mIdx + 1).padStart(2, '0')}
                             </span>
-                            <span className="font-semibold text-[15px] sm:text-base text-[var(--ink)] leading-snug">
-                              {mod.title}
-                            </span>
+
+                            <div className="min-w-0 space-y-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-bold text-[15px] sm:text-base text-[var(--ink)] leading-snug">
+                                  {mod.title}
+                                </span>
+                                {mod.badge && (
+                                  <span
+                                    className={`inline-flex items-center px-2.5 py-0.5 rounded-full border text-[10px] font-extrabold uppercase tracking-wider leading-none ${badgePalette}`}
+                                  >
+                                    {mod.badge}
+                                  </span>
+                                )}
+                              </div>
+
+                              <div className="flex items-center gap-3.5 text-xs text-[var(--mute)] tabular-nums">
+                                <span className="inline-flex items-center gap-1">
+                                  <PlayCircle className="w-3.5 h-3.5 opacity-80 shrink-0" />
+                                  <span>{mod.lessons.length} lessons</span>
+                                </span>
+                                {modMinutes > 0 && (
+                                  <span className="inline-flex items-center gap-1">
+                                    <Clock className="w-3.5 h-3.5 opacity-80 shrink-0" />
+                                    <span>{formatDuration(modMinutes)}</span>
+                                  </span>
+                                )}
+                              </div>
+                            </div>
                           </div>
 
-                          <div className="flex items-center gap-3 shrink-0">
-                            <span className="hidden sm:inline text-xs text-[var(--mute)] tabular-nums">
-                              {mod.lessons.length}টি লেসন
-                            </span>
-                            <ChevronDown
-                              className={`w-4 h-4 text-[var(--mute)] transition-transform duration-200 ${
-                                isOpen ? 'rotate-180 text-[var(--red)]' : ''
-                              }`}
-                            />
-                          </div>
+                          <ChevronDown
+                            className={`w-4 h-4 shrink-0 transition-transform duration-200 ${
+                              isOpen ? 'rotate-180 text-[var(--red)]' : 'text-[var(--mute)]'
+                            }`}
+                          />
                         </button>
 
                         <AnimatePresence initial={false}>
@@ -261,7 +392,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
                               initial={{ opacity: 0, height: 0 }}
                               animate={{ opacity: 1, height: 'auto' }}
                               exit={{ opacity: 0, height: 0 }}
-                              transition={{ duration: 0.25, ease: PREMIUM_EASE }}
+                              transition={{ duration: 0.24, ease: PREMIUM_EASE }}
                               className="overflow-hidden"
                             >
                               <ul className="border-t border-[var(--line)] bg-[var(--bg)]/40 divide-y divide-[var(--line)]">
@@ -270,25 +401,43 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
                                   return (
                                     <li
                                       key={lesson.id || lIdx}
-                                      className="px-4 sm:px-6 py-3 sm:py-3.5 flex items-center justify-between gap-3 text-sm"
+                                      className="px-4 sm:px-6 py-3.5 sm:py-4 flex items-start sm:items-center justify-between gap-3.5 hover:bg-[var(--card)]/70 transition-colors"
                                     >
-                                      <div className="flex items-start sm:items-center gap-3 min-w-0">
+                                      <div className="flex items-start gap-3 min-w-0">
                                         <span
-                                          className={`mt-0.5 sm:mt-0 w-6 h-6 rounded-full grid place-items-center shrink-0 ${
+                                          className={`mt-0.5 w-8 h-8 rounded-full grid place-items-center shrink-0 ${
                                             canPlay
                                               ? 'bg-[var(--soft)] text-[var(--red)]'
                                               : 'bg-[var(--card)] border border-[var(--line)] text-[var(--mute)]'
                                           }`}
                                         >
-                                          {canPlay ? <Play className="w-3 h-3 fill-current" /> : <Lock className="w-3 h-3" />}
+                                          {canPlay ? <Play className="w-3.5 h-3.5 fill-current ml-0.5" /> : <Lock className="w-3.5 h-3.5" />}
                                         </span>
-                                        <span className="text-[var(--ink)] leading-snug break-words">{lesson.title}</span>
+
+                                        <div className="min-w-0 space-y-1">
+                                          <div className="flex items-center flex-wrap gap-2">
+                                            <span className="font-semibold text-sm sm:text-[15px] text-[var(--ink)] leading-snug break-words">
+                                              {mIdx + 1}.{lIdx + 1} — {lesson.title}
+                                            </span>
+                                            {!userEnrollment && canPlay && (
+                                              <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
+                                                Free Preview
+                                              </span>
+                                            )}
+                                          </div>
+                                          {lesson.summary && (
+                                            <p className="text-xs sm:text-[13px] text-[var(--mute)] leading-relaxed">
+                                              {lesson.summary}
+                                            </p>
+                                          )}
+                                        </div>
                                       </div>
 
-                                      <div className="flex items-center gap-3 shrink-0 tabular-nums">
+                                      <div className="flex items-center gap-2.5 shrink-0 tabular-nums pt-0.5 sm:pt-0">
                                         {lesson.duration > 0 && (
-                                          <span className="hidden xs:inline sm:inline text-xs text-[var(--mute)]">
-                                            {formatDuration(lesson.duration)}
+                                          <span className="hidden sm:inline-flex items-center gap-1 text-xs text-[var(--mute)]">
+                                            <Clock className="w-3.5 h-3.5 opacity-75" />
+                                            <span>{formatDuration(lesson.duration)}</span>
                                           </span>
                                         )}
                                         {canPlay && (
@@ -301,7 +450,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
                                                 setPreviewLesson(lesson);
                                               }
                                             }}
-                                            className="lb-press px-2.5 py-1 rounded-lg bg-[var(--soft)] text-xs font-semibold text-[var(--red)] hover:bg-[var(--red)] hover:text-white transition-colors cursor-pointer whitespace-nowrap"
+                                            className="lb-press px-3 py-1.5 rounded-lg bg-[var(--soft)] text-xs font-bold text-[var(--red)] hover:bg-[var(--red)] hover:text-white transition-colors cursor-pointer whitespace-nowrap"
                                           >
                                             {userEnrollment ? 'দেখুন' : 'প্রিভিউ'}
                                           </button>
@@ -323,7 +472,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
           </Reveal>
         )}
 
-        {/* 3. Sticky Checkout Card */}
+        {/* 3. Sticky Checkout Card (Appears right below Curriculum on Mobile) */}
         <aside className="lg:col-start-2 lg:row-start-1 lg:row-span-3 lg:sticky lg:top-24">
           <div className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-5 sm:p-6 space-y-5 shadow-[0_18px_40px_-24px_rgba(15,23,42,0.18)]">
             {/* Spec Rows at Top */}
@@ -388,14 +537,76 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
           </div>
         </aside>
 
-        {/* 4. Centered Premium FAQ */}
+        {/* 4. Premium Product FAQ (Centered "FAQ" Heading Only) */}
         {faqItems.length > 0 && isSectionOn('faq') && (
-          <Reveal className="min-w-0 lg:col-start-1">
-            <PremiumFAQ
-              items={faqItems}
-              compact
-              subtitle="এই প্রোগ্রাম ও এনরোলমেন্ট সংক্রান্ত সাধারণ প্রশ্নের উত্তর"
-            />
+          <Reveal className="min-w-0 lg:col-start-1 lg:row-start-3 space-y-5 pt-2">
+            <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-center text-[var(--ink)]">
+              FAQ
+            </h2>
+
+            <div className="space-y-3">
+              {faqItems.map((item, idx) => {
+                const isOpen = openFaqIdx === idx;
+                return (
+                  <div
+                    key={idx}
+                    className={`rounded-2xl border transition-all duration-200 ${
+                      isOpen
+                        ? 'bg-[var(--card)] border-[var(--red)]/40 shadow-[0_16px_36px_-22px_rgba(255,59,0,0.22)]'
+                        : 'bg-[var(--card)] border-[var(--line)] hover:border-[var(--red)]/30 shadow-[0_4px_14px_-10px_rgba(15,23,42,0.06)]'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setOpenFaqIdx(isOpen ? null : idx)}
+                      aria-expanded={isOpen}
+                      className="w-full px-4 py-3.5 sm:px-5 sm:py-4 flex items-center justify-between gap-3 sm:gap-4 text-left cursor-pointer active:scale-[0.995] transition-transform"
+                    >
+                      <div className="flex items-center gap-3 sm:gap-3.5 min-w-0">
+                        <span
+                          className={`w-9 h-9 rounded-xl grid place-items-center font-display font-bold text-xs shrink-0 tabular-nums transition-colors duration-200 ${
+                            isOpen
+                              ? 'bg-gradient-to-br from-[var(--red)] to-[#ff5c1a] text-white shadow-[0_8px_18px_-6px_rgba(255,59,0,0.5)]'
+                              : 'bg-[var(--soft)] text-[var(--red)]'
+                          }`}
+                        >
+                          {String(idx + 1).padStart(2, '0')}
+                        </span>
+                        <span className="font-semibold text-[15px] md:text-base text-[var(--ink)] leading-snug">
+                          {item.q}
+                        </span>
+                      </div>
+
+                      <span
+                        className={`w-8 h-8 rounded-lg border grid place-items-center shrink-0 transition-all duration-200 ${
+                          isOpen
+                            ? 'border-[var(--red)] bg-[var(--soft)] text-[var(--red)] rotate-180'
+                            : 'border-[var(--line)] text-[var(--mute)]'
+                        }`}
+                      >
+                        {isOpen ? <Minus className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+                      </span>
+                    </button>
+
+                    <AnimatePresence initial={false}>
+                      {isOpen && (
+                        <motion.div
+                          initial={{ opacity: 0, height: 0 }}
+                          animate={{ opacity: 1, height: 'auto' }}
+                          exit={{ opacity: 0, height: 0 }}
+                          transition={{ duration: 0.25, ease: PREMIUM_EASE }}
+                          className="overflow-hidden"
+                        >
+                          <div className="px-4 pb-4 sm:px-5 sm:pb-5 sm:pl-[68px] text-sm text-[var(--mute)] leading-relaxed">
+                            {item.a}
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                );
+              })}
+            </div>
           </Reveal>
         )}
       </div>
@@ -416,9 +627,12 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
                 সম্পর্কিত <span className="text-[var(--red)]">প্রোগ্রাম</span>
               </h2>
             </Reveal>
-            <StaggerGrid className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            <StaggerGrid className="flex flex-wrap justify-center gap-6">
               {related.map((r) => (
-                <StaggerItem key={r.id}>
+                <StaggerItem
+                  key={r.id}
+                  className="w-full sm:w-[calc(50%-12px)] lg:w-[calc(33.333%-16px)] max-w-[420px]"
+                >
                   <ProductCard product={r} />
                 </StaggerItem>
               ))}

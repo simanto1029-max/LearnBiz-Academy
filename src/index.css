@@ -2,11 +2,11 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --bg: #f8f9fb;
+  --bg: #ffffff;
   --card: #ffffff;
   --ink: #0f172a;
   --mute: #64748b;
-  --line: #e8eaef;
+  --line: #e6e8ee;
   --red: #ff3b00;
   --red-d: #e03300;
   --red-l: #ff6a2b;
