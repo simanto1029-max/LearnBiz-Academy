@@ -24,7 +24,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { CourseLesson } from '../types';
-import { getDigitalFileUrls } from '../utils/media';
+import { getDigitalFileUrls, triggerDigitalDownload } from '../utils/media';
 import { PREMIUM_EASE, Reveal, StaggerGrid, StaggerItem } from './MotionPrimitives';
 import { ProductCard } from './ProductCard';
 import { ReviewSection } from './ReviewSection';
@@ -141,33 +141,12 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
   const digitalUrls = getDigitalFileUrls(product.fileUrl);
 
   const handleDownloadFreeFile = (customUrl?: string, customName?: string) => {
-    const fileInfo = getDigitalFileUrls(customUrl || product.fileUrl);
-    if (fileInfo.downloadUrl) {
-      const a = document.createElement('a');
-      a.href = fileInfo.downloadUrl;
-      if (fileInfo.isDataUrl) {
-        a.download = customName || product.fileName || `${product.title}.pdf`;
-      } else {
-        a.target = '_blank';
-        a.rel = 'noopener noreferrer';
-      }
-      a.click();
-      showToast('ফাইল ডাউনলোড শুরু হয়েছে');
-      return;
-    }
-
-    const blob = new Blob(
-      [
-        `LearnBiz Academy Free Resource\nTitle: ${product.title}\nAuthor: ${product.who}\n\nSummary:\n${product.desc}\n\nKey Takeaways:\n${product.outcomes.map((o, idx) => `${idx + 1}. ${o}`).join('\n')}\n`,
-      ],
-      { type: 'text/plain;charset=utf-8' }
-    );
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${product.title.replace(/\s+/g, '-')}-Guide.txt`;
-    a.click();
-    URL.revokeObjectURL(url);
+    triggerDigitalDownload({
+      rawUrl: customUrl || product.fileUrl,
+      fileName: customName || product.fileName,
+      fallbackTitle: product.title,
+      fallbackContent: `LearnBiz Academy Free Resource\nTitle: ${product.title}\nAuthor: ${product.who}\n\nSummary:\n${product.desc}\n\nKey Takeaways:\n${product.outcomes.map((o, idx) => `${idx + 1}. ${o}`).join('\n')}\n`,
+    });
     showToast('ফাইল ডাউনলোড শুরু হয়েছে');
   };
 
@@ -455,7 +434,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
                                             </span>
                                             {!userEnrollment && canPlay && (
                                               <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
-                                                {isFree ? 'FREE' : 'Free Preview'}
+                                                {isFree ? 'Free' : 'Free Preview'}
                                               </span>
                                             )}
                                           </div>
@@ -550,18 +529,14 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
             {/* Price & Single CTA at Bottom */}
             <div className="pt-4 border-t border-[var(--line)]">
               <div className="flex items-baseline gap-2.5 flex-wrap tabular-nums">
-                <span
-                  className={`font-display font-bold text-3xl ${
-                    isFree ? 'text-emerald-600 dark:text-emerald-400 tracking-tight' : 'text-[var(--red)]'
-                  }`}
-                >
-                  {isFree ? 'FREE' : formatPrice(product.price)}
+                <span className="font-display font-bold text-3xl text-[var(--red)]">
+                  {isFree ? 'Free' : formatPrice(product.price)}
                 </span>
                 {product.oldPrice && product.oldPrice > product.price && (
                   <s className="text-base text-[var(--mute)]">{formatPrice(product.oldPrice)}</s>
                 )}
                 {isFree ? (
-                  <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400">
+                  <span className="text-xs font-bold text-[var(--red)]">
                     ১০০% ফ্রি অ্যাক্সেস
                   </span>
                 ) : (
@@ -814,8 +789,8 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
                   <FileText className="w-6 h-6" />
                 </div>
                 <div className="min-w-0">
-                  <span className="inline-block text-xs font-extrabold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-                    FREE RESOURCE ACCESS
+                  <span className="inline-block text-xs font-bold tracking-wide text-[var(--red)]">
+                    Free Resource Access
                   </span>
                   <h3 className="text-lg sm:text-xl font-bold text-[var(--ink)] mt-0.5">{product.title}</h3>
                   {product.fileName && (
@@ -845,14 +820,28 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
               )}
 
               <div className="flex flex-wrap items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => handleDownloadFreeFile()}
-                  className="lb-btn-shine inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white font-bold text-sm cursor-pointer"
-                >
-                  <Download className="w-4 h-4" />
-                  <span>ফাইল ডাউনলোড করুন ({product.size || 'PDF / ZIP'})</span>
-                </button>
+                {digitalUrls.downloadUrl && !digitalUrls.isDataUrl ? (
+                  <a
+                    href={digitalUrls.downloadUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    download={product.fileName || undefined}
+                    onClick={() => showToast('ফাইল ডাউনলোড শুরু হয়েছে')}
+                    className="lb-btn-shine inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white font-bold text-sm cursor-pointer"
+                  >
+                    <Download className="w-4 h-4" />
+                    <span>ফাইল ডাউনলোড করুন ({product.size || 'PDF / ZIP'})</span>
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => handleDownloadFreeFile()}
+                    className="lb-btn-shine inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white font-bold text-sm cursor-pointer"
+                  >
+                    <Download className="w-4 h-4" />
+                    <span>ফাইল ডাউনলোড করুন ({product.size || 'PDF / ZIP'})</span>
+                  </button>
+                )}
 
                 {digitalUrls.previewUrl && (
                   <button
@@ -910,8 +899,8 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
             >
               <div className="px-5 py-4 border-b border-[var(--line)] flex items-center justify-between gap-4">
                 <div className="min-w-0">
-                  <div className="text-xs font-extrabold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-                    FREE COURSE CLASSROOM
+                  <div className="text-xs font-bold tracking-wide text-[var(--red)]">
+                    Free Course Classroom
                   </div>
                   <h3 className="font-bold text-base sm:text-lg text-[var(--ink)] truncate">{product.title}</h3>
                 </div>
@@ -947,19 +936,46 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
                         )}
                       </div>
                       <div className="flex flex-wrap gap-2.5">
-                        {activeFreeLesson.resourceUrl && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleDownloadFreeFile(activeFreeLesson.resourceUrl, `${activeFreeLesson.title}.pdf`)
-                            }
+                        {activeFreeLesson.resourceUrl && (() => {
+                          const lessonUrls = getDigitalFileUrls(activeFreeLesson.resourceUrl);
+                          return lessonUrls.downloadUrl && !lessonUrls.isDataUrl ? (
+                            <a
+                              href={lessonUrls.downloadUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              download={`${activeFreeLesson.title}.pdf`}
+                              onClick={() => showToast('ফাইল ডাউনলোড শুরু হয়েছে')}
+                              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[var(--line)] hover:border-[var(--red)] text-xs font-semibold cursor-pointer"
+                            >
+                              <Download className="w-3.5 h-3.5 text-[var(--red)]" />
+                              <span>লেসন নোট / PDF ডাউনলোড</span>
+                            </a>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleDownloadFreeFile(activeFreeLesson.resourceUrl, `${activeFreeLesson.title}.pdf`)
+                              }
+                              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[var(--line)] hover:border-[var(--red)] text-xs font-semibold cursor-pointer"
+                            >
+                              <Download className="w-3.5 h-3.5 text-[var(--red)]" />
+                              <span>লেসন নোট / PDF ডাউনলোড</span>
+                            </button>
+                          );
+                        })()}
+                        {product.fileUrl && (digitalUrls.downloadUrl && !digitalUrls.isDataUrl ? (
+                          <a
+                            href={digitalUrls.downloadUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            download={product.fileName || undefined}
+                            onClick={() => showToast('ফাইল ডাউনলোড শুরু হয়েছে')}
                             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[var(--line)] hover:border-[var(--red)] text-xs font-semibold cursor-pointer"
                           >
                             <Download className="w-3.5 h-3.5 text-[var(--red)]" />
-                            <span>লেসন নোট / PDF ডাউনলোড</span>
-                          </button>
-                        )}
-                        {product.fileUrl && (
+                            <span>বোনাস রিসোর্স ডাউনলোড</span>
+                          </a>
+                        ) : (
                           <button
                             type="button"
                             onClick={() => handleDownloadFreeFile()}
@@ -968,7 +984,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
                             <Download className="w-3.5 h-3.5 text-[var(--red)]" />
                             <span>বোনাস রিসোর্স ডাউনলোড</span>
                           </button>
-                        )}
+                        ))}
                       </div>
                     </>
                   ) : (

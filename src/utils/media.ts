@@ -81,6 +81,40 @@ export function getDigitalFileUrls(rawUrl?: string): {
     };
   }
 
+  // Google Sheets
+  const sheetsMatch = url.match(/docs\.google\.com\/spreadsheets\/d\/([a-zA-Z0-9_-]+)/);
+  if (sheetsMatch?.[1]) {
+    const id = sheetsMatch[1];
+    return {
+      previewUrl: `https://docs.google.com/spreadsheets/d/${id}/preview`,
+      downloadUrl: `https://docs.google.com/spreadsheets/d/${id}/export?format=xlsx`,
+      isDataUrl: false,
+    };
+  }
+
+  // Google Docs
+  const docsMatch = url.match(/docs\.google\.com\/document\/d\/([a-zA-Z0-9_-]+)/);
+  if (docsMatch?.[1]) {
+    const id = docsMatch[1];
+    return {
+      previewUrl: `https://docs.google.com/document/d/${id}/preview`,
+      downloadUrl: `https://docs.google.com/document/d/${id}/export?format=pdf`,
+      isDataUrl: false,
+    };
+  }
+
+  // Google Slides
+  const slidesMatch = url.match(/docs\.google\.com\/presentation\/d\/([a-zA-Z0-9_-]+)/);
+  if (slidesMatch?.[1]) {
+    const id = slidesMatch[1];
+    return {
+      previewUrl: `https://docs.google.com/presentation/d/${id}/preview`,
+      downloadUrl: `https://docs.google.com/presentation/d/${id}/export/pdf`,
+      isDataUrl: false,
+    };
+  }
+
+  // Google Drive Files
   const driveId = extractGoogleDriveId(url);
   if (driveId) {
     return {
@@ -99,4 +133,75 @@ export function getDigitalFileUrls(rawUrl?: string): {
   }
 
   return { previewUrl: null, downloadUrl: null, isDataUrl: false };
+}
+
+function dataUrlToBlob(dataUrl: string): Blob | null {
+  try {
+    const parts = dataUrl.split(',');
+    if (parts.length < 2) return null;
+    const mimeMatch = parts[0].match(/:(.*?);/);
+    const mime = mimeMatch?.[1] || 'application/octet-stream';
+    const bstr = atob(parts[1]);
+    const n = bstr.length;
+    const u8arr = new Uint8Array(n);
+    for (let i = 0; i < n; i++) {
+      u8arr[i] = bstr.charCodeAt(i);
+    }
+    return new Blob([u8arr], { type: mime });
+  } catch {
+    return null;
+  }
+}
+
+export function triggerDigitalDownload(options: {
+  rawUrl?: string;
+  fileName?: string;
+  fallbackTitle: string;
+  fallbackContent: string;
+}): void {
+  const fileInfo = getDigitalFileUrls(options.rawUrl);
+
+  if (fileInfo.downloadUrl) {
+    if (fileInfo.isDataUrl) {
+      const blob = dataUrlToBlob(fileInfo.downloadUrl);
+      const href = blob ? URL.createObjectURL(blob) : fileInfo.downloadUrl;
+      const a = document.createElement('a');
+      a.href = href;
+      a.download = options.fileName || `${options.fallbackTitle}.pdf`;
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        a.remove();
+        if (blob) URL.revokeObjectURL(href);
+      }, 250);
+      return;
+    }
+
+    const a = document.createElement('a');
+    a.href = fileInfo.downloadUrl;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    if (options.fileName) {
+      a.download = options.fileName;
+    }
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => a.remove(), 250);
+    return;
+  }
+
+  const blob = new Blob([options.fallbackContent], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${options.fallbackTitle.replace(/\s+/g, '-')}-Guide.txt`;
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => {
+    a.remove();
+    URL.revokeObjectURL(url);
+  }, 250);
 }

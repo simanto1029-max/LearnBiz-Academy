@@ -182,12 +182,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
                 {formatPrice(product.oldPrice)}
               </div>
             )}
-            <div
-              className={`font-display font-extrabold text-2xl leading-none ${
-                isFree ? 'text-emerald-600 dark:text-emerald-400 tracking-tight' : 'text-[var(--red)]'
-              }`}
-            >
-              {isFree ? 'FREE' : formatPrice(product.price)}
+            <div className="font-display font-extrabold text-2xl text-[var(--red)] leading-none">
+              {isFree ? 'Free' : formatPrice(product.price)}
             </div>
           </div>
 

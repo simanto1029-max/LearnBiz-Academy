@@ -235,7 +235,7 @@ export const AdminDashboard: React.FC = () => {
       modules: [
         {
           title: 'মডিউল ১: পরিচিতি ও শুরু',
-          badge: 'FREE PREVIEW',
+          badge: 'Free Preview',
           lessons: [
             {
               id: `lesson_${Date.now().toString(36)}_1`,
@@ -871,8 +871,8 @@ export const AdminDashboard: React.FC = () => {
                           {editing.type}
                         </span>
                         <span aria-hidden="true">·</span>
-                        <span className={editing.price <= 0 ? 'font-bold text-emerald-600 dark:text-emerald-400' : 'tabular-nums'}>
-                          {editing.price <= 0 ? 'FREE' : formatPrice(editing.price)}
+                        <span className={editing.price <= 0 ? 'font-bold text-[var(--red)]' : 'tabular-nums'}>
+                          {editing.price <= 0 ? 'Free' : formatPrice(editing.price)}
                         </span>
                         <span aria-hidden="true">·</span>
                         <span>{editing.published ? 'Published' : 'Draft'}</span>
@@ -1074,7 +1074,7 @@ export const AdminDashboard: React.FC = () => {
                         <div>
                           <h3 className="font-bold text-base text-[var(--ink)]">Pricing &amp; Free Access</h3>
                           <p className="text-xs text-[var(--mute)] mt-0.5">
-                            Enable FREE mode to let visitors read, watch, or download without login or payment.
+                            Enable Free mode to let visitors read, watch, or download without login or payment.
                           </p>
                         </div>
 
@@ -1107,7 +1107,7 @@ export const AdminDashboard: React.FC = () => {
                               }`}
                             />
                           </span>
-                          <span>{editing.price <= 0 ? 'FREE Product Enabled' : 'Make Product FREE'}</span>
+                          <span>{editing.price <= 0 ? 'Free Product Enabled' : 'Make Product Free'}</span>
                         </button>
                       </div>
 
@@ -1115,7 +1115,7 @@ export const AdminDashboard: React.FC = () => {
                         <div className="px-4 py-3 rounded-xl bg-emerald-50/90 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-xs text-emerald-800 dark:text-emerald-300 flex items-center gap-2.5">
                           <ShieldCheck className="w-4 h-4 shrink-0" />
                           <span>
-                            <strong>FREE Mode Active:</strong> Storefront price will show as <strong>FREE</strong> and clicking &ldquo;এখনই সংগ্রহ করুন&rdquo; opens instant download/view without requiring login or checkout.
+                            <strong>Free Mode Active:</strong> Storefront price will show as <strong>Free</strong> and clicking &ldquo;এখনই সংগ্রহ করুন&rdquo; opens instant download/view without requiring login or checkout.
                           </span>
                         </div>
                       )}
@@ -1140,8 +1140,8 @@ export const AdminDashboard: React.FC = () => {
                               }`}
                             />
                             {editing.price <= 0 && (
-                              <span className="absolute right-3 top-2.5 text-xs font-extrabold text-emerald-600 dark:text-emerald-400">
-                                FREE
+                              <span className="absolute right-3 top-2.5 text-xs font-extrabold text-[var(--red)]">
+                                Free
                               </span>
                             )}
                           </div>
@@ -1865,14 +1865,8 @@ export const AdminDashboard: React.FC = () => {
                           {editing.title || 'Untitled Product'}
                         </div>
                         <div className="flex items-baseline gap-2 tabular-nums">
-                          <span
-                            className={`font-display font-extrabold text-xl ${
-                              editing.price <= 0
-                                ? 'text-emerald-600 dark:text-emerald-400'
-                                : 'text-[var(--red)]'
-                            }`}
-                          >
-                            {editing.price <= 0 ? 'FREE' : formatPrice(editing.price)}
+                          <span className="font-display font-extrabold text-xl text-[var(--red)]">
+                            {editing.price <= 0 ? 'Free' : formatPrice(editing.price)}
                           </span>
                           {editing.oldPrice && editing.oldPrice > editing.price && (
                             <s className="text-xs text-[var(--mute)]">{formatPrice(editing.oldPrice)}</s>
@@ -1996,7 +1990,7 @@ export const AdminDashboard: React.FC = () => {
                             <td className="py-3 px-3 uppercase text-xs font-bold text-[var(--red)]">{p.type}</td>
                             <td className="py-3 px-3 font-mono-num">
                               {p.price <= 0 ? (
-                                <span className="font-bold text-emerald-600 dark:text-emerald-400">FREE</span>
+                                <span className="font-bold text-[var(--red)]">Free</span>
                               ) : (
                                 formatPrice(p.price)
                               )}
@@ -2079,7 +2073,7 @@ export const AdminDashboard: React.FC = () => {
                 >
                   {products.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.title} ({p.price <= 0 ? 'FREE' : formatPrice(p.price)})
+                      {p.title} ({p.price <= 0 ? 'Free' : formatPrice(p.price)})
                     </option>
                   ))}
                 </select>

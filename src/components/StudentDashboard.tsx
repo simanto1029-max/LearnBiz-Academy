@@ -36,7 +36,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { CourseLesson, Enrollment, Order, Product } from '../types';
-import { getDigitalFileUrls } from '../utils/media';
+import { getDigitalFileUrls, triggerDigitalDownload } from '../utils/media';
 import { PREMIUM_EASE } from './MotionPrimitives';
 import { VideoPlayer } from './VideoPlayer';
 import { ProfileSettingsPanel } from './ProfileSettingsPanel';
@@ -333,34 +333,13 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   }
 
   const handleDownloadResource = (prod: Product, customUrl?: string, customName?: string) => {
-    const fileInfo = getDigitalFileUrls(customUrl || prod.fileUrl);
-    if (fileInfo.downloadUrl) {
-      const a = document.createElement('a');
-      a.href = fileInfo.downloadUrl;
-      if (fileInfo.isDataUrl) {
-        a.download = customName || prod.fileName || `${prod.title}.pdf`;
-      } else {
-        a.target = '_blank';
-        a.rel = 'noopener noreferrer';
-      }
-      a.click();
-      showToast('ফাইল ডাউনলোড শুরু হয়েছে');
-      return;
-    }
-
-    const blob = new Blob(
-      [
-        `${brandBase} Academy Resource\nTitle: ${prod.title}\nAuthor: ${prod.who}\n\nSummary:\n${prod.desc}\n\nKey Takeaways:\n${prod.outcomes.map((o, idx) => `${idx + 1}. ${o}`).join('\n')}\n`,
-      ],
-      { type: 'text/plain;charset=utf-8' }
-    );
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${prod.title.replace(/\s+/g, '-')}-Guide.txt`;
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast('রিসোর্স ফাইল ডাউনলোড শুরু হয়েছে');
+    triggerDigitalDownload({
+      rawUrl: customUrl || prod.fileUrl,
+      fileName: customName || prod.fileName,
+      fallbackTitle: prod.title,
+      fallbackContent: `${brandBase} Academy Resource\nTitle: ${prod.title}\nAuthor: ${prod.who}\n\nSummary:\n${prod.desc}\n\nKey Takeaways:\n${prod.outcomes.map((o, idx) => `${idx + 1}. ${o}`).join('\n')}\n`,
+    });
+    showToast('ফাইল ডাউনলোড শুরু হয়েছে');
   };
 
   const handleSubmitNewReview = async (e: React.FormEvent) => {
@@ -648,14 +627,28 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                 )}
 
                 <div className="flex flex-wrap gap-3">
-                  <button
-                    type="button"
-                    onClick={() => handleDownloadResource(prod)}
-                    className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white font-semibold text-sm cursor-pointer"
-                  >
-                    <Download className="w-4 h-4" />
-                    <span>ফাইল ডাউনলোড করুন ({prod.size || 'PDF / ZIP'})</span>
-                  </button>
+                  {digitalUrls.downloadUrl && !digitalUrls.isDataUrl ? (
+                    <a
+                      href={digitalUrls.downloadUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      download={prod.fileName || undefined}
+                      onClick={() => showToast('ফাইল ডাউনলোড শুরু হয়েছে')}
+                      className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white font-semibold text-sm cursor-pointer"
+                    >
+                      <Download className="w-4 h-4" />
+                      <span>ফাইল ডাউনলোড করুন ({prod.size || 'PDF / ZIP'})</span>
+                    </a>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => handleDownloadResource(prod)}
+                      className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white font-semibold text-sm cursor-pointer"
+                    >
+                      <Download className="w-4 h-4" />
+                      <span>ফাইল ডাউনলোড করুন ({prod.size || 'PDF / ZIP'})</span>
+                    </button>
+                  )}
 
                   {digitalUrls.previewUrl && (
                     <button
@@ -1417,14 +1410,28 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => handleDownloadResource(prod)}
-                            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white text-xs font-semibold cursor-pointer"
-                          >
-                            <Download className="w-4 h-4" />
-                            <span>ডাউনলোড</span>
-                          </button>
+                          {urls.downloadUrl && !urls.isDataUrl ? (
+                            <a
+                              href={urls.downloadUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              download={prod.fileName || undefined}
+                              onClick={() => showToast('ফাইল ডাউনলোড শুরু হয়েছে')}
+                              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white text-xs font-semibold cursor-pointer"
+                            >
+                              <Download className="w-4 h-4" />
+                              <span>ডাউনলোড</span>
+                            </a>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => handleDownloadResource(prod)}
+                              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white text-xs font-semibold cursor-pointer"
+                            >
+                              <Download className="w-4 h-4" />
+                              <span>ডাউনলোড</span>
+                            </button>
+                          )}
 
                           {urls.previewUrl && (
                             <button
