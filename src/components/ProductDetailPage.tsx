@@ -1,12 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
+  ArrowDown,
   ArrowRight,
-  BookOpen,
   ChevronDown,
   Clock,
   Download,
   FileText,
+  Infinity as InfinityIcon,
   Lock,
   Minus,
   Play,
@@ -15,6 +16,7 @@ import {
   ShieldCheck,
   Star,
   Users,
+  Video,
   X,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
@@ -65,16 +67,14 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
     setOpenFaqIdx(0);
   }, [id]);
 
-  // Compute product review stats before early return to keep hook order fixed
-  const { ratingAvg, ratingCount } = useMemo(() => {
-    const approved = reviews.filter((r) => r.status === 'approved');
-    const itemRevs = approved.filter((r) => r.itemId === id);
-    const source = itemRevs.length > 0 ? itemRevs : approved;
-    if (source.length === 0) return { ratingAvg: '5.0', ratingCount: 1 };
-    const sum = source.reduce((acc, r) => acc + (Number(r.rating) || 5), 0);
+  // Compute item-specific approved review stats
+  const { itemRatingAvg, itemReviewCount } = useMemo(() => {
+    const itemRevs = reviews.filter((r) => r.status === 'approved' && r.itemId === id);
+    if (itemRevs.length === 0) return { itemRatingAvg: '5.0', itemReviewCount: 0 };
+    const sum = itemRevs.reduce((acc, r) => acc + (Number(r.rating) || 5), 0);
     return {
-      ratingAvg: (sum / source.length).toFixed(1),
-      ratingCount: itemRevs.length > 0 ? itemRevs.length : approved.length,
+      itemRatingAvg: (sum / itemRevs.length).toFixed(1),
+      itemReviewCount: itemRevs.length,
     };
   }, [reviews, id]);
 
@@ -125,24 +125,6 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
 
   const faqItems = product.faq && product.faq.length > 0 ? product.faq : site.faq.slice(0, 4);
 
-  const parsedBadges = (product.badges || '')
-    .split(',')
-    .map((b) => b.trim().toUpperCase())
-    .filter(Boolean);
-  const fallbackPrimary =
-    product.type === 'ebook'
-      ? 'EBOOK EDITION'
-      : product.type === 'template'
-        ? 'PRO TEMPLATES'
-        : product.type === 'master'
-          ? 'MASTERCLASS'
-          : 'FULL COURSE';
-  const fallbackSecondary =
-    product.type === 'ebook' ? 'PDF DOWNLOAD' : product.type === 'template' ? 'ZIP BUNDLE' : 'RECORDED';
-
-  const primaryBadge = parsedBadges[0] || fallbackPrimary;
-  const secondaryBadge = parsedBadges[1] || fallbackSecondary;
-
   const toggleModule = (idx: number) => {
     setExpandedModules((prev) => (prev.includes(idx) ? prev.filter((i) => i !== idx) : [...prev, idx]));
   };
@@ -160,80 +142,105 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
     setCheckoutTarget(product);
   };
 
-  const specRows = isCourse
+  const handleScrollToReviews = () => {
+    const el = document.getElementById('reviews');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
+  const reviewValueText =
+    itemReviewCount > 0 ? `${itemRatingAvg} (${itemReviewCount}টি রিভিউ)` : '০টি রিভিউ (লিখুন)';
+
+  const specItems: {
+    key: string;
+    label: string;
+    value: string;
+    icon: React.ReactNode;
+    onClick?: () => void;
+  }[] = isCourse
     ? [
-        ['মোট ক্লাস', `${totalLessons}টি লেসন`],
-        ['মোট সময়', formatDuration(totalMinutes) || product.size || '—'],
-        ['ভর্তি হয়েছেন', `${enrolledCount} জন`],
-        ['অ্যাক্সেস', 'লাইফটাইম'],
+        {
+          key: 'format',
+          label: 'কোর্স ধরন',
+          value: product.type === 'master' ? 'মাস্টারক্লাস (রেকর্ডেড)' : 'রেকর্ডেড কোর্স',
+          icon: <Video className="w-4 h-4 text-[var(--red)]" />,
+        },
+        {
+          key: 'lessons',
+          label: 'মোট ক্লাস',
+          value: `${totalLessons}টি লেসন`,
+          icon: <PlayCircle className="w-4 h-4 text-[var(--red)]" />,
+        },
+        {
+          key: 'duration',
+          label: 'মোট সময়',
+          value: formatDuration(totalMinutes) || product.size || '—',
+          icon: <Clock className="w-4 h-4 text-[var(--red)]" />,
+        },
+        {
+          key: 'enrolled',
+          label: 'ভর্তি হয়েছেন',
+          value: `${enrolledCount} জন`,
+          icon: <Users className="w-4 h-4 text-[var(--red)]" />,
+        },
+        {
+          key: 'access',
+          label: 'অ্যাক্সেস',
+          value: 'লাইফটাইম',
+          icon: <InfinityIcon className="w-4 h-4 text-[var(--red)]" />,
+        },
+        {
+          key: 'reviews',
+          label: 'রিভিউ',
+          value: reviewValueText,
+          icon: <Star className="w-4 h-4 text-amber-400 fill-amber-400" />,
+          onClick: handleScrollToReviews,
+        },
       ]
     : [
-        ['ফরম্যাট', product.type === 'ebook' ? 'PDF / Web Read' : 'ZIP Archive'],
-        ['সাইজ', product.size || 'ডিজিটাল ফাইল'],
-        ['সংগ্রহ করেছেন', `${enrolledCount} জন`],
-        ['অ্যাক্সেস', 'তাৎক্ষণিক ডাউনলোড'],
+        {
+          key: 'format',
+          label: 'ফরম্যাট',
+          value: product.type === 'ebook' ? 'PDF / Web Read' : 'ZIP Archive',
+          icon: <FileText className="w-4 h-4 text-[var(--red)]" />,
+        },
+        {
+          key: 'size',
+          label: 'সাইজ',
+          value: product.size || 'ডিজিটাল ফাইল',
+          icon: <Download className="w-4 h-4 text-[var(--red)]" />,
+        },
+        {
+          key: 'enrolled',
+          label: 'সংগ্রহ করেছেন',
+          value: `${enrolledCount} জন`,
+          icon: <Users className="w-4 h-4 text-[var(--red)]" />,
+        },
+        {
+          key: 'access',
+          label: 'অ্যাক্সেস',
+          value: 'তাৎক্ষণিক ডাউনলোড',
+          icon: <InfinityIcon className="w-4 h-4 text-[var(--red)]" />,
+        },
+        {
+          key: 'reviews',
+          label: 'রিভিউ',
+          value: reviewValueText,
+          icon: <Star className="w-4 h-4 text-amber-400 fill-amber-400" />,
+          onClick: handleScrollToReviews,
+        },
       ];
 
   return (
     <div>
       {/* Main PDP Grid: Mobile stacks Title+Cover -> Curriculum -> Price Card -> Normal FAQ; Desktop splits Left (Cover/Curriculum/FAQ) | Right Sticky (Price Card) */}
       <div className="max-w-[1360px] mx-auto px-4 md:px-7 py-6 sm:py-8 md:py-10 grid grid-cols-1 lg:grid-cols-[1fr_390px] gap-7 lg:gap-9 items-start">
-        {/* 1. Hero Header + Showcase Cover */}
+        {/* 1. Hero Title ONLY + Showcase Cover */}
         <div className="space-y-4 min-w-0 lg:col-start-1 lg:row-start-1">
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#161922] dark:bg-white text-white dark:text-[#111216] text-[10px] font-extrabold tracking-[0.06em] uppercase">
-                {primaryBadge}
-              </span>
-              <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#eef2ff] dark:bg-indigo-950/70 text-[#4338ca] dark:text-indigo-300 text-[10px] font-extrabold tracking-[0.06em] uppercase">
-                {secondaryBadge}
-              </span>
-            </div>
-
-            <h1 className="text-2xl sm:text-3xl md:text-[38px] font-extrabold text-[var(--ink)] leading-[1.2] tracking-tight text-balance">
-              {product.title}
-            </h1>
-
-            {product.desc && (
-              <p className="text-sm sm:text-base text-[var(--mute)] leading-relaxed max-w-3xl">
-                {product.desc}
-              </p>
-            )}
-
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs sm:text-[13px] text-[var(--mute)] tabular-nums pt-0.5">
-              <span className="inline-flex items-center gap-1 font-semibold text-[var(--ink)]">
-                <Star className="w-4 h-4 text-amber-400 fill-amber-400 shrink-0" />
-                <span>
-                  {ratingAvg} <span className="font-normal text-[var(--mute)]">({ratingCount})</span>
-                </span>
-              </span>
-
-              {(product.size || totalLessons > 0) && (
-                <span className="inline-flex items-center gap-1.5">
-                  {isCourse ? (
-                    <PlayCircle className="w-4 h-4 shrink-0 opacity-80" />
-                  ) : (
-                    <FileText className="w-4 h-4 shrink-0 opacity-80" />
-                  )}
-                  <span>{product.size || `${totalLessons}টি লেসন`}</span>
-                </span>
-              )}
-
-              {product.who && (
-                <span className="inline-flex items-center gap-1.5">
-                  <BookOpen className="w-4 h-4 shrink-0 opacity-80" />
-                  <span>by {product.who}</span>
-                </span>
-              )}
-
-              <span className="inline-flex items-center gap-1.5">
-                <Users className="w-4 h-4 shrink-0 opacity-80" />
-                <span>
-                  {enrolledCount}+ {product.type === 'ebook' ? 'Readers' : 'Students'}
-                </span>
-              </span>
-            </div>
-          </div>
+          <h1 className="text-2xl sm:text-3xl md:text-[38px] font-extrabold text-[var(--ink)] leading-[1.2] tracking-tight text-balance">
+            {product.title}
+          </h1>
 
           {/* High-Impact Media Frame */}
           <div className="relative rounded-2xl overflow-hidden border border-[var(--line)] aspect-video bg-neutral-900 shadow-sm group">
@@ -475,17 +482,40 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
         {/* 3. Sticky Checkout Card (Appears right below Curriculum on Mobile) */}
         <aside className="lg:col-start-2 lg:row-start-1 lg:row-span-3 lg:sticky lg:top-24">
           <div className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-5 sm:p-6 space-y-5 shadow-[0_18px_40px_-24px_rgba(15,23,42,0.18)]">
-            {/* Spec Rows at Top */}
-            <table className="w-full text-sm">
-              <tbody className="divide-y divide-[var(--line)]">
-                {specRows.map(([k, v]) => (
-                  <tr key={k}>
-                    <td className="py-2.5 text-[var(--mute)]">{k}</td>
-                    <td className="py-2.5 text-right font-semibold text-[var(--ink)] tabular-nums">{v}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            {/* Premium Spec Rows with Icons at Top */}
+            <div className="divide-y divide-[var(--line)] text-sm">
+              {specItems.map((item) =>
+                item.onClick ? (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={item.onClick}
+                    className="group w-full py-2.5 px-2 -mx-2 rounded-xl flex items-center justify-between gap-3 hover:bg-[var(--soft)]/60 transition-colors cursor-pointer text-left"
+                  >
+                    <span className="flex items-center gap-2.5 text-[var(--mute)] group-hover:text-[var(--ink)] transition-colors">
+                      <span className="w-8 h-8 rounded-lg bg-[var(--soft)] grid place-items-center shrink-0">
+                        {item.icon}
+                      </span>
+                      <span className="font-medium">{item.label}</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--red)] tabular-nums">
+                      <span className="group-hover:underline underline-offset-4">{item.value}</span>
+                      <ArrowDown className="w-3.5 h-3.5 transition-transform group-hover:translate-y-0.5" />
+                    </span>
+                  </button>
+                ) : (
+                  <div key={item.key} className="py-2.5 flex items-center justify-between gap-3">
+                    <span className="flex items-center gap-2.5 text-[var(--mute)]">
+                      <span className="w-8 h-8 rounded-lg bg-[var(--soft)] grid place-items-center shrink-0">
+                        {item.icon}
+                      </span>
+                      <span className="font-medium">{item.label}</span>
+                    </span>
+                    <span className="font-semibold text-[var(--ink)] tabular-nums text-right">{item.value}</span>
+                  </div>
+                )
+              )}
+            </div>
 
             {/* Price & Enroll CTA at Bottom */}
             <div className="pt-4 border-t border-[var(--line)]">
