@@ -39,6 +39,7 @@ import {
   DEFAULT_PRODUCTS,
   DEFAULT_REVIEWS,
   DEFAULT_SITE_CONFIG,
+  LEGACY_FOUNDER_PORTRAIT_IMG,
 } from '../data/defaults';
 import {
   ActivityLog,
@@ -554,10 +555,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       (snap) => {
         if (snap.exists()) {
           const data = snap.data() as Partial<SiteConfig>;
+          const resolvedFimg =
+            !data.fimg || data.fimg === LEGACY_FOUNDER_PORTRAIT_IMG
+              ? DEFAULT_SITE_CONFIG.fimg
+              : data.fimg;
           setSite({
             ...DEFAULT_SITE_CONFIG,
             ...data,
             logo: data.logo || DEFAULT_SITE_CONFIG.logo,
+            fimg: resolvedFimg,
             ann: data.ann || DEFAULT_SITE_CONFIG.ann,
             faq: data.faq || DEFAULT_SITE_CONFIG.faq,
           });

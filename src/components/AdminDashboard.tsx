@@ -42,7 +42,7 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { BRAND_LOGO_IMG } from '../data/defaults';
+import { BRAND_LOGO_IMG, FOUNDER_PORTRAIT_IMG } from '../data/defaults';
 import { CourseLesson, CourseModule, OrderStatus, Product, ProductFAQ, ProductType, SiteConfig } from '../types';
 import {
   formatFileSizeLabel,
@@ -2645,6 +2645,97 @@ export const AdminDashboard: React.FC = () => {
               className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-6 space-y-4"
             >
               <h3 className="font-bold text-base">Homepage &amp; Contact Content</h3>
+
+              {/* Mentor & Founder Picture Editor */}
+              <div className="rounded-2xl border border-[var(--line)] bg-[var(--bg)]/60 p-4 sm:p-5">
+                <div className="flex flex-col sm:flex-row gap-5 items-start sm:items-center">
+                  <label className="group relative w-32 sm:w-36 aspect-[10/11] rounded-2xl overflow-hidden border-2 border-[var(--line)] hover:border-[var(--red)] bg-[#140707] shrink-0 cursor-pointer transition-colors">
+                    <img
+                      src={siteDraft.fimg || FOUNDER_PORTRAIT_IMG}
+                      alt="Mentor portrait preview"
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover object-center"
+                    />
+                    <div className="absolute inset-0 bg-black/55 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-1 text-white text-[11px] font-semibold">
+                      <Upload className="w-4 h-4" />
+                      <span>Change Photo</span>
+                    </div>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        const dataUrl = await compressImageFile(file, 720);
+                        if (dataUrl.length > 190000) {
+                          showToast('ছবিটি একটু বড়, অনুগ্রহ করে ছোট সাইজের ছবি দিন অথবা লিংক ব্যবহার করুন।');
+                          return;
+                        }
+                        setSiteDraft({ ...siteDraft, fimg: dataUrl });
+                        showToast('মেন্টর ছবি আপলোড হয়েছে — Save Content বাটনে ক্লিক করে সংরক্ষণ করুন।');
+                      }}
+                    />
+                  </label>
+
+                  <div className="flex-1 w-full space-y-3 min-w-0">
+                    <div>
+                      <div className="text-sm font-bold text-[var(--ink)] flex items-center gap-2">
+                        <ImageIcon className="w-4 h-4 text-[var(--red)]" />
+                        <span>Mentor / Founder Picture</span>
+                      </div>
+                      <p className="text-xs text-[var(--mute)] mt-0.5">
+                        হোমপেজের মেন্টর ও প্রতিষ্ঠাতার ছবি এখান থেকে আপলোড অথবা ইমেজ লিংক দিয়ে পরিবর্তন করুন।
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white text-xs font-semibold cursor-pointer transition-colors">
+                        <Upload className="w-3.5 h-3.5" />
+                        <span>Upload Picture</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={async (e) => {
+                            const file = e.target.files?.[0];
+                            if (!file) return;
+                            const dataUrl = await compressImageFile(file, 720);
+                            if (dataUrl.length > 190000) {
+                              showToast('ছবিটি একটু বড়, অনুগ্রহ করে ছোট সাইজের ছবি দিন অথবা লিংক ব্যবহার করুন।');
+                              return;
+                            }
+                            setSiteDraft({ ...siteDraft, fimg: dataUrl });
+                            showToast('মেন্টর ছবি আপলোড হয়েছে — Save Content বাটনে ক্লিক করে সংরক্ষণ করুন।');
+                          }}
+                        />
+                      </label>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSiteDraft({ ...siteDraft, fimg: FOUNDER_PORTRAIT_IMG });
+                          showToast('ডিফল্ট মেন্টর ছবি সেট করা হয়েছে — Save Content ক্লিক করুন।');
+                        }}
+                        className="px-3.5 py-2 rounded-xl border border-[var(--line)] hover:border-[var(--red)] bg-[var(--card)] text-xs font-semibold text-[var(--ink)] cursor-pointer transition-colors"
+                      >
+                        Reset Default
+                      </button>
+                    </div>
+
+                    <label className="block text-xs font-semibold space-y-1">
+                      <span className="text-[var(--mute)]">Or Paste Mentor Image URL</span>
+                      <input
+                        value={siteDraft.fimg?.startsWith('data:') ? '' : siteDraft.fimg || ''}
+                        onChange={(e) => setSiteDraft({ ...siteDraft, fimg: e.target.value })}
+                        placeholder={FOUNDER_PORTRAIT_IMG}
+                        className="w-full px-3 py-2 rounded-lg border border-[var(--line)] bg-[var(--card)] text-xs font-normal"
+                      />
+                    </label>
+                  </div>
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {(
                   [

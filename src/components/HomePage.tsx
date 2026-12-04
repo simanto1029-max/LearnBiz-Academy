@@ -168,17 +168,17 @@ export const HomePage: React.FC = () => {
           </div>
 
           {/* Framed Portrait with Subtle Warm Glow & Bottom Signature Bar */}
-          <div className="relative mx-auto md:ml-auto w-full max-w-[360px]">
+          <div className="relative mx-auto md:ml-auto w-full max-w-[390px]">
             <div
               aria-hidden="true"
               className="absolute -inset-3 rounded-[28px] bg-gradient-to-br from-[var(--red)]/20 via-transparent to-[#ff7a45]/15 blur-xl -z-10"
             />
-            <div className="group relative rounded-3xl overflow-hidden aspect-[4/5] max-h-[430px] w-full shadow-[0_24px_60px_-22px_rgba(0,0,0,0.42)]">
+            <div className="group relative rounded-3xl overflow-hidden aspect-[10/11] max-h-[440px] w-full shadow-[0_24px_60px_-22px_rgba(0,0,0,0.42)] bg-[#140707]">
               <img
                 src={site.fimg || FOUNDER_PORTRAIT_IMG}
                 alt={founderName}
                 referrerPolicy="no-referrer"
-                className="w-full h-full object-cover object-top transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+                className="w-full h-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.03]"
               />
               <div className="absolute inset-x-0 bottom-0 p-5 bg-gradient-to-t from-black/85 via-black/40 to-transparent text-white">
                 <div className="font-display font-bold text-base leading-tight">{founderName}</div>
