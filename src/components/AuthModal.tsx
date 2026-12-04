@@ -7,11 +7,11 @@ import {
   EyeOff,
   Lock,
   Mail,
-  ShieldCheck,
   User as UserIcon,
   X,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { BRAND_LOGO_IMG } from '../data/defaults';
 import { PREMIUM_EASE } from './MotionPrimitives';
 
 export const AuthModal: React.FC = () => {
@@ -152,8 +152,13 @@ export const AuthModal: React.FC = () => {
           </button>
 
           <div className="text-center space-y-2">
-            <div className="w-11 h-11 mx-auto rounded-xl bg-[var(--soft)] text-[var(--red)] grid place-items-center">
-              <ShieldCheck className="w-5 h-5" />
+            <div className="w-12 h-12 mx-auto rounded-2xl overflow-hidden bg-[#ff3b00] ring-1 ring-black/10 dark:ring-white/15 shadow-[0_10px_24px_-6px_rgba(255,59,0,0.5)]">
+              <img
+                src={BRAND_LOGO_IMG}
+                alt="LearnBiz Academy"
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover"
+              />
             </div>
             <h3 className="text-xl sm:text-2xl font-bold">
               {mode === 'login' ? 'LearnBiz অ্যাকাউন্টে লগইন' : 'নতুন অ্যাকাউন্ট তৈরি করুন'}

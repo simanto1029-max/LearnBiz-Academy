@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Headphones, Mail, MessageCircle } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { BRAND_LOGO_IMG } from '../data/defaults';
 
 export const Footer: React.FC = () => {
   const { user, route, site, navigate, isAdmin } = useApp();
@@ -30,7 +31,8 @@ export const Footer: React.FC = () => {
   if (route.name === 'admin' || (route.name === 'dashboard' && user)) return null;
 
   const brandName = site.sn || 'LearnBiz';
-  const wordmark = `${brandName} Academy`;
+  const wordmark = brandName.toLowerCase().includes('academy') ? brandName : `${brandName} Academy`;
+  const brandLogo = site.logo || BRAND_LOGO_IMG;
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const box = boxRef.current;
@@ -107,6 +109,25 @@ export const Footer: React.FC = () => {
             <div className="relative grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-[1.3fr_0.6fr_0.6fr_0.6fr_1.15fr] gap-6 sm:gap-7 lg:gap-9 items-start">
               {/* Brand & Socials */}
               <div className="col-span-2 sm:col-span-3 lg:col-span-1 space-y-5">
+                <a
+                  href="/"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigate('/');
+                  }}
+                  className="inline-flex items-center gap-2.5 font-display font-bold text-lg tracking-tight text-[var(--ink)] group"
+                >
+                  <span className="w-9 h-9 rounded-xl overflow-hidden shrink-0 bg-[#ff3b00] ring-1 ring-black/10 dark:ring-white/15 shadow-[0_6px_16px_-4px_rgba(255,59,0,0.45)] transition-transform duration-200 group-hover:scale-105">
+                    <img
+                      src={brandLogo}
+                      alt={wordmark}
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover"
+                    />
+                  </span>
+                  <span>{wordmark}</span>
+                </a>
+
                 <p className="font-display text-lg sm:text-2xl font-extrabold tracking-tight leading-snug text-[var(--ink)] max-w-[300px]">
                   প্র্যাক্টিক্যাল স্কিল আর গাইডলাইনে শুরু হোক আপনার সফল যাত্রা।
                 </p>

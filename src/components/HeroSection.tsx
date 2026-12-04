@@ -1,7 +1,8 @@
 import React from 'react';
 import { motion } from 'motion/react';
-import { ArrowRight, BookOpen, GraduationCap, Layers, PlayCircle, ShieldCheck } from 'lucide-react';
+import { ArrowRight, BookOpen, Layers, PlayCircle, ShieldCheck } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { BRAND_LOGO_IMG } from '../data/defaults';
 import { PREMIUM_EASE } from './MotionPrimitives';
 
 interface HeroSectionProps {
@@ -250,18 +251,14 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
           whileTap={{ scale: 0.94 }}
           transition={{ type: 'spring', stiffness: 420, damping: 24 }}
           aria-label={`${brandName} Programs`}
-          className="absolute left-1/2 bottom-2 sm:bottom-3 -translate-x-1/2 z-20 w-15 h-15 sm:w-20 sm:h-20 rounded-2xl sm:rounded-3xl bg-gradient-to-br from-[#ff6a2b] to-[var(--red)] text-white grid place-items-center shadow-[0_22px_48px_-10px_rgba(255,59,0,0.65)] ring-4 ring-[var(--bg)] cursor-pointer"
+          className="absolute left-1/2 bottom-2 sm:bottom-3 -translate-x-1/2 z-20 w-15 h-15 sm:w-20 sm:h-20 rounded-2xl sm:rounded-3xl overflow-hidden bg-gradient-to-br from-[#ff6a2b] to-[var(--red)] text-white grid place-items-center shadow-[0_22px_48px_-10px_rgba(255,59,0,0.65)] ring-4 ring-[var(--bg)] cursor-pointer"
         >
-          {site.logo ? (
-            <img
-              src={site.logo}
-              alt={brandName}
-              referrerPolicy="no-referrer"
-              className="w-8 h-8 sm:w-10 sm:h-10 object-contain brightness-0 invert"
-            />
-          ) : (
-            <GraduationCap className="w-7 h-7 sm:w-10 sm:h-10 stroke-[2]" />
-          )}
+          <img
+            src={site.logo || BRAND_LOGO_IMG}
+            alt={brandName}
+            referrerPolicy="no-referrer"
+            className="w-full h-full object-cover"
+          />
         </motion.button>
       </motion.div>
     </section>

@@ -2,6 +2,7 @@ import { Product, Review, SiteConfig } from '../types';
 
 export const BOOTSTRAP_ADMIN_EMAIL = 'simanto1029@gmail.com';
 
+export const BRAND_LOGO_IMG = '/assets/aistudio/AI_Background_Image_for_Page__1__74c001d0.png';
 export const HERO_MENTOR_IMG = '/src/assets/images/hero_academy_mentor_1796298056529.jpg';
 export const FOUNDER_PORTRAIT_IMG = '/src/assets/images/founder_portrait_1796298056548.jpg';
 
@@ -47,7 +48,7 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
   tt: '',
   himg: HERO_MENTOR_IMG,
   fimg: FOUNDER_PORTRAIT_IMG,
-  logo: '',
+  logo: BRAND_LOGO_IMG,
   faq: [
     {
       q: 'কোর্স কেনার পর কীভাবে অ্যাক্সেস পাব?',

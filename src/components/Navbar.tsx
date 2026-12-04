@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { BRAND_LOGO_IMG } from '../data/defaults';
 import { PREMIUM_EASE } from './MotionPrimitives';
 
 export const Navbar: React.FC = () => {
@@ -42,6 +43,7 @@ export const Navbar: React.FC = () => {
 
   const rawBrand = (site.sn || 'LearnBiz').trim();
   const brandTitle = rawBrand.toLowerCase().includes('academy') ? rawBrand : `${rawBrand} Academy`;
+  const brandLogo = site.logo || BRAND_LOGO_IMG;
 
   return (
     <>
@@ -69,19 +71,19 @@ export const Navbar: React.FC = () => {
       )}
 
       {/* 4-Side Margin Floating Glassmorphic Header */}
-      <div className="sticky top-3 z-40 px-3 sm:px-5 md:px-7 pt-3 pb-1 pointer-events-none">
+      <div className="sticky top-2.5 sm:top-3 z-40 px-2.5 sm:px-5 md:px-7 pt-2.5 sm:pt-3 pb-1 pointer-events-none">
         <header className="pointer-events-auto max-w-[1320px] mx-auto rounded-2xl bg-[var(--card)]/80 dark:bg-[var(--card)]/82 backdrop-blur-xl border border-[var(--line)] shadow-[0_14px_38px_-16px_rgba(15,23,42,0.16)] overflow-hidden transition-colors">
-          <div className="px-4 sm:px-5 md:px-6 h-14 sm:h-[62px] flex items-center justify-between gap-2.5 sm:gap-4 md:gap-8 relative z-10">
-            {/* Zone 1: Mobile Menu (far left) + Brand Wordmark */}
-            <div className="flex items-center gap-2.5 min-w-0 shrink-0">
+          <div className="px-2.5 min-[400px]:px-3.5 sm:px-5 md:px-6 h-13.5 sm:h-[62px] flex items-center justify-between gap-1.5 min-[400px]:gap-2.5 md:gap-8 relative z-10">
+            {/* Zone 1: Mobile Menu (far left) + Logo + Brand Wordmark */}
+            <div className="flex items-center gap-1.5 min-[400px]:gap-2.5 min-w-0 md:shrink-0">
               <button
                 type="button"
                 onClick={() => setMobileOpen((prev) => !prev)}
                 aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
                 aria-expanded={mobileOpen}
-                className="lb-press md:hidden w-9 h-9 rounded-xl border border-[var(--line)] bg-[var(--bg)]/60 text-[var(--ink)] grid place-items-center cursor-pointer shrink-0"
+                className="lb-press md:hidden w-8 h-8 min-[400px]:w-9 min-[400px]:h-9 rounded-lg min-[400px]:rounded-xl border border-[var(--line)] bg-[var(--bg)]/60 text-[var(--ink)] grid place-items-center cursor-pointer shrink-0"
               >
-                {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+                {mobileOpen ? <X className="w-4 h-4 min-[400px]:w-5 min-[400px]:h-5" /> : <Menu className="w-4 h-4 min-[400px]:w-5 min-[400px]:h-5" />}
               </button>
 
               <a
@@ -90,12 +92,17 @@ export const Navbar: React.FC = () => {
                   e.preventDefault();
                   navigate('/');
                 }}
-                className="lb-press flex items-center gap-2 font-display font-bold text-[15px] sm:text-lg tracking-tight text-[var(--ink)] whitespace-nowrap shrink-0"
+                className="group lb-press flex items-center gap-1.5 min-[400px]:gap-2 sm:gap-2.5 font-display font-bold text-[13.5px] min-[400px]:text-[15px] sm:text-lg tracking-tight text-[var(--ink)] min-w-0"
               >
-                {site.logo && (
-                  <img src={site.logo} alt={brandTitle} referrerPolicy="no-referrer" className="h-6 sm:h-7 w-auto object-contain" />
-                )}
-                <span>{brandTitle}</span>
+                <span className="w-7 h-7 min-[400px]:w-8 min-[400px]:h-8 sm:w-9 sm:h-9 rounded-lg min-[400px]:rounded-xl overflow-hidden shrink-0 bg-[#ff3b00] ring-1 ring-black/10 dark:ring-white/15 shadow-[0_6px_16px_-4px_rgba(255,59,0,0.45)] transition-transform duration-200 group-hover:scale-105">
+                  <img
+                    src={brandLogo}
+                    alt={brandTitle}
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-cover"
+                  />
+                </span>
+                <span className="truncate">{brandTitle}</span>
               </a>
             </div>
 
@@ -141,7 +148,7 @@ export const Navbar: React.FC = () => {
             </nav>
 
             {/* Zone 3: Theme Toggle + Register / Dashboard (Far Right on Desktop & Mobile) */}
-            <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+            <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
               <button
                 type="button"
                 onClick={toggleTheme}
@@ -155,18 +162,18 @@ export const Navbar: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => navigate('/dashboard')}
-                  className="lb-btn-shine inline-flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-4.5 py-1.5 sm:py-2 rounded-xl bg-gradient-to-r from-[var(--red)] to-[#ff5c1a] text-white text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 shadow-[0_8px_18px_-6px_rgba(255,59,0,0.5)] cursor-pointer"
+                  className="lb-btn-shine inline-flex items-center gap-1 min-[400px]:gap-1.5 sm:gap-2 px-2.5 min-[400px]:px-3.5 sm:px-4.5 py-1.5 sm:py-2 rounded-lg min-[400px]:rounded-xl bg-gradient-to-r from-[var(--red)] to-[#ff5c1a] text-white text-[11.5px] min-[400px]:text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 shadow-[0_8px_18px_-6px_rgba(255,59,0,0.5)] cursor-pointer"
                 >
-                  <LayoutDashboard className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                  <LayoutDashboard className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
                   <span>Dashboard</span>
                 </button>
               ) : (
                 <button
                   type="button"
                   onClick={() => setAuthPromptOpen(true)}
-                  className="lb-btn-shine inline-flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-5 py-1.5 sm:py-2 rounded-xl bg-gradient-to-r from-[var(--red)] to-[#ff5c1a] text-white text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 shadow-[0_8px_18px_-6px_rgba(255,59,0,0.5)] cursor-pointer"
+                  className="lb-btn-shine inline-flex items-center gap-1 min-[400px]:gap-1.5 sm:gap-2 px-2.5 min-[400px]:px-3.5 sm:px-5 py-1.5 sm:py-2 rounded-lg min-[400px]:rounded-xl bg-gradient-to-r from-[var(--red)] to-[#ff5c1a] text-white text-[11.5px] min-[400px]:text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 shadow-[0_8px_18px_-6px_rgba(255,59,0,0.5)] cursor-pointer"
                 >
-                  <UserIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                  <UserIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
                   <span>Register</span>
                 </button>
               )}

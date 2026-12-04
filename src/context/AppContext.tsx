@@ -554,7 +554,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       (snap) => {
         if (snap.exists()) {
           const data = snap.data() as Partial<SiteConfig>;
-          setSite({ ...DEFAULT_SITE_CONFIG, ...data, ann: data.ann || DEFAULT_SITE_CONFIG.ann, faq: data.faq || DEFAULT_SITE_CONFIG.faq });
+          setSite({
+            ...DEFAULT_SITE_CONFIG,
+            ...data,
+            logo: data.logo || DEFAULT_SITE_CONFIG.logo,
+            ann: data.ann || DEFAULT_SITE_CONFIG.ann,
+            faq: data.faq || DEFAULT_SITE_CONFIG.faq,
+          });
         }
       },
       (error) => {

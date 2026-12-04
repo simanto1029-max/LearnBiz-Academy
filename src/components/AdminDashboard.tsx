@@ -42,6 +42,7 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { BRAND_LOGO_IMG } from '../data/defaults';
 import { CourseLesson, CourseModule, OrderStatus, Product, ProductFAQ, ProductType, SiteConfig } from '../types';
 import {
   formatFileSizeLabel,
@@ -464,8 +465,13 @@ export const AdminDashboard: React.FC = () => {
           }}
           className="flex items-center gap-2.5 text-white font-display font-bold text-lg px-1"
         >
-          <span className="w-7 h-7 rounded-md bg-[var(--red)] text-white grid place-items-center shrink-0">
-            <ShieldCheck className="w-4 h-4" />
+          <span className="w-8 h-8 rounded-lg overflow-hidden bg-[#ff3b00] ring-1 ring-white/15 shadow-[0_6px_14px_-4px_rgba(255,59,0,0.45)] shrink-0">
+            <img
+              src={site.logo || BRAND_LOGO_IMG}
+              alt={site.sn}
+              referrerPolicy="no-referrer"
+              className="w-full h-full object-cover"
+            />
           </span>
           <span>{site.sn} Admin</span>
         </a>
@@ -583,8 +589,13 @@ export const AdminDashboard: React.FC = () => {
             }}
             className="flex items-center gap-2 font-display font-bold text-base truncate"
           >
-            <span className="w-6 h-6 rounded-md bg-[var(--red)] text-white grid place-items-center shrink-0">
-              <ShieldCheck className="w-3.5 h-3.5" />
+            <span className="w-7 h-7 rounded-lg overflow-hidden bg-[#ff3b00] ring-1 ring-white/15 shrink-0">
+              <img
+                src={site.logo || BRAND_LOGO_IMG}
+                alt={site.sn}
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover"
+              />
             </span>
             <span className="truncate">{site.sn} Admin</span>
           </a>
@@ -2828,6 +2839,32 @@ export const AdminDashboard: React.FC = () => {
                     onChange={(e) => setSiteDraft({ ...siteDraft, fee: Number(e.target.value) || 0 })}
                     className="w-full px-3 py-2 rounded-lg border border-[var(--line)] bg-[var(--bg)] text-sm font-normal"
                   />
+                </label>
+                <label className="text-xs font-semibold space-y-1 sm:col-span-2">
+                  <span>Brand Logo URL (optional)</span>
+                  <div className="flex items-center gap-2.5">
+                    <span className="w-9 h-9 rounded-xl overflow-hidden bg-[#ff3b00] ring-1 ring-black/10 dark:ring-white/15 shrink-0">
+                      <img
+                        src={siteDraft.logo || BRAND_LOGO_IMG}
+                        alt="Brand logo preview"
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover"
+                      />
+                    </span>
+                    <input
+                      value={siteDraft.logo}
+                      onChange={(e) => setSiteDraft({ ...siteDraft, logo: e.target.value })}
+                      placeholder={BRAND_LOGO_IMG}
+                      className="flex-1 px-3 py-2 rounded-lg border border-[var(--line)] bg-[var(--bg)] text-sm font-normal"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setSiteDraft({ ...siteDraft, logo: BRAND_LOGO_IMG })}
+                      className="px-3 py-2 rounded-lg border border-[var(--line)] hover:border-[var(--red)] text-xs font-semibold shrink-0 cursor-pointer"
+                    >
+                      Default
+                    </button>
+                  </div>
                 </label>
               </div>
               <label className="block text-xs font-semibold space-y-1">

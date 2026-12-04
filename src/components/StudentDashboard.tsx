@@ -35,6 +35,7 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { BRAND_LOGO_IMG } from '../data/defaults';
 import { CourseLesson, Enrollment, Order, Product } from '../types';
 import {
   getDigitalFileUrls,
@@ -813,8 +814,13 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
           }}
           className="flex items-center gap-2.5 text-white font-display font-bold text-lg px-1"
         >
-          <span className="w-7 h-7 rounded-md bg-[var(--red)] text-white grid place-items-center shrink-0">
-            <GraduationCap className="w-4 h-4" />
+          <span className="w-8 h-8 rounded-lg overflow-hidden bg-[#ff3b00] ring-1 ring-white/15 shadow-[0_6px_14px_-4px_rgba(255,59,0,0.45)] shrink-0">
+            <img
+              src={site.logo || BRAND_LOGO_IMG}
+              alt={brandBase}
+              referrerPolicy="no-referrer"
+              className="w-full h-full object-cover"
+            />
           </span>
           <span>{brandBase} Student</span>
         </a>
@@ -934,8 +940,13 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
             }}
             className="flex items-center gap-2 font-display font-bold text-base truncate"
           >
-            <span className="w-6 h-6 rounded-md bg-[var(--red)] text-white grid place-items-center shrink-0">
-              <GraduationCap className="w-3.5 h-3.5" />
+            <span className="w-7 h-7 rounded-lg overflow-hidden bg-[#ff3b00] ring-1 ring-white/15 shrink-0">
+              <img
+                src={site.logo || BRAND_LOGO_IMG}
+                alt={brandBase}
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover"
+              />
             </span>
             <span className="truncate">{brandBase} Student</span>
           </a>

@@ -13,6 +13,7 @@ import { PaymentCheckoutModal } from './components/PaymentCheckoutModal';
 import { AuthModal } from './components/AuthModal';
 import { LegalPage } from './components/LegalPage';
 import { PREMIUM_EASE, ScrollProgressBar } from './components/MotionPrimitives';
+import { BRAND_LOGO_IMG } from './data/defaults';
 
 const AppShell: React.FC = () => {
   const { route, toastMsg, products, site } = useApp();
@@ -58,7 +59,16 @@ const AppShell: React.FC = () => {
       document.head.appendChild(ogUrl);
     }
     ogUrl.content = currentFullUrl;
-  }, [route, products, site.sn, site.seo]);
+
+    const iconHref = site.logo || BRAND_LOGO_IMG;
+    let iconLink = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+    if (!iconLink) {
+      iconLink = document.createElement('link');
+      iconLink.rel = 'icon';
+      document.head.appendChild(iconLink);
+    }
+    iconLink.href = iconHref;
+  }, [route, products, site.sn, site.seo, site.logo]);
 
   const routeKey =
     route.name === 'detail'
