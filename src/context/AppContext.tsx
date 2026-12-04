@@ -33,6 +33,7 @@ import {
   Timestamp,
 } from 'firebase/firestore';
 import { auth, db, googleProvider, handleFirestoreError, OperationType, testConnection } from '../firebase';
+import { syncFirestoreFileAccess } from '../utils/media';
 import {
   BOOTSTRAP_ADMIN_EMAIL,
   DEFAULT_PRODUCTS,
@@ -1352,6 +1353,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           createdAt: snap.exists() ? snap.data().createdAt : serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
+        await syncFirestoreFileAccess(product.fileUrl, product.id, Number(product.price || 0) <= 0);
         await logActivity(`${snap.exists() ? 'Updated' : 'Created'} product: ${product.title}`);
         showToast('প্রোডাক্ট সেভ হয়েছে');
       } catch (error) {

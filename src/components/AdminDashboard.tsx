@@ -43,6 +43,12 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { CourseLesson, CourseModule, OrderStatus, Product, ProductFAQ, ProductType, SiteConfig } from '../types';
+import {
+  formatFileSizeLabel,
+  isFirestoreFileUrl,
+  MAX_DIGITAL_FILE_BYTES,
+  uploadFirestoreDigitalFile,
+} from '../utils/media';
 import { PREMIUM_EASE } from './MotionPrimitives';
 
 type AdminTab = 'dash' | 'items' | 'ord' | 'cp' | 'fin' | 'stu' | 'con' | 'rev' | 'ann' | 'set' | 'log';
@@ -151,6 +157,8 @@ export const AdminDashboard: React.FC = () => {
   const [orderStatusFilter, setOrderStatusFilter] = useState('');
   const [studentQuery, setStudentQuery] = useState('');
   const [editing, setEditing] = useState<Product | null>(null);
+  const [fileUploadPct, setFileUploadPct] = useState<number | null>(null);
+  const [fileUploadError, setFileUploadError] = useState('');
 
   // Manual enrollment form state
   const [manItem, setManItem] = useState(products[0]?.id || '1');
@@ -268,6 +276,47 @@ export const AdminDashboard: React.FC = () => {
     const aov = paid.length ? Math.round(rev / paid.length) : 0;
     return { paid, rev, fee, ex, gp: rev - fee, np: rev - fee - ex, pending, refunded, aov };
   }, [orders, expenses, rangeDays, site.fee]);
+
+  const searchResults = useMemo(() => {
+    const q = globalSearch.trim().toLowerCase();
+    if (!q) return [];
+    return [
+      ...products
+        .filter((p) => p.title.toLowerCase().includes(q))
+        .slice(0, 4)
+        .map((p) => ({ kind: 'Product', label: p.title, action: () => { setProdQuery(p.title); setTab('items'); setGlobalSearch(''); } })),
+      ...students
+        .filter((s) => `${s.displayName} ${s.email}`.toLowerCase().includes(q))
+        .slice(0, 3)
+        .map((s) => ({ kind: 'Student', label: `${s.displayName} · ${s.email}`, action: () => { setStudentQuery(s.email); setTab('stu'); setGlobalSearch(''); } })),
+      ...orders
+        .filter((o) => `${o.id} ${o.userName} ${o.userEmail}`.toLowerCase().includes(q))
+        .slice(0, 3)
+        .map((o) => ({ kind: 'Order', label: `${o.id} · ${o.userName}`, action: () => { setOrderQuery(o.id); setTab('ord'); setGlobalSearch(''); } })),
+    ];
+  }, [globalSearch, products, students, orders]);
+
+  // Chart data (14 days)
+  const chartDays = useMemo(() => {
+    const n = rangeDays === 7 ? 7 : 14;
+    const now = new Date();
+    now.setHours(0, 0, 0, 0);
+    const list = Array.from({ length: n }, (_, k) => {
+      const d = new Date(+now - (n - 1 - k) * 86400000);
+      return { date: d, total: 0 };
+    });
+    orders
+      .filter((o) => o.status === 'paid')
+      .forEach((o) => {
+        const od = new Date(o.createdAtMs);
+        od.setHours(0, 0, 0, 0);
+        const match = list.find((item) => +item.date === +od);
+        if (match) match.total += o.amount;
+      });
+    return list;
+  }, [orders, rangeDays]);
+
+  const chartMax = Math.max(...chartDays.map((d) => d.total), 1);
 
   // Role-based access check!
   if (!user) {
@@ -402,47 +451,6 @@ export const AdminDashboard: React.FC = () => {
     navigator.clipboard?.writeText(csv);
     showToast('CSV কপি হয়েছে');
   };
-
-  const searchResults = useMemo(() => {
-    const q = globalSearch.trim().toLowerCase();
-    if (!q) return [];
-    return [
-      ...products
-        .filter((p) => p.title.toLowerCase().includes(q))
-        .slice(0, 4)
-        .map((p) => ({ kind: 'Product', label: p.title, action: () => { setProdQuery(p.title); setTab('items'); setGlobalSearch(''); } })),
-      ...students
-        .filter((s) => `${s.displayName} ${s.email}`.toLowerCase().includes(q))
-        .slice(0, 3)
-        .map((s) => ({ kind: 'Student', label: `${s.displayName} · ${s.email}`, action: () => { setStudentQuery(s.email); setTab('stu'); setGlobalSearch(''); } })),
-      ...orders
-        .filter((o) => `${o.id} ${o.userName} ${o.userEmail}`.toLowerCase().includes(q))
-        .slice(0, 3)
-        .map((o) => ({ kind: 'Order', label: `${o.id} · ${o.userName}`, action: () => { setOrderQuery(o.id); setTab('ord'); setGlobalSearch(''); } })),
-    ];
-  }, [globalSearch, products, students, orders]);
-
-  // Chart data (14 days)
-  const chartDays = useMemo(() => {
-    const n = rangeDays === 7 ? 7 : 14;
-    const now = new Date();
-    now.setHours(0, 0, 0, 0);
-    const list = Array.from({ length: n }, (_, k) => {
-      const d = new Date(+now - (n - 1 - k) * 86400000);
-      return { date: d, total: 0 };
-    });
-    orders
-      .filter((o) => o.status === 'paid')
-      .forEach((o) => {
-        const od = new Date(o.createdAtMs);
-        od.setHours(0, 0, 0, 0);
-        const match = list.find((item) => +item.date === +od);
-        if (match) match.total += o.amount;
-      });
-    return list;
-  }, [orders, rangeDays]);
-
-  const chartMax = Math.max(...chartDays.map((d) => d.total), 1);
 
   const renderAdminSidebarInner = (isDrawer = false) => (
     <>
@@ -1229,9 +1237,20 @@ export const AdminDashboard: React.FC = () => {
                           <div className="relative">
                             <Link2 className="w-4 h-4 text-[var(--mute)] absolute left-3 top-3" />
                             <input
-                              value={editing.fileUrl?.startsWith('data:') ? '' : editing.fileUrl || ''}
-                              onChange={(e) => setEditing({ ...editing, fileUrl: e.target.value })}
-                              placeholder="https://drive.google.com/file/d/... or https://.../book.pdf"
+                              value={
+                                editing.fileUrl?.startsWith('data:') || isFirestoreFileUrl(editing.fileUrl)
+                                  ? ''
+                                  : editing.fileUrl || ''
+                              }
+                              onChange={(e) => {
+                                setFileUploadError('');
+                                setEditing({ ...editing, fileUrl: e.target.value });
+                              }}
+                              placeholder={
+                                isFirestoreFileUrl(editing.fileUrl)
+                                  ? 'Uploaded to Cloud Storage (or paste external URL to replace)'
+                                  : 'https://drive.google.com/file/d/... or https://.../book.pdf'
+                              }
                               className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--bg)] text-sm font-normal focus:outline-none focus:border-[var(--red)]"
                             />
                           </div>
@@ -1239,44 +1258,88 @@ export const AdminDashboard: React.FC = () => {
                       </div>
 
                       <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                        <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-dashed border-[var(--line)] bg-[var(--bg)] hover:border-[var(--red)] text-xs font-semibold cursor-pointer transition-colors">
+                        <label
+                          className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-dashed border-[var(--line)] bg-[var(--bg)] hover:border-[var(--red)] text-xs font-semibold transition-colors ${
+                            fileUploadPct !== null ? 'opacity-65 cursor-wait' : 'cursor-pointer'
+                          }`}
+                        >
                           <Upload className="w-4 h-4 text-[var(--red)]" />
-                          <span>Upload PDF / ZIP directly (Max 130 KB inline)</span>
+                          <span>
+                            {fileUploadPct !== null
+                              ? `Uploading PDF / ZIP... ${fileUploadPct}%`
+                              : 'Upload PDF / ZIP directly (Max 25 MB)'}
+                          </span>
                           <input
                             type="file"
                             accept=".pdf,.zip,.txt,.doc,.docx"
+                            disabled={fileUploadPct !== null}
                             className="hidden"
-                            onChange={(e) => {
-                              const file = e.target.files?.[0];
-                              if (!file) return;
-                              if (file.size > 130 * 1024) {
-                                showToast('ফাইলটি ১৩০ KB-এর বেশি। বড় PDF-এর জন্য Google Drive বা Cloud লিংক উপরে পেস্ট করুন।');
+                            onChange={async (e) => {
+                              const inputEl = e.currentTarget;
+                              const file = inputEl.files?.[0];
+                              inputEl.value = '';
+                              if (!file || !editing) return;
+                              setFileUploadError('');
+
+                              if (file.size > MAX_DIGITAL_FILE_BYTES) {
+                                const msg = `ফাইলটি ২৫ MB-এর বেশি (${formatFileSizeLabel(file.size)})। ২৫ MB-এর নিচের ফাইল দিন অথবা Google Drive লিংক পেস্ট করুন।`;
+                                setFileUploadError(msg);
+                                showToast(msg);
                                 return;
                               }
-                              const reader = new FileReader();
-                              reader.onload = () => {
-                                setEditing({
-                                  ...editing,
-                                  fileUrl: String(reader.result || ''),
-                                  fileName: editing.fileName || file.name,
+
+                              try {
+                                setFileUploadPct(1);
+                                const uploaded = await uploadFirestoreDigitalFile({
+                                  file,
+                                  productId: editing.id,
+                                  isFree: Number(editing.price || 0) <= 0,
+                                  uploadedBy: user?.uid || 'admin',
+                                  onProgress: (pct) => setFileUploadPct(pct),
                                 });
-                                showToast(`ফাইল সংযুক্ত হয়েছে: ${file.name}`);
-                              };
-                              reader.readAsDataURL(file);
+                                setEditing((prev) =>
+                                  prev
+                                    ? {
+                                        ...prev,
+                                        fileUrl: uploaded.fileUrl,
+                                        fileName: uploaded.fileName,
+                                        size:
+                                          !prev.size || /^\d+(\.\d+)?\s*(KB|MB)$/i.test(prev.size.trim())
+                                            ? uploaded.sizeLabel
+                                            : prev.size,
+                                      }
+                                    : prev
+                                );
+                                showToast(`ফাইল আপলোড সম্পন্ন (${uploaded.sizeLabel}): ${uploaded.fileName}`);
+                              } catch (err) {
+                                const msg =
+                                  err instanceof Error
+                                    ? err.message
+                                    : 'ফাইল আপলোড করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।';
+                                setFileUploadError(msg);
+                                showToast(msg);
+                              } finally {
+                                setFileUploadPct(null);
+                              }
                             }}
                           />
                         </label>
 
                         {editing.fileUrl && (
                           <div className="flex items-center gap-3 text-xs">
-                            <span className="text-[var(--mute)] truncate max-w-[220px] font-mono-num">
-                              {editing.fileUrl.startsWith('data:')
-                                ? `Embedded file (${Math.round(editing.fileUrl.length / 1024)} KB)`
-                                : editing.fileUrl}
+                            <span className="text-[var(--mute)] truncate max-w-[260px] font-mono-num">
+                              {isFirestoreFileUrl(editing.fileUrl)
+                                ? `Cloud PDF/File Ready${editing.size ? ` · ${editing.size}` : ''}`
+                                : editing.fileUrl.startsWith('data:')
+                                  ? `Embedded file (${Math.round(editing.fileUrl.length / 1024)} KB)`
+                                  : editing.fileUrl}
                             </span>
                             <button
                               type="button"
-                              onClick={() => setEditing({ ...editing, fileUrl: '' })}
+                              onClick={() => {
+                                setFileUploadError('');
+                                setEditing({ ...editing, fileUrl: '' });
+                              }}
                               className="text-[var(--red)] font-semibold hover:underline cursor-pointer"
                             >
                               Remove
@@ -1284,6 +1347,26 @@ export const AdminDashboard: React.FC = () => {
                           </div>
                         )}
                       </div>
+
+                      {fileUploadPct !== null && (
+                        <div className="space-y-1.5 pt-1">
+                          <div className="h-2 rounded-full bg-[var(--bg)] border border-[var(--line)] overflow-hidden">
+                            <div
+                              className="h-full bg-gradient-to-r from-[var(--red)] to-[#ff5c1a] transition-all duration-200"
+                              style={{ width: `${fileUploadPct}%` }}
+                            />
+                          </div>
+                          <div className="text-[11px] text-[var(--mute)]">
+                            বড় ফাইল নিরাপদভাবে ক্লাউডে সেভ হচ্ছে... দয়া করে অপেক্ষা করুন ({fileUploadPct}%)
+                          </div>
+                        </div>
+                      )}
+
+                      {fileUploadError && (
+                        <div className="p-3 rounded-xl border border-red-300 dark:border-red-900 bg-red-50 dark:bg-red-950/40 text-xs text-[var(--red)]">
+                          {fileUploadError}
+                        </div>
+                      )}
                     </section>
 
                     {/* 4. Visual Course Curriculum & Recorded Video Link Builder */}

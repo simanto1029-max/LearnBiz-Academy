@@ -24,7 +24,12 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { CourseLesson } from '../types';
-import { getDigitalFileUrls, triggerDigitalDownload } from '../utils/media';
+import {
+  getDigitalFileUrls,
+  isFirestoreFileUrl,
+  resolveFirestoreFileObjectUrl,
+  triggerDigitalDownload,
+} from '../utils/media';
 import { PREMIUM_EASE, Reveal, StaggerGrid, StaggerItem } from './MotionPrimitives';
 import { ProductCard } from './ProductCard';
 import { ReviewSection } from './ReviewSection';
@@ -66,6 +71,13 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
   const [imgError, setImgError] = useState(false);
   const [expandedModules, setExpandedModules] = useState<number[]>([]);
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
+  const [resolvedCloudFile, setResolvedCloudFile] = useState<{
+    objectUrl: string;
+    mimeType: string;
+    fileName: string;
+  } | null>(null);
+  const [loadingCloudFile, setLoadingCloudFile] = useState(false);
+  const [downloadingFile, setDownloadingFile] = useState(false);
 
   useEffect(() => {
     setImgError(false);
@@ -76,6 +88,9 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
     setActiveFreeLesson(null);
     setExpandedModules([]);
     setOpenFaqIdx(0);
+    setResolvedCloudFile(null);
+    setLoadingCloudFile(false);
+    setDownloadingFile(false);
   }, [id]);
 
   // Compute item-specific approved review stats
@@ -88,6 +103,38 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
       itemReviewCount: itemRevs.length,
     };
   }, [reviews, id]);
+
+  const productFileUrl = product?.fileUrl;
+  const isCloudStoredFile = isFirestoreFileUrl(productFileUrl);
+
+  useEffect(() => {
+    if (!product || !freeResourceOpen || !isCloudStoredFile || !productFileUrl || resolvedCloudFile) return;
+    let cancelled = false;
+    setLoadingCloudFile(true);
+    resolveFirestoreFileObjectUrl(productFileUrl)
+      .then((res) => {
+        if (cancelled) return;
+        setResolvedCloudFile({
+          objectUrl: res.objectUrl,
+          mimeType: res.mimeType,
+          fileName: res.fileName,
+        });
+        if (res.mimeType === 'application/pdf' || res.fileName.toLowerCase().endsWith('.pdf')) {
+          setShowFreePdfReader(true);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          showToast(err instanceof Error ? err.message : 'ফাইল লোড করতে সমস্যা হয়েছে');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingCloudFile(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [product, freeResourceOpen, isCloudStoredFile, productFileUrl, resolvedCloudFile, showToast]);
 
   if (!product) {
     return (
@@ -139,15 +186,31 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
   const faqItems = (product.faq || []).filter((f) => f.q.trim() && f.a.trim());
 
   const digitalUrls = getDigitalFileUrls(product.fileUrl);
+  const effectivePreviewUrl =
+    digitalUrls.previewUrl ||
+    (resolvedCloudFile &&
+    (resolvedCloudFile.mimeType === 'application/pdf' ||
+      resolvedCloudFile.mimeType.startsWith('text/') ||
+      resolvedCloudFile.fileName.toLowerCase().endsWith('.pdf'))
+      ? resolvedCloudFile.objectUrl
+      : null);
 
-  const handleDownloadFreeFile = (customUrl?: string, customName?: string) => {
-    triggerDigitalDownload({
-      rawUrl: customUrl || product.fileUrl,
-      fileName: customName || product.fileName,
-      fallbackTitle: product.title,
-      fallbackContent: `LearnBiz Academy Free Resource\nTitle: ${product.title}\nAuthor: ${product.who}\n\nSummary:\n${product.desc}\n\nKey Takeaways:\n${product.outcomes.map((o, idx) => `${idx + 1}. ${o}`).join('\n')}\n`,
-    });
-    showToast('ফাইল ডাউনলোড শুরু হয়েছে');
+  const handleDownloadFreeFile = async (customUrl?: string, customName?: string) => {
+    if (downloadingFile) return;
+    setDownloadingFile(true);
+    try {
+      await triggerDigitalDownload({
+        rawUrl: customUrl || product.fileUrl,
+        fileName: customName || product.fileName,
+        fallbackTitle: product.title,
+        fallbackContent: `LearnBiz Academy Free Resource\nTitle: ${product.title}\nAuthor: ${product.who}\n\nSummary:\n${product.desc}\n\nKey Takeaways:\n${product.outcomes.map((o, idx) => `${idx + 1}. ${o}`).join('\n')}\n`,
+      });
+      showToast('ফাইল ডাউনলোড শুরু হয়েছে');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'ফাইল ডাউনলোড করা যায়নি');
+    } finally {
+      setDownloadingFile(false);
+    }
   };
 
   const toggleModule = (idx: number) => {
@@ -165,7 +228,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
         setActiveFreeLesson(startLesson);
         setFreeCourseOpen(true);
       } else {
-        setShowFreePdfReader(Boolean(digitalUrls.previewUrl));
+        setShowFreePdfReader(Boolean(effectivePreviewUrl || isCloudStoredFile));
         setFreeResourceOpen(true);
       }
       return;
@@ -820,7 +883,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
               )}
 
               <div className="flex flex-wrap items-center gap-2.5">
-                {digitalUrls.downloadUrl && !digitalUrls.isDataUrl ? (
+                {digitalUrls.downloadUrl && !digitalUrls.isDataUrl && !isCloudStoredFile ? (
                   <a
                     href={digitalUrls.downloadUrl}
                     target="_blank"
@@ -835,15 +898,20 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
                 ) : (
                   <button
                     type="button"
+                    disabled={downloadingFile}
                     onClick={() => handleDownloadFreeFile()}
-                    className="lb-btn-shine inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white font-bold text-sm cursor-pointer"
+                    className="lb-btn-shine inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white font-bold text-sm cursor-pointer disabled:opacity-70"
                   >
                     <Download className="w-4 h-4" />
-                    <span>ফাইল ডাউনলোড করুন ({product.size || 'PDF / ZIP'})</span>
+                    <span>
+                      {downloadingFile
+                        ? 'ফাইল ডাউনলোড হচ্ছে...'
+                        : `ফাইল ডাউনলোড করুন (${product.size || 'PDF / ZIP'})`}
+                    </span>
                   </button>
                 )}
 
-                {digitalUrls.previewUrl && (
+                {(effectivePreviewUrl || loadingCloudFile) && (
                   <button
                     type="button"
                     onClick={() => setShowFreePdfReader((v) => !v)}
@@ -854,9 +922,9 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
                   </button>
                 )}
 
-                {digitalUrls.previewUrl && !digitalUrls.isDataUrl && (
+                {effectivePreviewUrl && !digitalUrls.isDataUrl && (
                   <a
-                    href={digitalUrls.previewUrl}
+                    href={effectivePreviewUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-2 px-4 py-3 rounded-xl border border-[var(--line)] hover:border-[var(--red)] text-sm font-medium text-[var(--ink)]"
@@ -867,9 +935,15 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
                 )}
               </div>
 
-              {showFreePdfReader && digitalUrls.previewUrl && (
+              {showFreePdfReader && (loadingCloudFile || effectivePreviewUrl) && (
                 <div className="rounded-xl overflow-hidden border border-[var(--line)] bg-neutral-100 dark:bg-neutral-900 h-[400px] sm:h-[520px]">
-                  <iframe src={digitalUrls.previewUrl} title={product.title} className="w-full h-full border-0" />
+                  {loadingCloudFile && !effectivePreviewUrl ? (
+                    <div className="w-full h-full grid place-items-center text-sm text-[var(--mute)]">
+                      PDF রিডার লোড হচ্ছে...
+                    </div>
+                  ) : effectivePreviewUrl ? (
+                    <iframe src={effectivePreviewUrl} title={product.title} className="w-full h-full border-0" />
+                  ) : null}
                 </div>
               )}
             </motion.div>

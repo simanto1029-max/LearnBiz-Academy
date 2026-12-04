@@ -36,7 +36,12 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { CourseLesson, Enrollment, Order, Product } from '../types';
-import { getDigitalFileUrls, triggerDigitalDownload } from '../utils/media';
+import {
+  getDigitalFileUrls,
+  isFirestoreFileUrl,
+  resolveFirestoreFileObjectUrl,
+  triggerDigitalDownload,
+} from '../utils/media';
 import { PREMIUM_EASE } from './MotionPrimitives';
 import { VideoPlayer } from './VideoPlayer';
 import { ProfileSettingsPanel } from './ProfileSettingsPanel';
@@ -100,6 +105,10 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   const [certificateProd, setCertificateProd] = useState<Product | null>(null);
   const [showPdfReader, setShowPdfReader] = useState(false);
   const [inlineReaderId, setInlineReaderId] = useState<string | null>(null);
+  const [resolvedCloudFiles, setResolvedCloudFiles] = useState<
+    Record<string, { objectUrl: string; mimeType: string; fileName: string }>
+  >({});
+  const [loadingCloudKey, setLoadingCloudKey] = useState<string | null>(null);
   const [headerImgBroken, setHeaderImgBroken] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -150,13 +159,20 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
 
   const digitalResourcePairs = useMemo(
     () =>
-      enrolledPairs.filter(
-        ({ prod }) =>
+      enrolledPairs.filter(({ prod }) => {
+        const f = getDigitalFileUrls(prod.fileUrl);
+        return (
           prod.type === 'ebook' ||
           prod.type === 'template' ||
-          Boolean(getDigitalFileUrls(prod.fileUrl).downloadUrl) ||
-          prod.modules.some((m) => m.lessons.some((l) => Boolean(getDigitalFileUrls(l.resourceUrl).downloadUrl)))
-      ),
+          Boolean(f.downloadUrl || f.isFirestoreFile) ||
+          prod.modules.some((m) =>
+            m.lessons.some((l) => {
+              const lf = getDigitalFileUrls(l.resourceUrl);
+              return Boolean(lf.downloadUrl || lf.isFirestoreFile);
+            })
+          )
+        );
+      }),
     [enrolledPairs]
   );
 
@@ -332,14 +348,37 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
     );
   }
 
-  const handleDownloadResource = (prod: Product, customUrl?: string, customName?: string) => {
-    triggerDigitalDownload({
-      rawUrl: customUrl || prod.fileUrl,
-      fileName: customName || prod.fileName,
-      fallbackTitle: prod.title,
-      fallbackContent: `${brandBase} Academy Resource\nTitle: ${prod.title}\nAuthor: ${prod.who}\n\nSummary:\n${prod.desc}\n\nKey Takeaways:\n${prod.outcomes.map((o, idx) => `${idx + 1}. ${o}`).join('\n')}\n`,
-    });
-    showToast('ফাইল ডাউনলোড শুরু হয়েছে');
+  const ensureResolvedCloudFile = async (rawUrl: string) => {
+    if (resolvedCloudFiles[rawUrl]) return resolvedCloudFiles[rawUrl];
+    setLoadingCloudKey(rawUrl);
+    try {
+      const res = await resolveFirestoreFileObjectUrl(rawUrl);
+      const entry = { objectUrl: res.objectUrl, mimeType: res.mimeType, fileName: res.fileName };
+      setResolvedCloudFiles((prev) => ({ ...prev, [rawUrl]: entry }));
+      return entry;
+    } finally {
+      setLoadingCloudKey((prev) => (prev === rawUrl ? null : prev));
+    }
+  };
+
+  const handleDownloadResource = async (prod: Product, customUrl?: string, customName?: string) => {
+    const targetUrl = customUrl || prod.fileUrl;
+    try {
+      if (targetUrl && isFirestoreFileUrl(targetUrl)) {
+        setLoadingCloudKey(`dl:${targetUrl}`);
+      }
+      await triggerDigitalDownload({
+        rawUrl: targetUrl,
+        fileName: customName || prod.fileName,
+        fallbackTitle: prod.title,
+        fallbackContent: `${brandBase} Academy Resource\nTitle: ${prod.title}\nAuthor: ${prod.who}\n\nSummary:\n${prod.desc}\n\nKey Takeaways:\n${prod.outcomes.map((o, idx) => `${idx + 1}. ${o}`).join('\n')}\n`,
+      });
+      showToast('ফাইল ডাউনলোড শুরু হয়েছে');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'ফাইল ডাউনলোড করা যায়নি');
+    } finally {
+      setLoadingCloudKey((prev) => (prev === `dl:${targetUrl}` ? null : prev));
+    }
   };
 
   const handleSubmitNewReview = async (e: React.FormEvent) => {
@@ -543,7 +582,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                           </a>
                         )}
 
-                        {digitalUrls.downloadUrl && (
+                        {(digitalUrls.downloadUrl || digitalUrls.isFirestoreFile) && (
                           <button
                             type="button"
                             onClick={() => handleDownloadResource(prod)}
@@ -627,7 +666,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                 )}
 
                 <div className="flex flex-wrap gap-3">
-                  {digitalUrls.downloadUrl && !digitalUrls.isDataUrl ? (
+                  {digitalUrls.downloadUrl && !digitalUrls.isDataUrl && !digitalUrls.isFirestoreFile ? (
                     <a
                       href={digitalUrls.downloadUrl}
                       target="_blank"
@@ -642,18 +681,33 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                   ) : (
                     <button
                       type="button"
+                      disabled={loadingCloudKey === `dl:${prod.fileUrl}`}
                       onClick={() => handleDownloadResource(prod)}
-                      className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white font-semibold text-sm cursor-pointer"
+                      className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white font-semibold text-sm cursor-pointer disabled:opacity-70"
                     >
                       <Download className="w-4 h-4" />
-                      <span>ফাইল ডাউনলোড করুন ({prod.size || 'PDF / ZIP'})</span>
+                      <span>
+                        {loadingCloudKey === `dl:${prod.fileUrl}`
+                          ? 'ডাউনলোড হচ্ছে...'
+                          : `ফাইল ডাউনলোড করুন (${prod.size || 'PDF / ZIP'})`}
+                      </span>
                     </button>
                   )}
 
-                  {digitalUrls.previewUrl && (
+                  {(digitalUrls.previewUrl || digitalUrls.isFirestoreFile) && (
                     <button
                       type="button"
-                      onClick={() => setShowPdfReader((v) => !v)}
+                      onClick={async () => {
+                        const next = !showPdfReader;
+                        setShowPdfReader(next);
+                        if (next && digitalUrls.isFirestoreFile && prod.fileUrl) {
+                          try {
+                            await ensureResolvedCloudFile(prod.fileUrl);
+                          } catch (err) {
+                            showToast(err instanceof Error ? err.message : 'রিডার লোড করা যায়নি');
+                          }
+                        }
+                      }}
                       className="inline-flex items-center gap-2 px-5 py-3 rounded-xl border border-[var(--line)] hover:border-[var(--red)] text-[var(--ink)] font-semibold text-sm cursor-pointer"
                     >
                       <Eye className="w-4 h-4 text-[var(--red)]" />
@@ -661,24 +715,37 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                     </button>
                   )}
 
-                  {digitalUrls.previewUrl && !digitalUrls.isDataUrl && (
-                    <a
-                      href={digitalUrls.previewUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 px-4 py-3 rounded-xl border border-[var(--line)] text-sm font-medium text-[var(--ink)]"
-                    >
-                      <ExternalLink className="w-4 h-4" />
-                      <span>নতুন ট্যাবে খুলুন</span>
-                    </a>
-                  )}
+                  {(digitalUrls.previewUrl || (prod.fileUrl && resolvedCloudFiles[prod.fileUrl]?.objectUrl)) &&
+                    !digitalUrls.isDataUrl && (
+                      <a
+                        href={digitalUrls.previewUrl || resolvedCloudFiles[prod.fileUrl!]?.objectUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-2 px-4 py-3 rounded-xl border border-[var(--line)] text-sm font-medium text-[var(--ink)]"
+                      >
+                        <ExternalLink className="w-4 h-4" />
+                        <span>নতুন ট্যাবে খুলুন</span>
+                      </a>
+                    )}
                 </div>
 
-                {showPdfReader && digitalUrls.previewUrl && (
-                  <div className="rounded-xl overflow-hidden border border-[var(--line)] bg-neutral-100 dark:bg-neutral-900 h-[380px] sm:h-[540px]">
-                    <iframe src={digitalUrls.previewUrl} title={prod.title} className="w-full h-full border-0" />
-                  </div>
-                )}
+                {showPdfReader &&
+                  (digitalUrls.previewUrl ||
+                    (prod.fileUrl && (loadingCloudKey === prod.fileUrl || resolvedCloudFiles[prod.fileUrl]))) && (
+                    <div className="rounded-xl overflow-hidden border border-[var(--line)] bg-neutral-100 dark:bg-neutral-900 h-[380px] sm:h-[540px]">
+                      {prod.fileUrl && loadingCloudKey === prod.fileUrl && !resolvedCloudFiles[prod.fileUrl] ? (
+                        <div className="w-full h-full grid place-items-center text-sm text-[var(--mute)]">
+                          PDF লোড হচ্ছে...
+                        </div>
+                      ) : (
+                        <iframe
+                          src={digitalUrls.previewUrl || (prod.fileUrl ? resolvedCloudFiles[prod.fileUrl]?.objectUrl : '')}
+                          title={prod.title}
+                          className="w-full h-full border-0"
+                        />
+                      )}
+                    </div>
+                  )}
               </div>
             )}
           </div>
@@ -1410,7 +1477,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2">
-                          {urls.downloadUrl && !urls.isDataUrl ? (
+                          {urls.downloadUrl && !urls.isDataUrl && !urls.isFirestoreFile ? (
                             <a
                               href={urls.downloadUrl}
                               target="_blank"
@@ -1425,18 +1492,29 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                           ) : (
                             <button
                               type="button"
+                              disabled={loadingCloudKey === `dl:${prod.fileUrl}`}
                               onClick={() => handleDownloadResource(prod)}
-                              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white text-xs font-semibold cursor-pointer"
+                              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white text-xs font-semibold cursor-pointer disabled:opacity-70"
                             >
                               <Download className="w-4 h-4" />
-                              <span>ডাউনলোড</span>
+                              <span>{loadingCloudKey === `dl:${prod.fileUrl}` ? 'ডাউনলোড হচ্ছে...' : 'ডাউনলোড'}</span>
                             </button>
                           )}
 
-                          {urls.previewUrl && (
+                          {(urls.previewUrl || urls.isFirestoreFile) && (
                             <button
                               type="button"
-                              onClick={() => setInlineReaderId(isOpen ? null : prod.id)}
+                              onClick={async () => {
+                                const nextOpen = isOpen ? null : prod.id;
+                                setInlineReaderId(nextOpen);
+                                if (nextOpen && urls.isFirestoreFile && prod.fileUrl) {
+                                  try {
+                                    await ensureResolvedCloudFile(prod.fileUrl);
+                                  } catch (err) {
+                                    showToast(err instanceof Error ? err.message : 'রিডার লোড করা যায়নি');
+                                  }
+                                }
+                              }}
                               className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-[var(--line)] hover:border-[var(--red)] text-xs font-semibold text-[var(--ink)] cursor-pointer"
                             >
                               <Eye className="w-4 h-4 text-[var(--red)]" />
@@ -1462,11 +1540,23 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                         </div>
                       )}
 
-                      {isOpen && urls.previewUrl && (
-                        <div className="rounded-xl overflow-hidden border border-[var(--line)] bg-neutral-100 dark:bg-neutral-900 h-[420px]">
-                          <iframe src={urls.previewUrl} title={prod.title} className="w-full h-full border-0" />
-                        </div>
-                      )}
+                      {isOpen &&
+                        (urls.previewUrl ||
+                          (prod.fileUrl && (loadingCloudKey === prod.fileUrl || resolvedCloudFiles[prod.fileUrl]))) && (
+                          <div className="rounded-xl overflow-hidden border border-[var(--line)] bg-neutral-100 dark:bg-neutral-900 h-[420px]">
+                            {prod.fileUrl && loadingCloudKey === prod.fileUrl && !resolvedCloudFiles[prod.fileUrl] ? (
+                              <div className="w-full h-full grid place-items-center text-sm text-[var(--mute)]">
+                                PDF লোড হচ্ছে...
+                              </div>
+                            ) : (
+                              <iframe
+                                src={urls.previewUrl || (prod.fileUrl ? resolvedCloudFiles[prod.fileUrl]?.objectUrl : '')}
+                                title={prod.title}
+                                className="w-full h-full border-0"
+                              />
+                            )}
+                          </div>
+                        )}
                     </div>
                   );
                 })}

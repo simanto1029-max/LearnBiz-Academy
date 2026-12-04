@@ -246,6 +246,29 @@ service cloud.firestore {
         && d.createdAt is timestamp;
     }
 
+    function isValidProductFile(d) {
+      return d.keys().hasAll(['id', 'productId', 'fileName', 'mimeType', 'totalBytes', 'chunkCount', 'isFree', 'uploadedBy', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['id', 'productId', 'fileName', 'mimeType', 'totalBytes', 'chunkCount', 'isFree', 'uploadedBy', 'createdAt', 'updatedAt'])
+        && isValidId(d.id)
+        && isValidId(d.productId)
+        && isStringBounded(d.fileName, 1, 240)
+        && isStringBounded(d.mimeType, 1, 120)
+        && d.totalBytes is number && d.totalBytes >= 1 && d.totalBytes <= 26214400
+        && d.chunkCount is number && d.chunkCount >= 1 && d.chunkCount <= 100
+        && d.isFree is bool
+        && isValidId(d.uploadedBy)
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidProductFileChunk(d) {
+      return d.keys().hasAll(['index', 'data', 'createdAt'])
+        && d.keys().hasOnly(['index', 'data', 'createdAt'])
+        && d.index is number && d.index >= 0 && d.index <= 99
+        && isStringBounded(d.data, 1, 600000)
+        && d.createdAt is timestamp;
+    }
+
     // --- Collection Rules ---
 
     // Startup connection validation
@@ -331,6 +354,65 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time;
       allow delete: if isValidId(productId) && isAdmin();
+    }
+
+    // Chunked Digital Product Files (up to 25 MB PDFs/ZIPs)
+    match /productFiles/{fileId} {
+      allow get: if isValidId(fileId) && (
+        isAdmin()
+        || (
+          resource != null && (
+            existing().isFree == true
+            || (
+              isSignedIn()
+              && exists(/databases/$(database)/documents/enrollments/$(request.auth.uid + '_' + existing().productId))
+              && get(/databases/$(database)/documents/enrollments/$(request.auth.uid + '_' + existing().productId)).data.status == 'active'
+            )
+          )
+        )
+      );
+      allow list: if isAdmin();
+      allow create: if isValidId(fileId)
+        && isAdmin()
+        && isValidProductFile(incoming())
+        && incoming().id == fileId
+        && incoming().uploadedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(fileId)
+        && isAdmin()
+        && isValidProductFile(incoming())
+        && incoming().id == existing().id
+        && incoming().uploadedBy == existing().uploadedBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(fileId) && isAdmin();
+
+      match /chunks/{chunkId} {
+        allow get: if isValidId(fileId) && isValidId(chunkId) && (
+          isAdmin()
+          || (
+            exists(/databases/$(database)/documents/productFiles/$(fileId))
+            && (
+              get(/databases/$(database)/documents/productFiles/$(fileId)).data.isFree == true
+              || (
+                isSignedIn()
+                && exists(/databases/$(database)/documents/enrollments/$(request.auth.uid + '_' + get(/databases/$(database)/documents/productFiles/$(fileId)).data.productId))
+                && get(/databases/$(database)/documents/enrollments/$(request.auth.uid + '_' + get(/databases/$(database)/documents/productFiles/$(fileId)).data.productId)).data.status == 'active'
+              )
+            )
+          )
+        );
+        allow list: if false;
+        allow create: if isValidId(fileId)
+          && isValidId(chunkId)
+          && isAdmin()
+          && isValidProductFileChunk(incoming())
+          && incoming().createdAt == request.time
+          && existsAfter(/databases/$(database)/documents/productFiles/$(fileId));
+        allow update: if false;
+        allow delete: if isValidId(fileId) && isValidId(chunkId) && isAdmin();
+      }
     }
 
     // Coupons

@@ -73,6 +73,35 @@
       },
       "required": ["id", "type", "title", "desc", "price", "published", "createdAt", "updatedAt"]
     },
+    "ProductFile": {
+      "title": "ProductFile",
+      "description": "Metadata descriptor for chunked digital product files (PDF, ZIP, DOCX) stored in Firestore.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "mimeType": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "totalBytes": { "type": "number" },
+        "chunkCount": { "type": "number" },
+        "isFree": { "type": "boolean" },
+        "uploadedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "productId", "fileName", "mimeType", "totalBytes", "chunkCount", "isFree", "uploadedBy", "createdAt", "updatedAt"]
+    },
+    "ProductFileChunk": {
+      "title": "ProductFileChunk",
+      "description": "Individual base64 binary chunk belonging to a ProductFile document.",
+      "type": "object",
+      "properties": {
+        "index": { "type": "number" },
+        "data": { "type": "string", "minLength": 1, "maxLength": 600000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["index", "data", "createdAt"]
+    },
     "Coupon": {
       "title": "Coupon",
       "description": "Discount coupon code configured by admins.",
@@ -228,6 +257,14 @@
     "/products/{productId}": {
       "schema": { "$ref": "#/entities/Product" },
       "description": "Courses, masterclasses, eBooks, and templates."
+    },
+    "/productFiles/{fileId}": {
+      "schema": { "$ref": "#/entities/ProductFile" },
+      "description": "Metadata for chunked digital product files (PDF, ZIP, docs)."
+    },
+    "/productFiles/{fileId}/chunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/ProductFileChunk" },
+      "description": "Immutable binary chunks for digital product files."
     },
     "/coupons/{couponCode}": {
       "schema": { "$ref": "#/entities/Coupon" },
