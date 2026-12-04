@@ -34,10 +34,10 @@ export const Navbar: React.FC = () => {
         : '';
 
   const navItems = [
-    { key: 'home', label: 'Home', href: '#home' },
-    { key: 'courses', label: 'Courses', href: '#courses' },
-    { key: 'ebooks', label: 'eBooks', href: '#ebooks' },
-    { key: 'shop', label: 'Shop', href: '#shop' },
+    { key: 'home', label: 'Home', href: '/' },
+    { key: 'courses', label: 'Courses', href: '/courses' },
+    { key: 'ebooks', label: 'eBooks', href: '/ebooks' },
+    { key: 'shop', label: 'Shop', href: '/shop' },
   ];
 
   const rawBrand = (site.sn || 'LearnBiz').trim();
@@ -52,7 +52,7 @@ export const Navbar: React.FC = () => {
               <a
                 href={site.ann.link}
                 onClick={(e) => {
-                  if (site.ann.link.startsWith('#')) {
+                  if (site.ann.link.startsWith('#') || site.ann.link.startsWith('/')) {
                     e.preventDefault();
                     navigate(site.ann.link);
                   }
@@ -85,10 +85,10 @@ export const Navbar: React.FC = () => {
               </button>
 
               <a
-                href="#home"
+                href="/"
                 onClick={(e) => {
                   e.preventDefault();
-                  navigate('#home');
+                  navigate('/');
                 }}
                 className="lb-press flex items-center gap-2 font-display font-bold text-[15px] sm:text-lg tracking-tight text-[var(--ink)] whitespace-nowrap shrink-0"
               >
@@ -128,10 +128,10 @@ export const Navbar: React.FC = () => {
               })}
               {isAdmin && (
                 <a
-                  href="#admin"
+                  href="/admin"
                   onClick={(e) => {
                     e.preventDefault();
-                    navigate('#admin');
+                    navigate('/admin');
                   }}
                   className="whitespace-nowrap shrink-0 py-1.5 text-[var(--red)] font-semibold hover:opacity-80 transition-opacity"
                 >
@@ -154,7 +154,7 @@ export const Navbar: React.FC = () => {
               {user ? (
                 <button
                   type="button"
-                  onClick={() => navigate('#dashboard')}
+                  onClick={() => navigate('/dashboard')}
                   className="lb-btn-shine inline-flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-4.5 py-1.5 sm:py-2 rounded-xl bg-gradient-to-r from-[var(--red)] to-[#ff5c1a] text-white text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 shadow-[0_8px_18px_-6px_rgba(255,59,0,0.5)] cursor-pointer"
                 >
                   <LayoutDashboard className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
@@ -211,7 +211,7 @@ export const Navbar: React.FC = () => {
                     {user && (
                       <button
                         type="button"
-                        onClick={() => navigate('#dashboard')}
+                        onClick={() => navigate('/dashboard')}
                         className="lb-press flex items-center justify-between w-full px-4 py-3 rounded-xl text-base font-medium text-[var(--ink)] hover:bg-[var(--bg)] cursor-pointer text-left"
                       >
                         <span>Student Dashboard</span>
@@ -222,7 +222,7 @@ export const Navbar: React.FC = () => {
                     {isAdmin && (
                       <button
                         type="button"
-                        onClick={() => navigate('#admin')}
+                        onClick={() => navigate('/admin')}
                         className="lb-press flex items-center justify-between w-full px-4 py-3 rounded-xl text-base font-semibold text-[var(--red)] bg-[var(--soft)] cursor-pointer text-left"
                       >
                         <span>Admin Panel</span>

@@ -62,7 +62,8 @@ export type RouteView =
   | { name: 'search'; q: string; cat: string }
   | { name: 'detail'; id: string }
   | { name: 'dashboard'; tab?: 'learning' | 'orders' | 'reviews' | 'profile'; playId?: string }
-  | { name: 'admin' };
+  | { name: 'admin' }
+  | { name: 'legal'; key: 'privacy' | 'terms' | 'refund' };
 
 interface AppContextValue {
   user: User | null;
@@ -211,14 +212,45 @@ function mapFirebaseAuthError(error: unknown, mode: 'google' | 'login' | 'regist
   return 'লগইন বা রেজিস্ট্রেশনে সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।';
 }
 
-function parseHash(): RouteView {
-  const raw = window.location.hash.replace(/^#/, '') || 'home';
-  const [pathPart, queryPart] = raw.split('?');
-  const params = new URLSearchParams(queryPart || '');
+const HOME_SECTION_IDS = new Set(['programs', 'founder', 'contact', 'reviews', 'faq']);
 
-  if (pathPart.startsWith('c/')) {
-    return { name: 'detail', id: pathPart.slice(2) };
+function normalizeRouteInput(target: string): string {
+  const trimmed = (target || '').trim();
+  if (!trimmed || trimmed === '/' || trimmed === '#home' || trimmed === '/home') return '/';
+
+  const withoutOrigin = trimmed.replace(/^https?:\/\/[^/]+/i, '');
+  const raw = withoutOrigin.replace(/^#/, '').replace(/^\/+/, '');
+  const [pathRaw, queryRaw] = raw.split('?');
+  const pathPart = (pathRaw || '').replace(/\/+$/, '');
+  const querySuffix = queryRaw ? `?${queryRaw}` : '';
+
+  if (!pathPart || pathPart === 'home') return querySuffix ? `/${querySuffix}` : '/';
+  if (pathPart.startsWith('c/')) return `/course/${pathPart.slice(2)}${querySuffix}`;
+  if (pathPart.startsWith('course/')) return `/course/${pathPart.slice(7)}${querySuffix}`;
+  if (pathPart.startsWith('courses/')) return `/course/${pathPart.slice(8)}${querySuffix}`;
+  if (pathPart.startsWith('ebook/')) return `/ebook/${pathPart.slice(6)}${querySuffix}`;
+  if (pathPart.startsWith('ebooks/')) return `/ebook/${pathPart.slice(7)}${querySuffix}`;
+  if (pathPart.startsWith('product/')) return `/course/${pathPart.slice(8)}${querySuffix}`;
+  if (pathPart === 'privacy' || pathPart === 'privacy-policy') return '/privacy-policy';
+  if (pathPart === 'terms' || pathPart === 'terms-of-service') return '/terms-of-service';
+  if (pathPart === 'refund' || pathPart === 'refund-policy') return '/refund-policy';
+  if (['courses', 'ebooks', 'shop', 'search', 'dashboard', 'admin'].includes(pathPart)) {
+    return `/${pathPart}${querySuffix}`;
   }
+  return `/${pathPart}${querySuffix}`;
+}
+
+function parseRoutePathAndSearch(pathPartInput: string, searchInput: string): RouteView {
+  const pathPart = pathPartInput.replace(/^\/+|\/+$/g, '');
+  const params = new URLSearchParams(searchInput.replace(/^\?/, ''));
+
+  if (pathPart.startsWith('c/')) return { name: 'detail', id: decodeURIComponent(pathPart.slice(2)) };
+  if (pathPart.startsWith('course/')) return { name: 'detail', id: decodeURIComponent(pathPart.slice(7)) };
+  if (pathPart.startsWith('courses/')) return { name: 'detail', id: decodeURIComponent(pathPart.slice(8)) };
+  if (pathPart.startsWith('ebook/')) return { name: 'detail', id: decodeURIComponent(pathPart.slice(6)) };
+  if (pathPart.startsWith('ebooks/')) return { name: 'detail', id: decodeURIComponent(pathPart.slice(7)) };
+  if (pathPart.startsWith('product/')) return { name: 'detail', id: decodeURIComponent(pathPart.slice(8)) };
+
   if (pathPart === 'courses') return { name: 'courses' };
   if (pathPart === 'ebooks') return { name: 'ebooks' };
   if (pathPart === 'shop') return { name: 'shop' };
@@ -233,7 +265,20 @@ function parseHash(): RouteView {
     return { name: 'dashboard', tab, playId };
   }
   if (pathPart === 'admin') return { name: 'admin' };
+  if (pathPart === 'privacy' || pathPart === 'privacy-policy') return { name: 'legal', key: 'privacy' };
+  if (pathPart === 'terms' || pathPart === 'terms-of-service') return { name: 'legal', key: 'terms' };
+  if (pathPart === 'refund' || pathPart === 'refund-policy') return { name: 'legal', key: 'refund' };
   return { name: 'home' };
+}
+
+function parseLocation(): RouteView {
+  if (typeof window === 'undefined') return { name: 'home' };
+  const rawHash = window.location.hash.replace(/^#/, '');
+  if (rawHash && !HOME_SECTION_IDS.has(rawHash.split('?')[0])) {
+    const [hashPath, hashQuery] = rawHash.split('?');
+    return parseRoutePathAndSearch(hashPath || '', hashQuery || '');
+  }
+  return parseRoutePathAndSearch(window.location.pathname, window.location.search);
 }
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -253,7 +298,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   });
 
-  const [route, setRoute] = useState<RouteView>(() => parseHash());
+  const [route, setRoute] = useState<RouteView>(() => parseLocation());
   const [site, setSite] = useState<SiteConfig>(DEFAULT_SITE_CONFIG);
   const [dbProducts, setDbProducts] = useState<Product[]>([]);
   const [productsLoaded, setProductsLoaded] = useState(false);
@@ -306,30 +351,61 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
   }, []);
 
-  const navigate = useCallback((hash: string) => {
-    const target = hash.startsWith('#') ? hash : `#${hash}`;
-    const sectionIds = ['#programs', '#founder', '#contact', '#reviews'];
-    if (sectionIds.includes(target)) {
-      if (window.location.hash !== '#home' && window.location.hash !== '') {
-        window.location.hash = '#home';
+  const navigate = useCallback((targetInput: string) => {
+    const trimmed = (targetInput || '').trim();
+    if (!trimmed) return;
+
+    // Handle external URLs safely
+    if (/^https?:\/\//i.test(trimmed) && !trimmed.startsWith(window.location.origin)) {
+      window.location.assign(trimmed);
+      return;
+    }
+
+    const withoutOrigin = trimmed.replace(/^https?:\/\/[^/]+/i, '');
+    const stripped = withoutOrigin.replace(/^\/?#/, '').replace(/^\/+/, '');
+    const sectionKey = stripped.split('?')[0];
+
+    if (HOME_SECTION_IDS.has(sectionKey)) {
+      const isCurrentlyHome = window.location.pathname === '/' || window.location.pathname === '';
+      if (!isCurrentlyHome) {
+        window.history.pushState(null, '', '/');
+        setRoute({ name: 'home' });
         setTimeout(() => {
-          document.getElementById(target.slice(1))?.scrollIntoView({ behavior: 'smooth' });
-        }, 80);
+          document.getElementById(sectionKey)?.scrollIntoView({ behavior: 'smooth' });
+        }, 90);
       } else {
-        document.getElementById(target.slice(1))?.scrollIntoView({ behavior: 'smooth' });
+        document.getElementById(sectionKey)?.scrollIntoView({ behavior: 'smooth' });
       }
       return;
     }
-    window.location.hash = target;
+
+    const cleanUrl = normalizeRouteInput(withoutOrigin);
+    const currentUrl = `${window.location.pathname}${window.location.search}`;
+    if (currentUrl !== cleanUrl || window.location.hash) {
+      window.history.pushState(null, '', cleanUrl);
+    }
+    setRoute(parseLocation());
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
 
   useEffect(() => {
-    const onHashChange = () => {
-      setRoute(parseHash());
+    // Upgrade legacy hash URLs (e.g. /#courses, /#c/1) to clean path URLs on first load
+    const rawHash = window.location.hash.replace(/^#/, '');
+    if (rawHash && !HOME_SECTION_IDS.has(rawHash.split('?')[0])) {
+      const cleanUrl = normalizeRouteInput(rawHash);
+      window.history.replaceState(null, '', cleanUrl);
+      setRoute(parseLocation());
+    }
+
+    const onRouteChange = () => {
+      setRoute(parseLocation());
     };
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
+    window.addEventListener('popstate', onRouteChange);
+    window.addEventListener('hashchange', onRouteChange);
+    return () => {
+      window.removeEventListener('popstate', onRouteChange);
+      window.removeEventListener('hashchange', onRouteChange);
+    };
   }, []);
 
   useEffect(() => {
@@ -890,7 +966,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const logout = useCallback(async () => {
     await signOut(auth);
     showToast('সফলভাবে লগআউট হয়েছে');
-    navigate('#home');
+    navigate('/');
   }, [navigate, showToast]);
 
   const updateUserProfile = useCallback(
@@ -1244,20 +1320,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [user, profile, ensureProductExistsInFirestore, showToast]
   );
 
-  // Handle SSLCommerz redirect return (#dashboard?payment=success&tranId=...&itemId=...&token=...)
+  // Handle SSLCommerz redirect return (/dashboard?payment=success&tranId=...&itemId=...&token=...)
   const handledRedirectTranRef = useRef<string | null>(null);
   useEffect(() => {
     if (!authReady) return;
     const rawHash = window.location.hash.replace(/^#/, '');
-    const [, queryPart] = rawHash.split('?');
-    if (!queryPart) return;
-    const params = new URLSearchParams(queryPart);
+    const [, hashQueryPart] = rawHash.split('?');
+    const queryStr = window.location.search.replace(/^\?/, '') || hashQueryPart || '';
+    if (!queryStr) return;
+    const params = new URLSearchParams(queryStr);
     const paymentStatus = params.get('payment');
     if (!paymentStatus) return;
 
     if (paymentStatus === 'fail' || paymentStatus === 'cancel') {
       showToast(paymentStatus === 'cancel' ? 'পেমেন্ট বাতিল করা হয়েছে।' : 'পেমেন্ট সম্পন্ন হয়নি। অনুগ্রহ করে আবার চেষ্টা করুন।');
-      window.location.hash = '#dashboard?tab=orders';
+      navigate('/dashboard?tab=orders');
       return;
     }
 
@@ -1287,7 +1364,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               tranId,
               paymentToken: token,
             });
-            window.location.hash = `#dashboard?play=${itemId}`;
+            navigate(`/dashboard?play=${itemId}`);
           } else {
             showToast('পেমেন্ট টোকেন যাচাই করা যায়নি।');
           }
@@ -1296,7 +1373,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
       })();
     }
-  }, [authReady, user, products, route, completeOnlineEnrollment, showToast]);
+  }, [authReady, user, products, route, completeOnlineEnrollment, navigate, showToast]);
 
   const submitManualEnrollment = useCallback(
     async (params: {

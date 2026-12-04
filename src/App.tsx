@@ -11,17 +11,63 @@ import { StudentDashboard } from './components/StudentDashboard';
 import { AdminDashboard } from './components/AdminDashboard';
 import { PaymentCheckoutModal } from './components/PaymentCheckoutModal';
 import { AuthModal } from './components/AuthModal';
+import { LegalPage } from './components/LegalPage';
 import { PREMIUM_EASE, ScrollProgressBar } from './components/MotionPrimitives';
 
 const AppShell: React.FC = () => {
-  const { route, toastMsg } = useApp();
+  const { route, toastMsg, products, site } = useApp();
+
+  React.useEffect(() => {
+    const rawBrand = (site.sn || 'LearnBiz').trim();
+    const brandTitle = rawBrand.toLowerCase().includes('academy') ? rawBrand : `${rawBrand} Academy`;
+
+    let pageTitle = site.seo || `${brandTitle} — প্রিমিয়াম অনলাইন কোর্স ও ডিজিটাল রিসোর্স`;
+    if (route.name === 'courses') pageTitle = `কোর্স ও মাস্টারক্লাস — ${brandTitle}`;
+    else if (route.name === 'ebooks') pageTitle = `eBooks ও গাইডবুক — ${brandTitle}`;
+    else if (route.name === 'shop') pageTitle = `ডিজিটাল শপ ও টেমপ্লেট — ${brandTitle}`;
+    else if (route.name === 'search') pageTitle = `সার্চ রেজাল্ট — ${brandTitle}`;
+    else if (route.name === 'dashboard') pageTitle = `স্টুডেন্ট ড্যাশবোর্ড — ${brandTitle}`;
+    else if (route.name === 'admin') pageTitle = `অ্যাডমিন প্যানেল — ${brandTitle}`;
+    else if (route.name === 'detail') {
+      const prod = products.find((p) => p.id === route.id);
+      pageTitle = prod ? `${prod.title} — ${brandTitle}` : `প্রোগ্রাম বিস্তারিত — ${brandTitle}`;
+    } else if (route.name === 'legal') {
+      const labels = {
+        privacy: 'Privacy Policy',
+        terms: 'Terms of Service',
+        refund: 'Refund Policy',
+      };
+      pageTitle = `${labels[route.key]} — ${brandTitle}`;
+    }
+
+    document.title = pageTitle;
+
+    const currentFullUrl = `${window.location.origin}${window.location.pathname}${window.location.search}`;
+    let canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    if (!canonical) {
+      canonical = document.createElement('link');
+      canonical.rel = 'canonical';
+      document.head.appendChild(canonical);
+    }
+    canonical.href = currentFullUrl;
+
+    let ogUrl = document.querySelector<HTMLMetaElement>('meta[property="og:url"]');
+    if (!ogUrl) {
+      ogUrl = document.createElement('meta');
+      ogUrl.setAttribute('property', 'og:url');
+      document.head.appendChild(ogUrl);
+    }
+    ogUrl.content = currentFullUrl;
+  }, [route, products, site.sn, site.seo]);
 
   const routeKey =
     route.name === 'detail'
       ? `detail-${route.id}`
       : route.name === 'search'
         ? `search-${route.cat}`
-        : route.name;
+        : route.name === 'legal'
+          ? `legal-${route.key}`
+          : route.name;
 
   const renderPage = () => {
     switch (route.name) {
@@ -68,6 +114,8 @@ const AppShell: React.FC = () => {
         return <StudentDashboard initialTab={route.tab} initialPlayId={route.playId} />;
       case 'admin':
         return <AdminDashboard />;
+      case 'legal':
+        return <LegalPage pageKey={route.key} />;
       case 'home':
       default:
         return <HomePage />;

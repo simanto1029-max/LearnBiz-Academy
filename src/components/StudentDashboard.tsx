@@ -505,7 +505,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
               onClick={() => {
                 setActiveCourseId(null);
                 setShowPdfReader(false);
-                navigate('#dashboard');
+                navigate('/dashboard');
               }}
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--red)] hover:underline cursor-pointer mb-1.5"
             >
@@ -805,11 +805,11 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
       {/* Brand Row */}
       <div className="flex items-center justify-between gap-2 pb-4 border-b border-white/10 shrink-0">
         <a
-          href="#home"
+          href="/"
           onClick={(e) => {
             e.preventDefault();
             setMobileMenuOpen(false);
-            navigate('#home');
+            navigate('/');
           }}
           className="flex items-center gap-2.5 text-white font-display font-bold text-lg px-1"
         >
@@ -878,7 +878,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
             type="button"
             onClick={() => {
               setMobileMenuOpen(false);
-              navigate('#admin');
+              navigate('/admin');
             }}
             className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium text-[#f5b09a] bg-white/5 hover:bg-white/10 transition-colors cursor-pointer"
           >
@@ -890,7 +890,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
           type="button"
           onClick={() => {
             setMobileMenuOpen(false);
-            navigate('#home');
+            navigate('/');
           }}
           className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium text-[#b8b3af] hover:bg-[#1b1b21] hover:text-white transition-colors cursor-pointer"
         >
@@ -927,10 +927,10 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
           </button>
 
           <a
-            href="#home"
+            href="/"
             onClick={(e) => {
               e.preventDefault();
-              navigate('#home');
+              navigate('/');
             }}
             className="flex items-center gap-2 font-display font-bold text-base truncate"
           >
@@ -945,7 +945,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
           {isAdmin && (
             <button
               type="button"
-              onClick={() => navigate('#admin')}
+              onClick={() => navigate('/admin')}
               className="px-2.5 py-1.5 rounded-lg bg-white/10 text-[#f5b09a] text-xs font-semibold cursor-pointer"
             >
               Admin
@@ -1049,7 +1049,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
 
             <button
               type="button"
-              onClick={() => navigate('#courses')}
+              onClick={() => navigate('/courses')}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--red)] hover:bg-[var(--red-d)] text-white text-xs font-semibold cursor-pointer transition-colors"
             >
               <ShoppingBag className="w-3.5 h-3.5" />
@@ -1195,7 +1195,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                 </p>
                 <button
                   type="button"
-                  onClick={() => navigate('#courses')}
+                  onClick={() => navigate('/courses')}
                   className="px-5 py-2.5 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white text-sm font-semibold cursor-pointer"
                 >
                   সব প্রোগ্রাম দেখুন
@@ -1359,7 +1359,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                   <p className="text-sm text-[var(--mute)]">এই ক্যাটাগরিতে কোনো কোর্স পাওয়া যায়নি।</p>
                   <button
                     type="button"
-                    onClick={() => navigate('#courses')}
+                    onClick={() => navigate('/courses')}
                     className="px-4 py-2 rounded-xl bg-[var(--red)] text-white text-xs font-semibold cursor-pointer"
                   >
                     কোর্স ব্রাউজ করুন
@@ -1409,7 +1409,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                             </button>
                             <button
                               type="button"
-                              onClick={() => navigate(`#c/${prod.id}`)}
+                              onClick={() => navigate(prod.type === 'ebook' ? `/ebook/${prod.id}` : `/course/${prod.id}`)}
                               className="px-3.5 py-2.5 rounded-xl border border-[var(--line)] hover:border-[var(--red)] text-sm font-medium text-[var(--ink)] cursor-pointer"
                             >
                               বিবরণ
@@ -1437,7 +1437,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                 </p>
                 <button
                   type="button"
-                  onClick={() => navigate('#ebooks')}
+                  onClick={() => navigate('/ebooks')}
                   className="px-5 py-2.5 rounded-xl bg-[var(--red)] text-white text-sm font-semibold cursor-pointer"
                 >
                   eBooks দেখুন

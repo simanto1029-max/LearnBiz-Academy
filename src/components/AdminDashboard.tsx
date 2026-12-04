@@ -340,7 +340,7 @@ export const AdminDashboard: React.FC = () => {
             </button>
             <button
               type="button"
-              onClick={() => navigate('#home')}
+              onClick={() => navigate('/')}
               className="w-full py-2.5 rounded-xl border border-[var(--line)] text-sm font-medium cursor-pointer"
             >
               সাইটে ফিরে যান
@@ -366,14 +366,14 @@ export const AdminDashboard: React.FC = () => {
           <div className="flex gap-2.5 justify-center pt-2">
             <button
               type="button"
-              onClick={() => navigate('#dashboard')}
+              onClick={() => navigate('/dashboard')}
               className="px-4 py-2.5 rounded-xl bg-[var(--red)] text-white text-sm font-semibold cursor-pointer"
             >
               Student Dashboard
             </button>
             <button
               type="button"
-              onClick={() => navigate('#home')}
+              onClick={() => navigate('/')}
               className="px-4 py-2.5 rounded-xl border border-[var(--line)] text-sm font-medium cursor-pointer"
             >
               Home
@@ -456,11 +456,11 @@ export const AdminDashboard: React.FC = () => {
     <>
       <div className="flex items-center justify-between gap-2 pb-4 border-b border-white/10 shrink-0">
         <a
-          href="#home"
+          href="/"
           onClick={(e) => {
             e.preventDefault();
             setMobileMenuOpen(false);
-            navigate('#home');
+            navigate('/');
           }}
           className="flex items-center gap-2.5 text-white font-display font-bold text-lg px-1"
         >
@@ -528,7 +528,7 @@ export const AdminDashboard: React.FC = () => {
           type="button"
           onClick={() => {
             setMobileMenuOpen(false);
-            navigate('#dashboard');
+            navigate('/dashboard');
           }}
           className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium text-[#b8b3af] hover:bg-[#1b1b21] hover:text-white transition-colors cursor-pointer"
         >
@@ -539,7 +539,7 @@ export const AdminDashboard: React.FC = () => {
           type="button"
           onClick={() => {
             setMobileMenuOpen(false);
-            navigate('#home');
+            navigate('/');
           }}
           className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium text-[#b8b3af] hover:bg-[#1b1b21] hover:text-white transition-colors cursor-pointer"
         >
@@ -576,10 +576,10 @@ export const AdminDashboard: React.FC = () => {
           </button>
 
           <a
-            href="#home"
+            href="/"
             onClick={(e) => {
               e.preventDefault();
-              navigate('#home');
+              navigate('/');
             }}
             className="flex items-center gap-2 font-display font-bold text-base truncate"
           >
@@ -593,7 +593,7 @@ export const AdminDashboard: React.FC = () => {
         <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
-            onClick={() => navigate('#dashboard')}
+            onClick={() => navigate('/dashboard')}
             className="px-2.5 py-1.5 rounded-lg bg-white/10 text-white text-xs font-semibold cursor-pointer"
           >
             Student
@@ -680,7 +680,7 @@ export const AdminDashboard: React.FC = () => {
             </button>
             <button
               type="button"
-              onClick={() => navigate('#home')}
+              onClick={() => navigate('/')}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[var(--line)] bg-[var(--card)] text-xs font-semibold cursor-pointer"
             >
               <ExternalLink className="w-3.5 h-3.5" />
@@ -895,7 +895,7 @@ export const AdminDashboard: React.FC = () => {
                     {products.some((p) => p.id === editing.id) && (
                       <button
                         type="button"
-                        onClick={() => navigate(`#c/${editing.id}`)}
+                        onClick={() => navigate(editing.type === 'ebook' ? `/ebook/${editing.id}` : `/course/${editing.id}`)}
                         className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[var(--line)] hover:border-[var(--red)] bg-[var(--bg)] text-xs font-semibold text-[var(--ink)] cursor-pointer transition-colors"
                       >
                         <Eye className="w-3.5 h-3.5 text-[var(--red)]" />
@@ -2756,7 +2756,7 @@ export const AdminDashboard: React.FC = () => {
               />
             </label>
             <label className="block text-xs font-semibold space-y-1">
-              <span>Link (e.g. #courses or https://...)</span>
+              <span>Link (e.g. /courses or https://...)</span>
               <input
                 value={siteDraft.ann.link}
                 onChange={(e) => setSiteDraft({ ...siteDraft, ann: { ...siteDraft.ann, link: e.target.value } })}

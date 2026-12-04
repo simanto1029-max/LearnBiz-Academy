@@ -475,7 +475,7 @@ export const PaymentCheckoutModal: React.FC = () => {
                 const prodId = checkoutTarget.id;
                 const isManual = receiptInfo.manual;
                 setCheckoutTarget(null);
-                navigate(isManual ? '#dashboard?tab=orders' : `#dashboard?play=${prodId}`);
+                navigate(isManual ? '/dashboard?tab=orders' : `/dashboard?play=${prodId}`);
               }}
               className="w-full py-3 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white font-bold text-sm cursor-pointer"
             >

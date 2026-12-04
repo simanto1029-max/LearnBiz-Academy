@@ -144,7 +144,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
           <p className="text-sm text-[var(--mute)] mb-5">সম্ভবত এটি সরানো হয়েছে বা ড্রাফট অবস্থায় আছে।</p>
           <button
             type="button"
-            onClick={() => navigate('#courses')}
+            onClick={() => navigate('/courses')}
             className="lb-btn-shine px-5 py-2.5 rounded-lg bg-[var(--red)] text-white text-sm font-semibold cursor-pointer"
           >
             কোর্সগুলোতে ফিরুন
@@ -219,7 +219,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
 
   const handleEnrollClick = () => {
     if (userEnrollment) {
-      navigate(`#dashboard?play=${product.id}`);
+      navigate(`/dashboard?play=${product.id}`);
       return;
     }
     if (isFree) {
@@ -521,7 +521,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
                                             type="button"
                                             onClick={() => {
                                               if (userEnrollment) {
-                                                navigate(`#dashboard?play=${product.id}`);
+                                                navigate(`/dashboard?play=${product.id}`);
                                               } else if (isFree) {
                                                 setActiveFreeLesson(lesson);
                                                 setFreeCourseOpen(true);
@@ -623,7 +623,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
               ) : pendingOrder ? (
                 <button
                   type="button"
-                  onClick={() => navigate('#dashboard?tab=orders')}
+                  onClick={() => navigate('/dashboard?tab=orders')}
                   className="lb-btn-shine mt-4 w-full py-3.5 px-5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-base inline-flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <span>পেমেন্ট যাচাই অপেক্ষমাণ</span>

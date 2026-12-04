@@ -40,7 +40,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
     {
       id: 'courses',
       label: 'Courses',
-      href: '#courses',
+      href: '/courses',
       pos: 'left-[4%] sm:left-[11%] md:left-[15%] top-[8%] sm:top-[6%]',
       floatClass: 'lb-hero-float',
       tileClass:
@@ -50,7 +50,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
     {
       id: 'ebooks',
       label: 'eBooks',
-      href: '#ebooks',
+      href: '/ebooks',
       pos: 'left-[19%] sm:left-[23%] md:left-[27%] bottom-[16%] sm:bottom-[14%]',
       floatClass: 'lb-hero-float-delay',
       tileClass:
@@ -60,7 +60,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
     {
       id: 'shop',
       label: 'Templates',
-      href: '#shop',
+      href: '/shop',
       pos: 'right-[19%] sm:right-[23%] md:right-[27%] bottom-[20%] sm:bottom-[16%]',
       floatClass: 'lb-hero-float',
       tileClass:
@@ -70,7 +70,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
     {
       id: 'access',
       label: 'Instant Access',
-      href: '#programs',
+      href: '/#programs',
       pos: 'right-[4%] sm:right-[11%] md:right-[15%] top-[6%] sm:top-[4%]',
       floatClass: 'lb-hero-float-delay',
       tileClass:
@@ -125,10 +125,10 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
           className="mt-6 sm:mt-7 flex flex-col items-center gap-3"
         >
           <a
-            href="#programs"
+            href="/#programs"
             onClick={(e) => {
               e.preventDefault();
-              navigate('#programs');
+              navigate('/#programs');
             }}
             className="lb-btn-shine inline-flex items-center justify-center gap-2 px-7 sm:px-8 py-3.5 rounded-full bg-gradient-to-r from-[var(--red)] to-[#ff5c1a] text-white font-semibold text-sm sm:text-base whitespace-nowrap shadow-[0_18px_36px_-12px_rgba(255,59,0,0.62)]"
           >
@@ -245,7 +245,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         {/* 5th Card: Central Anchor Hub Icon */}
         <motion.button
           type="button"
-          onClick={() => navigate('#programs')}
+          onClick={() => navigate('/#programs')}
           whileHover={{ scale: 1.07, y: -2 }}
           whileTap={{ scale: 0.94 }}
           transition={{ type: 'spring', stiffness: 420, damping: 24 }}

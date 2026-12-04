@@ -107,7 +107,7 @@ export const PremiumFAQ: React.FC<PremiumFAQProps> = ({
             </div>
             <button
               type="button"
-              onClick={() => navigate('#contact')}
+              onClick={() => navigate('/#contact')}
               className="lb-btn-shine px-4 py-2 rounded-xl bg-[var(--red)] text-white text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
             >
               {site.ph ? `হেল্পলাইন: ${site.ph}` : 'যোগাযোগ করুন'}

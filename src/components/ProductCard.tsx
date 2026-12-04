@@ -84,7 +84,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
           : 'Enroll Now';
 
   const handleOpen = () => {
-    navigate(`#c/${product.id}`);
+    navigate(product.type === 'ebook' ? `/ebook/${product.id}` : `/course/${product.id}`);
   };
 
   return (

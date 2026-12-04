@@ -258,7 +258,7 @@ async function startServer() {
     const session = pendingSessions.get(tranId);
 
     if (status !== 'success' || !session || !valId) {
-      res.redirect(`/#dashboard?payment=${encodeURIComponent(status || 'failed')}`);
+      res.redirect(`/dashboard?payment=${encodeURIComponent(status || 'failed')}`);
       return;
     }
 
@@ -285,12 +285,12 @@ async function startServer() {
           paymentToken,
           paidAt: Date.now(),
         });
-        res.redirect(`/#dashboard?payment=success&tranId=${encodeURIComponent(tranId)}&itemId=${encodeURIComponent(session.itemId)}&token=${encodeURIComponent(paymentToken)}`);
+        res.redirect(`/dashboard?payment=success&tranId=${encodeURIComponent(tranId)}&itemId=${encodeURIComponent(session.itemId)}&token=${encodeURIComponent(paymentToken)}`);
         return;
       }
-      res.redirect('/#dashboard?payment=failed');
+      res.redirect('/dashboard?payment=failed');
     } catch {
-      res.redirect('/#dashboard?payment=failed');
+      res.redirect('/dashboard?payment=failed');
     }
   });
 
@@ -320,7 +320,11 @@ async function startServer() {
   } else {
     const distDir = path.resolve(__dirname, 'dist');
     app.use(express.static(distDir));
-    app.get('*', (_req, res) => {
+    app.get('*', (req, res) => {
+      if (req.path.startsWith('/api/')) {
+        res.status(404).json({ error: 'API route not found' });
+        return;
+      }
       res.sendFile(path.join(distDir, 'index.html'));
     });
   }

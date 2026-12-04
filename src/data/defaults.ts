@@ -73,7 +73,7 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
   ann: {
     on: true,
     text: 'সীমিত সময়ের অফার: সকল কোর্সে ৪০% পর্যন্ত ছাড় — কুপন কোড: LEARNBIZ20',
-    link: '#courses',
+    link: '/courses',
   },
 };
 

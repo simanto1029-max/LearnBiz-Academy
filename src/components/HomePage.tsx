@@ -241,7 +241,7 @@ export const HomePage: React.FC = () => {
                   type="button"
                   onClick={() => {
                     setVideoModalOpen(false);
-                    navigate('#courses');
+                    navigate('/courses');
                   }}
                   className="lb-btn-shine px-5 py-2.5 rounded-xl bg-[var(--red)] text-white text-sm font-semibold cursor-pointer"
                 >
