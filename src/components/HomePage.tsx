@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { X } from 'lucide-react';
+import { Quote, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { FOUNDER_PORTRAIT_IMG } from '../data/defaults';
 import { ProductType } from '../types';
@@ -22,9 +22,9 @@ export const HomePage: React.FC = () => {
     return publishedProducts.filter((p) => p.type === activeTab);
   }, [publishedProducts, activeTab]);
 
-  const courseCount = publishedProducts.filter((p) => p.type === 'course' || p.type === 'master').length;
-  const resourceCount = publishedProducts.length - courseCount;
-  const instructorCount = new Set(publishedProducts.map((p) => p.who.trim()).filter(Boolean)).size;
+  const founderParts = (site.fn || '').split(',').map((s) => s.trim()).filter(Boolean);
+  const founderName = founderParts[0] || site.fn || 'Simanto Islam';
+  const founderRole = founderParts.slice(1).join(', ') || 'Founder & CEO';
 
   const tabs: { key: 'all' | ProductType; label: string }[] = [
     { key: 'all', label: 'সব' },
@@ -45,12 +45,7 @@ export const HomePage: React.FC = () => {
   return (
     <div>
       {/* Hero Section */}
-      <HeroSection
-        courseCount={courseCount}
-        resourceCount={resourceCount}
-        instructorCount={instructorCount}
-        onOpenVideo={handleOpenVideo}
-      />
+      <HeroSection onOpenVideo={handleOpenVideo} />
 
       {/* Programs Catalog (No Search, Single-Line Centered Filter Tabs, Centered Cards) */}
       <section id="programs" className="py-10 md:py-14">
@@ -116,25 +111,80 @@ export const HomePage: React.FC = () => {
         </div>
       </section>
 
-      {/* Seamless Borderless Founder Section */}
-      <section id="founder" className="py-12 md:py-16">
-        <Reveal className="max-w-[1200px] mx-auto px-4 md:px-7 grid grid-cols-1 md:grid-cols-[1.15fr_0.85fr] gap-8 lg:gap-12 items-center">
-          <div className="space-y-4">
-            <span className="text-xs font-bold tracking-wider text-[var(--red)]">প্রতিষ্ঠাতার বার্তা</span>
-            <h2 className="text-2xl md:text-4xl font-bold text-[var(--ink)]">প্রতিষ্ঠাতার কথা</h2>
-            <blockquote className="text-base md:text-lg text-[var(--mute)] leading-relaxed pt-1">
-              “{site.fm}”
-            </blockquote>
-            <div className="pt-2 font-semibold text-[var(--ink)]">{site.fn}</div>
+      {/* Editorial Seamless Founder Quotation Section */}
+      <section id="founder" className="relative overflow-hidden isolate py-14 md:py-20">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute left-1/4 top-1/2 -translate-y-1/2 w-[min(640px,90vw)] aspect-square -z-10 opacity-70"
+          style={{
+            background: 'radial-gradient(closest-side, rgba(255,59,0,0.08), transparent)',
+          }}
+        />
+
+        <Reveal className="max-w-[1160px] mx-auto px-4 md:px-7 grid grid-cols-1 md:grid-cols-[1.2fr_0.8fr] gap-10 lg:gap-14 items-center">
+          {/* Editorial Quotation Block */}
+          <div className="relative space-y-6">
+            <div className="space-y-2">
+              <div className="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-[0.14em] text-[var(--red)]">
+                <Quote className="w-3.5 h-3.5 fill-current" />
+                <span>প্রতিষ্ঠাতার বার্তা</span>
+              </div>
+              <h2 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-[var(--ink)]">
+                প্রতিষ্ঠাতার <span className="text-[var(--red)]">কথা</span>
+              </h2>
+            </div>
+
+            <div className="relative pl-0 sm:pl-2">
+              <div
+                aria-hidden="true"
+                className="font-serif text-6xl sm:text-7xl leading-none text-[var(--red)]/25 select-none -mb-5 sm:-mb-6"
+              >
+                &ldquo;
+              </div>
+
+              <blockquote className="relative z-10 text-lg sm:text-xl md:text-[22px] font-medium text-[var(--ink)]/92 leading-[1.7] tracking-[-0.01em]">
+                {site.fm}
+              </blockquote>
+
+              <div
+                aria-hidden="true"
+                className="font-serif text-5xl leading-none text-[var(--red)]/20 select-none text-right -mt-3 pr-2"
+              >
+                &rdquo;
+              </div>
+            </div>
+
+            <div className="pt-2 flex items-center gap-4">
+              <span className="w-10 h-[2px] rounded-full bg-gradient-to-r from-[var(--red)] to-[#ff7a45] shrink-0" />
+              <div>
+                <div className="font-display font-extrabold text-base sm:text-lg text-[var(--ink)] tracking-tight">
+                  {founderName}
+                </div>
+                <div className="text-xs sm:text-sm font-medium text-[var(--mute)]">
+                  {founderRole} · {site.sn || 'LearnBiz'} Academy
+                </div>
+              </div>
+            </div>
           </div>
 
-          <div className="group rounded-2xl overflow-hidden aspect-[4/5] max-h-[440px] w-full max-w-[380px] mx-auto md:ml-auto">
-            <img
-              src={site.fimg || FOUNDER_PORTRAIT_IMG}
-              alt={site.fn}
-              referrerPolicy="no-referrer"
-              className="w-full h-full object-cover object-top transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+          {/* Framed Portrait with Subtle Warm Glow & Bottom Signature Bar */}
+          <div className="relative mx-auto md:ml-auto w-full max-w-[360px]">
+            <div
+              aria-hidden="true"
+              className="absolute -inset-3 rounded-[28px] bg-gradient-to-br from-[var(--red)]/20 via-transparent to-[#ff7a45]/15 blur-xl -z-10"
             />
+            <div className="group relative rounded-3xl overflow-hidden aspect-[4/5] max-h-[430px] w-full shadow-[0_24px_60px_-22px_rgba(0,0,0,0.42)]">
+              <img
+                src={site.fimg || FOUNDER_PORTRAIT_IMG}
+                alt={founderName}
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover object-top transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+              />
+              <div className="absolute inset-x-0 bottom-0 p-5 bg-gradient-to-t from-black/85 via-black/40 to-transparent text-white">
+                <div className="font-display font-bold text-base leading-tight">{founderName}</div>
+                <div className="text-xs text-white/75 mt-0.5">{founderRole}</div>
+              </div>
+            </div>
           </div>
         </Reveal>
       </section>

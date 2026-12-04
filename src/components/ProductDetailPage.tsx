@@ -3,9 +3,12 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowDown,
   ArrowRight,
+  CheckCircle2,
   ChevronDown,
   Clock,
   Download,
+  ExternalLink,
+  Eye,
   FileText,
   Infinity as InfinityIcon,
   Lock,
@@ -21,6 +24,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { CourseLesson } from '../types';
+import { getDigitalFileUrls } from '../utils/media';
 import { PREMIUM_EASE, Reveal, StaggerGrid, StaggerItem } from './MotionPrimitives';
 import { ProductCard } from './ProductCard';
 import { ReviewSection } from './ReviewSection';
@@ -42,7 +46,6 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
   const {
     products,
     reviews,
-    site,
     user,
     navigate,
     formatPrice,
@@ -56,6 +59,10 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
 
   const product = useMemo(() => products.find((p) => p.id === id), [products, id]);
   const [previewLesson, setPreviewLesson] = useState<CourseLesson | null>(null);
+  const [freeResourceOpen, setFreeResourceOpen] = useState(false);
+  const [showFreePdfReader, setShowFreePdfReader] = useState(false);
+  const [freeCourseOpen, setFreeCourseOpen] = useState(false);
+  const [activeFreeLesson, setActiveFreeLesson] = useState<CourseLesson | null>(null);
   const [imgError, setImgError] = useState(false);
   const [expandedModules, setExpandedModules] = useState<number[]>([]);
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
@@ -63,6 +70,10 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
   useEffect(() => {
     setImgError(false);
     setPreviewLesson(null);
+    setFreeResourceOpen(false);
+    setShowFreePdfReader(false);
+    setFreeCourseOpen(false);
+    setActiveFreeLesson(null);
     setExpandedModules([]);
     setOpenFaqIdx(0);
   }, [id]);
@@ -97,6 +108,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
   }
 
   const isCourse = product.type === 'course' || product.type === 'master';
+  const isFree = product.price <= 0;
   const totalLessons = product.modules.reduce((acc, m) => acc + m.lessons.length, 0);
   const totalMinutes = product.modules.reduce(
     (acc, m) => acc + m.lessons.reduce((la, l) => la + (Number(l.duration) || 0), 0),
@@ -123,7 +135,41 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
     .filter((p) => p.published && p.type === product.type && p.id !== product.id)
     .slice(0, 3);
 
-  const faqItems = product.faq && product.faq.length > 0 ? product.faq : site.faq.slice(0, 4);
+  // Strictly per-product FAQs only (no random/global fallback)
+  const faqItems = (product.faq || []).filter((f) => f.q.trim() && f.a.trim());
+
+  const digitalUrls = getDigitalFileUrls(product.fileUrl);
+
+  const handleDownloadFreeFile = (customUrl?: string, customName?: string) => {
+    const fileInfo = getDigitalFileUrls(customUrl || product.fileUrl);
+    if (fileInfo.downloadUrl) {
+      const a = document.createElement('a');
+      a.href = fileInfo.downloadUrl;
+      if (fileInfo.isDataUrl) {
+        a.download = customName || product.fileName || `${product.title}.pdf`;
+      } else {
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+      }
+      a.click();
+      showToast('ফাইল ডাউনলোড শুরু হয়েছে');
+      return;
+    }
+
+    const blob = new Blob(
+      [
+        `LearnBiz Academy Free Resource\nTitle: ${product.title}\nAuthor: ${product.who}\n\nSummary:\n${product.desc}\n\nKey Takeaways:\n${product.outcomes.map((o, idx) => `${idx + 1}. ${o}`).join('\n')}\n`,
+      ],
+      { type: 'text/plain;charset=utf-8' }
+    );
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${product.title.replace(/\s+/g, '-')}-Guide.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('ফাইল ডাউনলোড শুরু হয়েছে');
+  };
 
   const toggleModule = (idx: number) => {
     setExpandedModules((prev) => (prev.includes(idx) ? prev.filter((i) => i !== idx) : [...prev, idx]));
@@ -132,6 +178,17 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
   const handleEnrollClick = () => {
     if (userEnrollment) {
       navigate(`#dashboard?play=${product.id}`);
+      return;
+    }
+    if (isFree) {
+      if (isCourse) {
+        const startLesson = firstPreviewLesson || product.modules[0]?.lessons[0] || null;
+        setActiveFreeLesson(startLesson);
+        setFreeCourseOpen(true);
+      } else {
+        setShowFreePdfReader(Boolean(digitalUrls.previewUrl));
+        setFreeResourceOpen(true);
+      }
       return;
     }
     if (!user) {
@@ -279,40 +336,9 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
           </div>
         </div>
 
-        {/* 2. Digital File Delivery & Premium Course Curriculum Details */}
-        {(!isCourse || (product.modules.length > 0 && isSectionOn('cur'))) && (
+        {/* 2. Course Curriculum Details (Digital File Delivery banner removed; single CTA triggers free view/download) */}
+        {product.modules.length > 0 && isSectionOn('cur') && (
           <Reveal className="space-y-8 min-w-0 lg:col-start-1 lg:row-start-2">
-            {/* Digital File Delivery Showcase for eBooks / Templates */}
-            {!isCourse && (
-              <div className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="flex items-start gap-4">
-                  <div className="w-12 h-12 rounded-xl bg-[var(--soft)] text-[var(--red)] grid place-items-center shrink-0">
-                    <FileText className="w-6 h-6" />
-                  </div>
-                  <div>
-                    <div className="text-xs font-bold uppercase tracking-wider text-[var(--red)]">
-                      ডিজিটাল ফাইল ডেলিভারি
-                    </div>
-                    <h3 className="font-bold text-lg text-[var(--ink)] mt-0.5">
-                      {product.fileName || (product.type === 'ebook' ? 'High-Resolution PDF Edition' : 'Editable Template Archive')}
-                    </h3>
-                    <p className="text-xs sm:text-sm text-[var(--mute)] mt-1">
-                      এনরোলমেন্ট সম্পন্ন হলেই স্টুডেন্ট ড্যাশবোর্ড থেকে সরাসরি ডাউনলোড ও অনলাইনে পড়তে পারবেন।
-                    </p>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={handleEnrollClick}
-                  className="lb-press inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-[var(--line)] hover:border-[var(--red)] text-xs font-bold text-[var(--ink)] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-                >
-                  <Download className="w-4 h-4 text-[var(--red)]" />
-                  <span>{userEnrollment ? 'ড্যাশবোর্ডে ডাউনলোড করুন' : 'সংগ্রহ করুন'}</span>
-                </button>
-              </div>
-            )}
-
             {/* Clean Screenshot-Matched Course Curriculum (All Collapsed Initially, Centered Title Only) */}
             {product.modules.length > 0 && isSectionOn('cur') && (
               <div className="space-y-5">
@@ -404,7 +430,8 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
                             >
                               <ul className="border-t border-[var(--line)] bg-[var(--bg)]/40 divide-y divide-[var(--line)]">
                                 {mod.lessons.map((lesson, lIdx) => {
-                                  const canPlay = Boolean(userEnrollment) || Boolean(lesson.preview) || (mIdx === 0 && lIdx === 0);
+                                  const canPlay =
+                                    Boolean(userEnrollment) || isFree || Boolean(lesson.preview) || (mIdx === 0 && lIdx === 0);
                                   return (
                                     <li
                                       key={lesson.id || lIdx}
@@ -428,7 +455,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
                                             </span>
                                             {!userEnrollment && canPlay && (
                                               <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
-                                                Free Preview
+                                                {isFree ? 'FREE' : 'Free Preview'}
                                               </span>
                                             )}
                                           </div>
@@ -453,13 +480,16 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
                                             onClick={() => {
                                               if (userEnrollment) {
                                                 navigate(`#dashboard?play=${product.id}`);
+                                              } else if (isFree) {
+                                                setActiveFreeLesson(lesson);
+                                                setFreeCourseOpen(true);
                                               } else {
                                                 setPreviewLesson(lesson);
                                               }
                                             }}
                                             className="lb-press px-3 py-1.5 rounded-lg bg-[var(--soft)] text-xs font-bold text-[var(--red)] hover:bg-[var(--red)] hover:text-white transition-colors cursor-pointer whitespace-nowrap"
                                           >
-                                            {userEnrollment ? 'দেখুন' : 'প্রিভিউ'}
+                                            {userEnrollment || isFree ? 'দেখুন' : 'প্রিভিউ'}
                                           </button>
                                         )}
                                       </div>
@@ -517,17 +547,29 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
               )}
             </div>
 
-            {/* Price & Enroll CTA at Bottom */}
+            {/* Price & Single CTA at Bottom */}
             <div className="pt-4 border-t border-[var(--line)]">
               <div className="flex items-baseline gap-2.5 flex-wrap tabular-nums">
-                <span className="font-display font-bold text-3xl text-[var(--red)]">{formatPrice(product.price)}</span>
+                <span
+                  className={`font-display font-bold text-3xl ${
+                    isFree ? 'text-emerald-600 dark:text-emerald-400 tracking-tight' : 'text-[var(--red)]'
+                  }`}
+                >
+                  {isFree ? 'FREE' : formatPrice(product.price)}
+                </span>
                 {product.oldPrice && product.oldPrice > product.price && (
                   <s className="text-base text-[var(--mute)]">{formatPrice(product.oldPrice)}</s>
                 )}
-                {discountPct > 0 && (
+                {isFree ? (
                   <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400">
-                    {discountPct}% ছাড়
+                    ১০০% ফ্রি অ্যাক্সেস
                   </span>
+                ) : (
+                  discountPct > 0 && (
+                    <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400">
+                      {discountPct}% ছাড়
+                    </span>
+                  )
                 )}
               </div>
 
@@ -554,14 +596,18 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
                   onClick={handleEnrollClick}
                   className="lb-btn-shine mt-4 w-full py-3.5 px-5 rounded-xl bg-gradient-to-r from-[var(--red)] to-[#ff5c1a] text-white font-bold text-base tracking-wide inline-flex items-center justify-center gap-2 shadow-[0_14px_28px_-10px_rgba(255,59,0,0.6)] cursor-pointer"
                 >
-                  <span>{isCourse ? 'এখনই ভর্তি হন (ENROLL)' : 'এখনই সংগ্রহ করুন'}</span>
+                  <span>{isFree || !isCourse ? 'এখনই সংগ্রহ করুন' : 'এখনই ভর্তি হন (ENROLL)'}</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               )}
 
               <div className="mt-2.5 flex items-center justify-center gap-1.5 text-xs text-[var(--mute)]">
                 <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span>নিরাপদ পেমেন্ট গেটওয়ে — সাথে সাথেই অ্যাক্সেস</span>
+                <span>
+                  {isFree
+                    ? 'সম্পূর্ণ ফ্রি — লগইন বা পেমেন্ট ছাড়াই সরাসরি অ্যাক্সেস'
+                    : 'নিরাপদ পেমেন্ট গেটওয়ে — সাথে সাথেই অ্যাক্সেস'}
+                </span>
               </div>
             </div>
           </div>
@@ -726,8 +772,251 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
                   }}
                   className="lb-btn-shine px-5 py-2 rounded-lg bg-[var(--red)] text-white text-sm font-semibold cursor-pointer"
                 >
-                  সম্পূর্ণ কোর্সে ভর্তি হন
+                  {isFree ? 'সম্পূর্ণ ফ্রি কোর্স দেখুন' : 'সম্পূর্ণ কোর্সে ভর্তি হন'}
                 </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Free Digital Resource Download & Online Viewer Modal (No Login / Payment Required) */}
+      <AnimatePresence>
+        {freeResourceOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs grid place-items-center p-4"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setFreeResourceOpen(false);
+            }}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 8 }}
+              transition={{ duration: 0.24, ease: PREMIUM_EASE }}
+              className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-5 sm:p-6 max-w-3xl w-full relative space-y-5 max-h-[92vh] overflow-y-auto shadow-2xl"
+            >
+              <button
+                type="button"
+                onClick={() => setFreeResourceOpen(false)}
+                aria-label="Close"
+                className="lb-press absolute right-4 top-4 w-8 h-8 rounded-lg border border-[var(--line)] grid place-items-center text-[var(--mute)] hover:text-[var(--ink)] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+
+              <div className="flex items-start gap-4 pr-10">
+                <div className="w-12 h-12 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 grid place-items-center shrink-0">
+                  <FileText className="w-6 h-6" />
+                </div>
+                <div className="min-w-0">
+                  <span className="inline-block text-xs font-extrabold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                    FREE RESOURCE ACCESS
+                  </span>
+                  <h3 className="text-lg sm:text-xl font-bold text-[var(--ink)] mt-0.5">{product.title}</h3>
+                  {product.fileName && (
+                    <div className="text-xs font-mono-num text-[var(--mute)] mt-1">{product.fileName}</div>
+                  )}
+                </div>
+              </div>
+
+              {product.desc && (
+                <p className="text-sm text-[var(--mute)] leading-relaxed">{product.desc}</p>
+              )}
+
+              {product.outcomes.length > 0 && (
+                <div className="p-4 rounded-xl bg-[var(--bg)] border border-[var(--line)] space-y-2">
+                  <div className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                    এই রিসোর্সে যা থাকছে
+                  </div>
+                  <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs sm:text-sm text-[var(--mute)]">
+                    {product.outcomes.map((o, idx) => (
+                      <li key={idx} className="flex items-start gap-2">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                        <span>{o}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => handleDownloadFreeFile()}
+                  className="lb-btn-shine inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white font-bold text-sm cursor-pointer"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>ফাইল ডাউনলোড করুন ({product.size || 'PDF / ZIP'})</span>
+                </button>
+
+                {digitalUrls.previewUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setShowFreePdfReader((v) => !v)}
+                    className="lb-press inline-flex items-center gap-2 px-4 py-3 rounded-xl border border-[var(--line)] hover:border-[var(--red)] text-[var(--ink)] font-semibold text-sm cursor-pointer"
+                  >
+                    <Eye className="w-4 h-4 text-[var(--red)]" />
+                    <span>{showFreePdfReader ? 'রিডার বন্ধ করুন' : 'অনলাইনে পড়ুন'}</span>
+                  </button>
+                )}
+
+                {digitalUrls.previewUrl && !digitalUrls.isDataUrl && (
+                  <a
+                    href={digitalUrls.previewUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 px-4 py-3 rounded-xl border border-[var(--line)] hover:border-[var(--red)] text-sm font-medium text-[var(--ink)]"
+                  >
+                    <ExternalLink className="w-4 h-4" />
+                    <span>নতুন ট্যাবে খুলুন</span>
+                  </a>
+                )}
+              </div>
+
+              {showFreePdfReader && digitalUrls.previewUrl && (
+                <div className="rounded-xl overflow-hidden border border-[var(--line)] bg-neutral-100 dark:bg-neutral-900 h-[400px] sm:h-[520px]">
+                  <iframe src={digitalUrls.previewUrl} title={product.title} className="w-full h-full border-0" />
+                </div>
+              )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Free Course Direct Classroom Modal (No Login / Payment Required) */}
+      <AnimatePresence>
+        {freeCourseOpen && isCourse && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs grid place-items-center p-3 sm:p-5"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setFreeCourseOpen(false);
+            }}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 8 }}
+              transition={{ duration: 0.24, ease: PREMIUM_EASE }}
+              className="bg-[var(--card)] border border-[var(--line)] rounded-2xl max-w-5xl w-full relative overflow-hidden shadow-2xl max-h-[92vh] flex flex-col"
+            >
+              <div className="px-5 py-4 border-b border-[var(--line)] flex items-center justify-between gap-4">
+                <div className="min-w-0">
+                  <div className="text-xs font-extrabold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                    FREE COURSE CLASSROOM
+                  </div>
+                  <h3 className="font-bold text-base sm:text-lg text-[var(--ink)] truncate">{product.title}</h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setFreeCourseOpen(false)}
+                  aria-label="Close"
+                  className="lb-press w-8 h-8 rounded-lg border border-[var(--line)] grid place-items-center text-[var(--mute)] hover:text-[var(--ink)] cursor-pointer shrink-0"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-[1.55fr_1fr] overflow-y-auto">
+                <div className="p-4 sm:p-5 space-y-4">
+                  {activeFreeLesson ? (
+                    <>
+                      <div className="rounded-xl overflow-hidden border border-[var(--line)]">
+                        <VideoPlayer
+                          videoUrl={activeFreeLesson.videoUrl}
+                          title={activeFreeLesson.title}
+                          summary={activeFreeLesson.summary}
+                          duration={activeFreeLesson.duration}
+                          courseTitle={product.title}
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <h4 className="font-bold text-base sm:text-lg text-[var(--ink)]">{activeFreeLesson.title}</h4>
+                        {activeFreeLesson.summary && (
+                          <p className="text-xs sm:text-sm text-[var(--mute)] leading-relaxed">
+                            {activeFreeLesson.summary}
+                          </p>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap gap-2.5">
+                        {activeFreeLesson.resourceUrl && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleDownloadFreeFile(activeFreeLesson.resourceUrl, `${activeFreeLesson.title}.pdf`)
+                            }
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[var(--line)] hover:border-[var(--red)] text-xs font-semibold cursor-pointer"
+                          >
+                            <Download className="w-3.5 h-3.5 text-[var(--red)]" />
+                            <span>লেসন নোট / PDF ডাউনলোড</span>
+                          </button>
+                        )}
+                        {product.fileUrl && (
+                          <button
+                            type="button"
+                            onClick={() => handleDownloadFreeFile()}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[var(--line)] hover:border-[var(--red)] text-xs font-semibold cursor-pointer"
+                          >
+                            <Download className="w-3.5 h-3.5 text-[var(--red)]" />
+                            <span>বোনাস রিসোর্স ডাউনলোড</span>
+                          </button>
+                        )}
+                      </div>
+                    </>
+                  ) : (
+                    <div className="p-8 text-center text-sm text-[var(--mute)] border border-dashed border-[var(--line)] rounded-xl">
+                      এই ফ্রি কোর্সে এখনো কোনো লেসন যোগ করা হয়নি।
+                    </div>
+                  )}
+                </div>
+
+                <div className="border-t lg:border-t-0 lg:border-l border-[var(--line)] bg-[var(--bg)]/45 p-4 space-y-3 max-h-[420px] lg:max-h-[580px] overflow-y-auto">
+                  <div className="text-xs font-bold uppercase tracking-wider text-[var(--mute)]">
+                    সকল লেসন ({totalLessons})
+                  </div>
+                  {product.modules.map((m, mIdx) => (
+                    <div key={mIdx} className="space-y-1.5">
+                      <div className="text-xs font-bold text-[var(--ink)] px-1">{m.title}</div>
+                      <div className="space-y-1">
+                        {m.lessons.map((l, lIdx) => {
+                          const isCurrent = activeFreeLesson?.id === l.id;
+                          return (
+                            <button
+                              key={l.id || lIdx}
+                              type="button"
+                              onClick={() => setActiveFreeLesson(l)}
+                              className={`w-full text-left px-3 py-2.5 rounded-xl border text-xs flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+                                isCurrent
+                                  ? 'bg-[var(--soft)] border-[var(--red)]/40 text-[var(--red)] font-bold'
+                                  : 'bg-[var(--card)] border-[var(--line)] text-[var(--ink)] hover:border-[var(--red)]/30'
+                              }`}
+                            >
+                              <span className="inline-flex items-center gap-2 min-w-0">
+                                <Play className="w-3.5 h-3.5 shrink-0" />
+                                <span className="truncate">
+                                  {mIdx + 1}.{lIdx + 1} {l.title}
+                                </span>
+                              </span>
+                              {l.duration > 0 && (
+                                <span className="text-[11px] text-[var(--mute)] tabular-nums shrink-0">
+                                  {l.duration}m
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
             </motion.div>
           </motion.div>

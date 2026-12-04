@@ -2,16 +2,24 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Activity,
+  ArrowDown,
+  ArrowLeft,
+  ArrowUp,
   BarChart3,
+  BookOpen,
   Check,
   Clock,
   Copy,
   CreditCard,
   DollarSign,
   ExternalLink,
+  Eye,
   FileText,
   Film,
   GraduationCap,
+  HelpCircle,
+  Image as ImageIcon,
+  Layers,
   LayoutDashboard,
   Link2,
   LogOut,
@@ -19,6 +27,7 @@ import {
   Menu,
   Moon,
   Package,
+  PlayCircle,
   Plus,
   Search,
   Settings,
@@ -180,6 +189,9 @@ export const AdminDashboard: React.FC = () => {
   const [outText, setOutText] = useState('');
   const [showBulkCur, setShowBulkCur] = useState(false);
   const [curText, setCurText] = useState('');
+  const [prevPaidPrice, setPrevPaidPrice] = useState<number>(1999);
+  const [thumbBroken, setThumbBroken] = useState(false);
+  const [thumbDragOver, setThumbDragOver] = useState(false);
 
   const openEditor = (prod: Product) => {
     setEditing({
@@ -193,6 +205,9 @@ export const AdminDashboard: React.FC = () => {
           }))
         : [],
     });
+    setPrevPaidPrice(prod.price > 0 ? prod.price : 999);
+    setThumbBroken(false);
+    setThumbDragOver(false);
     setCurText(curriculumToText(prod.modules || []));
     setOutText((prod.outcomes || []).join('\n'));
     setShowBulkCur(false);
@@ -838,621 +853,1113 @@ export const AdminDashboard: React.FC = () => {
         {tab === 'items' && (
           <div className="space-y-6">
             {editing ? (
-              <form onSubmit={handleSaveProductForm} className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-6 space-y-6">
-                <div className="flex items-center justify-between border-b border-[var(--line)] pb-4">
-                  <div>
-                    <h2 className="text-xl font-bold">{editing.title ? `Edit: ${editing.title}` : 'New Product'}</h2>
-                    <p className="text-xs text-[var(--mute)] mt-0.5">
-                      Configure product pricing, recorded course video links, or downloadable PDF/ZIP files.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setEditing(null)}
-                    className="px-3 py-1.5 rounded-lg border border-[var(--line)] text-xs font-semibold cursor-pointer"
-                  >
-                    Cancel
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <label className="text-xs font-semibold space-y-1">
-                    <span>Type</span>
-                    <select
-                      value={editing.type}
-                      onChange={(e) => setEditing({ ...editing, type: e.target.value as ProductType })}
-                      className="w-full px-3 py-2 rounded-lg border border-[var(--line)] bg-[var(--bg)] text-sm font-normal"
+              <form onSubmit={handleSaveProductForm} className="space-y-6">
+                {/* Sticky Studio Top Bar */}
+                <div className="bg-[var(--card)] border border-[var(--line)] rounded-2xl px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => setEditing(null)}
+                      aria-label="Back to products"
+                      className="w-9 h-9 rounded-xl border border-[var(--line)] hover:border-[var(--red)] bg-[var(--bg)] grid place-items-center text-[var(--ink)] shrink-0 cursor-pointer transition-colors"
                     >
-                      <option value="course">course (Recorded Video Course)</option>
-                      <option value="master">master (Masterclass)</option>
-                      <option value="ebook">ebook (PDF / Digital Book)</option>
-                      <option value="template">template (Digital Bundle / ZIP)</option>
-                    </select>
-                  </label>
-                  <label className="text-xs font-semibold space-y-1">
-                    <span>Title</span>
-                    <input
-                      required
-                      value={editing.title}
-                      onChange={(e) => setEditing({ ...editing, title: e.target.value })}
-                      className="w-full px-3 py-2 rounded-lg border border-[var(--line)] bg-[var(--bg)] text-sm font-normal"
-                    />
-                  </label>
-                </div>
-
-                <label className="block text-xs font-semibold space-y-1">
-                  <span>Summary / Description</span>
-                  <textarea
-                    value={editing.desc}
-                    onChange={(e) => setEditing({ ...editing, desc: e.target.value })}
-                    className="w-full min-h-[84px] px-3 py-2 rounded-lg border border-[var(--line)] bg-[var(--bg)] text-sm font-normal"
-                  />
-                </label>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <label className="text-xs font-semibold space-y-1">
-                    <span>Price</span>
-                    <input
-                      type="number"
-                      min={0}
-                      required
-                      value={editing.price}
-                      onChange={(e) => setEditing({ ...editing, price: Number(e.target.value) || 0 })}
-                      className="w-full px-3 py-2 rounded-lg border border-[var(--line)] bg-[var(--bg)] text-sm font-normal tabular-nums"
-                    />
-                  </label>
-                  <label className="text-xs font-semibold space-y-1">
-                    <span>Old Price (optional)</span>
-                    <input
-                      type="number"
-                      min={0}
-                      value={editing.oldPrice ?? ''}
-                      onChange={(e) =>
-                        setEditing({ ...editing, oldPrice: e.target.value ? Number(e.target.value) : null })
-                      }
-                      className="w-full px-3 py-2 rounded-lg border border-[var(--line)] bg-[var(--bg)] text-sm font-normal tabular-nums"
-                    />
-                  </label>
-                  <label className="text-xs font-semibold space-y-1">
-                    <span>Size / Duration Label</span>
-                    <input
-                      value={editing.size}
-                      onChange={(e) => setEditing({ ...editing, size: e.target.value })}
-                      placeholder="e.g. ১২+ ঘণ্টা ভিডিও or ১৪৮ পৃষ্ঠা PDF"
-                      className="w-full px-3 py-2 rounded-lg border border-[var(--line)] bg-[var(--bg)] text-sm font-normal"
-                    />
-                  </label>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <label className="text-xs font-semibold space-y-1">
-                    <span>Instructor / Author</span>
-                    <input
-                      value={editing.who}
-                      onChange={(e) => setEditing({ ...editing, who: e.target.value })}
-                      className="w-full px-3 py-2 rounded-lg border border-[var(--line)] bg-[var(--bg)] text-sm font-normal"
-                    />
-                  </label>
-                  <label className="text-xs font-semibold space-y-1">
-                    <span>Badges (comma separated)</span>
-                    <input
-                      value={editing.badges}
-                      onChange={(e) => setEditing({ ...editing, badges: e.target.value })}
-                      className="w-full px-3 py-2 rounded-lg border border-[var(--line)] bg-[var(--bg)] text-sm font-normal"
-                    />
-                  </label>
-                  <div className="text-xs font-semibold space-y-1">
-                    <span className="inline-flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5 text-[var(--red)]" /> Offer Countdown
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setEditing({ ...editing, offerEnd: Date.now() + 3 * 86400 * 1000 })}
-                        className="px-2.5 py-2 rounded-lg border border-[var(--line)] bg-[var(--bg)] text-[11px] hover:border-[var(--red)] cursor-pointer"
-                      >
-                        +3 Days
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setEditing({ ...editing, offerEnd: Date.now() + 7 * 86400 * 1000 })}
-                        className="px-2.5 py-2 rounded-lg border border-[var(--line)] bg-[var(--bg)] text-[11px] hover:border-[var(--red)] cursor-pointer"
-                      >
-                        +7 Days
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setEditing({ ...editing, offerEnd: null })}
-                        className="px-2.5 py-2 rounded-lg border border-[var(--line)] bg-[var(--bg)] text-[11px] text-[var(--mute)] cursor-pointer"
-                      >
-                        Clear
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Outcomes */}
-                <label className="block text-xs font-semibold space-y-1">
-                  <span>Program Outcomes / যা পাবেন (one per line)</span>
-                  <textarea
-                    value={outText}
-                    onChange={(e) => setOutText(e.target.value)}
-                    className="w-full min-h-[80px] px-3 py-2 rounded-lg border border-[var(--line)] bg-[var(--bg)] text-sm font-normal"
-                  />
-                </label>
-
-                {/* Digital PDF / Resource File Delivery Manager */}
-                <div className="p-4 sm:p-5 rounded-2xl bg-[var(--bg)] border border-[var(--line)] space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <FileText className="w-4 h-4 text-[var(--red)]" />
-                      <h3 className="font-bold text-sm">
-                        Digital File / PDF Delivery{' '}
-                        <span className="text-xs font-normal text-[var(--mute)]">
-                          (eBook, Template ZIP, or Course Bonus Workbook)
+                      <ArrowLeft className="w-4 h-4" />
+                    </button>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 text-xs text-[var(--mute)]">
+                        <span className="font-semibold text-[var(--red)] uppercase tracking-wider">
+                          {editing.type}
                         </span>
-                      </h3>
-                    </div>
-                    {editing.fileUrl && (
-                      <span className="text-[11px] font-semibold text-emerald-600">File Attached Ready</span>
-                    )}
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <label className="text-xs font-semibold space-y-1">
-                      <span>File Name (Shown on Download)</span>
-                      <input
-                        value={editing.fileName || ''}
-                        onChange={(e) => setEditing({ ...editing, fileName: e.target.value })}
-                        placeholder="e.g. 60-Day-Workbook.pdf"
-                        className="w-full px-3 py-2 rounded-lg border border-[var(--line)] bg-[var(--card)] text-sm font-normal"
-                      />
-                    </label>
-
-                    <label className="text-xs font-semibold space-y-1">
-                      <span>Cloud PDF / Google Drive / Direct File Link</span>
-                      <div className="relative">
-                        <Link2 className="w-3.5 h-3.5 text-[var(--mute)] absolute left-3 top-3" />
-                        <input
-                          value={editing.fileUrl?.startsWith('data:') ? '' : editing.fileUrl || ''}
-                          onChange={(e) => setEditing({ ...editing, fileUrl: e.target.value })}
-                          placeholder="https://drive.google.com/file/d/... or https://.../book.pdf"
-                          className="w-full pl-8 pr-3 py-2 rounded-lg border border-[var(--line)] bg-[var(--card)] text-sm font-normal"
-                        />
+                        <span aria-hidden="true">·</span>
+                        <span className={editing.price <= 0 ? 'font-bold text-emerald-600 dark:text-emerald-400' : 'tabular-nums'}>
+                          {editing.price <= 0 ? 'FREE' : formatPrice(editing.price)}
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span>{editing.published ? 'Published' : 'Draft'}</span>
                       </div>
-                    </label>
+                      <h2 className="text-lg sm:text-xl font-bold text-[var(--ink)] truncate">
+                        {editing.title ? editing.title : 'Create New Program'}
+                      </h2>
+                    </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                    <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-[var(--line)] bg-[var(--card)] hover:border-[var(--red)] text-xs font-semibold cursor-pointer">
-                      <Upload className="w-3.5 h-3.5 text-[var(--red)]" />
-                      <span>Upload PDF / ZIP directly (Max 130 KB inline)</span>
-                      <input
-                        type="file"
-                        accept=".pdf,.zip,.txt,.doc,.docx"
-                        className="hidden"
-                        onChange={(e) => {
-                          const file = e.target.files?.[0];
-                          if (!file) return;
-                          if (file.size > 130 * 1024) {
-                            showToast('ফাইলটি ১৩০ KB-এর বেশি। বড় PDF-এর জন্য Google Drive বা Cloud লিংক উপরে পেস্ট করুন।');
-                            return;
-                          }
-                          const reader = new FileReader();
-                          reader.onload = () => {
-                            setEditing({
-                              ...editing,
-                              fileUrl: String(reader.result || ''),
-                              fileName: editing.fileName || file.name,
-                            });
-                            showToast(`ফাইল সংযুক্ত হয়েছে: ${file.name}`);
-                          };
-                          reader.readAsDataURL(file);
-                        }}
-                      />
-                    </label>
+                  <div className="flex items-center gap-2.5 shrink-0">
+                    {products.some((p) => p.id === editing.id) && (
+                      <button
+                        type="button"
+                        onClick={() => navigate(`#c/${editing.id}`)}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[var(--line)] hover:border-[var(--red)] bg-[var(--bg)] text-xs font-semibold text-[var(--ink)] cursor-pointer transition-colors"
+                      >
+                        <Eye className="w-3.5 h-3.5 text-[var(--red)]" />
+                        <span>Preview</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setEditing(null)}
+                      className="px-3.5 py-2 rounded-xl border border-[var(--line)] hover:bg-[var(--bg)] text-xs font-semibold text-[var(--mute)] cursor-pointer transition-colors"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className="inline-flex items-center gap-1.5 px-4 sm:px-5 py-2 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white text-xs sm:text-sm font-bold cursor-pointer transition-colors shadow-[0_10px_22px_-10px_rgba(255,59,0,0.6)]"
+                    >
+                      <Check className="w-4 h-4" />
+                      <span>Save Product</span>
+                    </button>
+                  </div>
+                </div>
 
-                    {editing.fileUrl && (
-                      <div className="flex items-center gap-2 text-xs">
-                        <span className="text-[var(--mute)] truncate max-w-[200px]">
-                          {editing.fileUrl.startsWith('data:')
-                            ? `Embedded file (${Math.round(editing.fileUrl.length / 1024)} KB)`
-                            : editing.fileUrl}
-                        </span>
+                {/* 2-Column Studio Workspace */}
+                <div className="grid grid-cols-1 xl:grid-cols-[1fr_360px] gap-6 items-start">
+                  {/* LEFT PRIMARY COLUMN */}
+                  <div className="space-y-6 min-w-0">
+                    {/* 1. Program Type & Core Information */}
+                    <section className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-5 sm:p-6 space-y-5">
+                      <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--line)]">
+                        <div>
+                          <h3 className="font-bold text-base text-[var(--ink)]">Program Details</h3>
+                          <p className="text-xs text-[var(--mute)] mt-0.5">
+                            Choose format, title, summary, and instructor credentials.
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Interactive Format Selector */}
+                      <div className="space-y-1.5">
+                        <span className="text-xs font-semibold text-[var(--ink)]">Product Format</span>
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                          {(
+                            [
+                              {
+                                id: 'course' as ProductType,
+                                title: 'Video Course',
+                                sub: 'Recorded modules',
+                                badge: 'FULL COURSE, RECORDED',
+                                icon: <PlayCircle className="w-4 h-4" />,
+                              },
+                              {
+                                id: 'master' as ProductType,
+                                title: 'Masterclass',
+                                sub: 'Deep-dive series',
+                                badge: 'MASTERCLASS, LIVE RECORDED',
+                                icon: <Film className="w-4 h-4" />,
+                              },
+                              {
+                                id: 'ebook' as ProductType,
+                                title: 'eBook / PDF',
+                                sub: 'Digital book & guide',
+                                badge: 'EBOOK EDITION, PDF DOWNLOAD',
+                                icon: <BookOpen className="w-4 h-4" />,
+                              },
+                              {
+                                id: 'template' as ProductType,
+                                title: 'Template / Kit',
+                                sub: 'ZIP & resource pack',
+                                badge: 'PRO TEMPLATES, ZIP BUNDLE',
+                                icon: <Layers className="w-4 h-4" />,
+                              },
+                            ] as const
+                          ).map((opt) => {
+                            const selected = editing.type === opt.id;
+                            return (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                onClick={() =>
+                                  setEditing({
+                                    ...editing,
+                                    type: opt.id,
+                                    badges: editing.title ? editing.badges : opt.badge,
+                                  })
+                                }
+                                className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                                  selected
+                                    ? 'border-[var(--red)] bg-[var(--soft)]/70 text-[var(--ink)]'
+                                    : 'border-[var(--line)] bg-[var(--bg)] text-[var(--mute)] hover:border-[var(--red)]/40 hover:text-[var(--ink)]'
+                                }`}
+                              >
+                                <div className={`mb-1.5 ${selected ? 'text-[var(--red)]' : ''}`}>{opt.icon}</div>
+                                <div className="text-xs font-bold text-[var(--ink)]">{opt.title}</div>
+                                <div className="text-[11px] text-[var(--mute)] leading-tight mt-0.5">{opt.sub}</div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div className="space-y-4">
+                        <label className="block text-xs font-semibold space-y-1.5">
+                          <span>Program Title *</span>
+                          <input
+                            required
+                            value={editing.title}
+                            onChange={(e) => setEditing({ ...editing, title: e.target.value })}
+                            placeholder="e.g. Digital Marketing & Funnel Mastery"
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--bg)] text-sm font-medium focus:outline-none focus:border-[var(--red)]"
+                          />
+                        </label>
+
+                        <label className="block text-xs font-semibold space-y-1.5">
+                          <span>Summary / Short Description</span>
+                          <textarea
+                            value={editing.desc}
+                            onChange={(e) => setEditing({ ...editing, desc: e.target.value })}
+                            placeholder="Describe what students or readers will learn and achieve..."
+                            className="w-full min-h-[88px] px-3.5 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--bg)] text-sm font-normal focus:outline-none focus:border-[var(--red)]"
+                          />
+                        </label>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <label className="text-xs font-semibold space-y-1.5">
+                            <span>Instructor / Author</span>
+                            <input
+                              value={editing.who}
+                              onChange={(e) => setEditing({ ...editing, who: e.target.value })}
+                              placeholder="e.g. সিমান্ত রহমান"
+                              className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--bg)] text-sm font-normal focus:outline-none focus:border-[var(--red)]"
+                            />
+                          </label>
+
+                          <label className="text-xs font-semibold space-y-1.5">
+                            <span>Size / Duration Label</span>
+                            <input
+                              value={editing.size}
+                              onChange={(e) => setEditing({ ...editing, size: e.target.value })}
+                              placeholder="e.g. ১২+ ঘণ্টা ভিডিও or ১৪৮ পৃষ্ঠা PDF"
+                              className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--bg)] text-sm font-normal focus:outline-none focus:border-[var(--red)]"
+                            />
+                          </label>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <label className="text-xs font-semibold space-y-1.5">
+                            <span>Card Badges (comma separated, max 2)</span>
+                            <input
+                              value={editing.badges}
+                              onChange={(e) => setEditing({ ...editing, badges: e.target.value })}
+                              placeholder="FULL COURSE, RECORDED"
+                              className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--bg)] text-sm font-normal focus:outline-none focus:border-[var(--red)]"
+                            />
+                          </label>
+
+                          <div className="grid grid-cols-2 gap-3">
+                            <label className="text-xs font-semibold space-y-1.5">
+                              <span>Skill Level</span>
+                              <input
+                                value={editing.level}
+                                onChange={(e) => setEditing({ ...editing, level: e.target.value })}
+                                placeholder="সব লেভেল"
+                                className="w-full px-3 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--bg)] text-sm font-normal focus:outline-none focus:border-[var(--red)]"
+                              />
+                            </label>
+                            <label className="text-xs font-semibold space-y-1.5">
+                              <span>Language</span>
+                              <input
+                                value={editing.lang}
+                                onChange={(e) => setEditing({ ...editing, lang: e.target.value })}
+                                placeholder="বাংলা"
+                                className="w-full px-3 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--bg)] text-sm font-normal focus:outline-none focus:border-[var(--red)]"
+                              />
+                            </label>
+                          </div>
+                        </div>
+                      </div>
+                    </section>
+
+                    {/* 2. Pricing, FREE Access Mode & Offer Timer */}
+                    <section className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-5 sm:p-6 space-y-5">
+                      <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--line)]">
+                        <div>
+                          <h3 className="font-bold text-base text-[var(--ink)]">Pricing &amp; Free Access</h3>
+                          <p className="text-xs text-[var(--mute)] mt-0.5">
+                            Enable FREE mode to let visitors read, watch, or download without login or payment.
+                          </p>
+                        </div>
+
                         <button
                           type="button"
-                          onClick={() => setEditing({ ...editing, fileUrl: '' })}
-                          className="text-[var(--red)] font-semibold hover:underline cursor-pointer"
+                          role="switch"
+                          aria-checked={editing.price <= 0}
+                          onClick={() => {
+                            if (editing.price <= 0) {
+                              setEditing({ ...editing, price: prevPaidPrice > 0 ? prevPaidPrice : 999 });
+                            } else {
+                              setPrevPaidPrice(editing.price);
+                              setEditing({ ...editing, price: 0 });
+                            }
+                          }}
+                          className={`inline-flex items-center gap-2.5 px-3.5 py-2 rounded-xl border text-xs font-bold cursor-pointer transition-colors ${
+                            editing.price <= 0
+                              ? 'border-emerald-500/50 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
+                              : 'border-[var(--line)] bg-[var(--bg)] text-[var(--ink)] hover:border-[var(--red)]'
+                          }`}
                         >
-                          Remove File
+                          <span
+                            className={`w-8 h-4.5 rounded-full relative transition-colors ${
+                              editing.price <= 0 ? 'bg-emerald-600' : 'bg-neutral-300 dark:bg-neutral-700'
+                            }`}
+                          >
+                            <span
+                              className={`absolute top-0.5 w-3.5 h-3.5 rounded-full bg-white transition-transform ${
+                                editing.price <= 0 ? 'translate-x-4' : 'translate-x-0.5'
+                              }`}
+                            />
+                          </span>
+                          <span>{editing.price <= 0 ? 'FREE Product Enabled' : 'Make Product FREE'}</span>
                         </button>
                       </div>
-                    )}
-                  </div>
-                </div>
 
-                {/* Visual Course Curriculum & Recorded Video Link Builder */}
-                <div className="p-4 sm:p-5 rounded-2xl bg-[var(--bg)] border border-[var(--line)] space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <Film className="w-4 h-4 text-[var(--red)]" />
-                      <div>
-                        <h3 className="font-bold text-sm">Course Modules &amp; Recorded Video Links</h3>
-                        <p className="text-[11px] text-[var(--mute)]">
-                          Paste YouTube, Vimeo, Google Drive, or MP4 video links for each lesson. Toggle &ldquo;Free Preview&rdquo; to unlock sample classes.
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setCurText(curriculumToText(editing.modules));
-                          setShowBulkCur((v) => !v);
-                        }}
-                        className="px-3 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--card)] text-xs font-semibold cursor-pointer"
-                      >
-                        {showBulkCur ? 'Visual Builder' : 'Bulk Text Import'}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const nextModules: CourseModule[] = [
-                            ...editing.modules,
-                            {
-                              title: `মডিউল ${editing.modules.length + 1}: নতুন মডিউল`,
-                              badge: '',
-                              lessons: [
-                                {
-                                  id: `lesson_${Date.now().toString(36)}`,
-                                  title: 'নতুন লেসন',
-                                  duration: 15,
-                                  preview: false,
-                                  videoUrl: '',
-                                  summary: '',
-                                },
-                              ],
-                            },
-                          ];
-                          setEditing({ ...editing, modules: nextModules });
-                        }}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[var(--red)] text-white text-xs font-semibold cursor-pointer"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        <span>Add Module</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  {showBulkCur ? (
-                    <div className="space-y-2">
-                      <textarea
-                        value={curText}
-                        onChange={(e) => setCurText(e.target.value)}
-                        placeholder="# Module Name | Badge&#10;Lesson Title | 20"
-                        className="w-full min-h-[150px] px-3 py-2 rounded-lg border border-[var(--line)] bg-[var(--card)] text-sm font-mono-num"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditing({ ...editing, modules: parseCurriculumText(curText) });
-                          setShowBulkCur(false);
-                          showToast('কারিকুলাম ইমপোর্ট হয়েছে — এখন প্রতিটি লেসনে ভিডিও লিংক যোগ করতে পারবেন');
-                        }}
-                        className="px-3.5 py-1.5 rounded-lg bg-[var(--red)] text-white text-xs font-semibold cursor-pointer"
-                      >
-                        Apply Bulk Text
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="space-y-4">
-                      {editing.modules.length === 0 && (
-                        <div className="p-6 text-center text-xs text-[var(--mute)] border border-dashed border-[var(--line)] rounded-xl bg-[var(--card)]">
-                          এখনো কোনো মডিউল যোগ করা হয়নি। রেকর্ডেড কোর্সের জন্য &ldquo;Add Module&rdquo; বাটনে ক্লিক করুন।
+                      {editing.price <= 0 && (
+                        <div className="px-4 py-3 rounded-xl bg-emerald-50/90 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-xs text-emerald-800 dark:text-emerald-300 flex items-center gap-2.5">
+                          <ShieldCheck className="w-4 h-4 shrink-0" />
+                          <span>
+                            <strong>FREE Mode Active:</strong> Storefront price will show as <strong>FREE</strong> and clicking &ldquo;এখনই সংগ্রহ করুন&rdquo; opens instant download/view without requiring login or checkout.
+                          </span>
                         </div>
                       )}
 
-                      {editing.modules.map((mod, mIdx) => (
-                        <div
-                          key={mIdx}
-                          className="bg-[var(--card)] border border-[var(--line)] rounded-xl p-4 space-y-3"
-                        >
-                          <div className="grid grid-cols-1 sm:grid-cols-[1fr_180px_auto] gap-2.5 items-center">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <label className="text-xs font-semibold space-y-1.5">
+                          <span>Sale Price ({site.cur})</span>
+                          <div className="relative">
                             <input
-                              value={mod.title}
+                              type="number"
+                              min={0}
+                              required
+                              disabled={editing.price <= 0}
+                              value={editing.price}
                               onChange={(e) => {
-                                const next = [...editing.modules];
-                                next[mIdx] = { ...next[mIdx], title: e.target.value };
-                                setEditing({ ...editing, modules: next });
+                                const v = Math.max(0, Number(e.target.value) || 0);
+                                if (v > 0) setPrevPaidPrice(v);
+                                setEditing({ ...editing, price: v });
                               }}
-                              placeholder="Module title"
-                              className="px-3 py-2 rounded-lg border border-[var(--line)] bg-[var(--bg)] text-sm font-semibold"
+                              className={`w-full px-3.5 py-2.5 rounded-xl border border-[var(--line)] text-sm font-semibold tabular-nums focus:outline-none focus:border-[var(--red)] ${
+                                editing.price <= 0 ? 'bg-[var(--bg)]/60 text-[var(--mute)]' : 'bg-[var(--bg)]'
+                              }`}
                             />
-                            <input
-                              value={mod.badge || ''}
-                              onChange={(e) => {
-                                const next = [...editing.modules];
-                                next[mIdx] = { ...next[mIdx], badge: e.target.value };
-                                setEditing({ ...editing, modules: next });
-                              }}
-                              placeholder="Badge (optional)"
-                              className="px-3 py-2 rounded-lg border border-[var(--line)] bg-[var(--bg)] text-xs"
-                            />
-                            <div className="flex items-center gap-1.5 justify-end">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const next = [...editing.modules];
-                                  const newLesson: CourseLesson = {
-                                    id: `lesson_${mIdx + 1}_${Date.now().toString(36)}`,
-                                    title: '',
-                                    duration: 15,
-                                    preview: false,
-                                    videoUrl: '',
-                                    resourceUrl: '',
-                                    summary: '',
-                                  };
-                                  next[mIdx] = { ...next[mIdx], lessons: [...next[mIdx].lessons, newLesson] };
-                                  setEditing({ ...editing, modules: next });
-                                }}
-                                className="px-2.5 py-1.5 rounded-lg border border-[var(--line)] hover:border-[var(--red)] text-xs font-semibold cursor-pointer"
-                              >
-                                + Lesson
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const next = editing.modules.filter((_, i) => i !== mIdx);
-                                  setEditing({ ...editing, modules: next });
-                                }}
-                                aria-label="Remove module"
-                                className="p-1.5 rounded-lg text-[var(--red)] hover:bg-[var(--soft)] cursor-pointer"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            </div>
+                            {editing.price <= 0 && (
+                              <span className="absolute right-3 top-2.5 text-xs font-extrabold text-emerald-600 dark:text-emerald-400">
+                                FREE
+                              </span>
+                            )}
                           </div>
+                        </label>
 
-                          <div className="space-y-2.5 pl-2 sm:pl-4 border-l border-[var(--line)]">
-                            {mod.lessons.map((lesson, lIdx) => (
-                              <div
-                                key={lesson.id || lIdx}
-                                className="p-3 rounded-xl bg-[var(--bg)] border border-[var(--line)] space-y-2"
-                              >
-                                <div className="grid grid-cols-1 sm:grid-cols-[1fr_90px_auto] gap-2 items-center">
-                                  <input
-                                    value={lesson.title}
-                                    onChange={(e) => {
+                        <label className="text-xs font-semibold space-y-1.5">
+                          <span>Regular / Old Price (optional)</span>
+                          <input
+                            type="number"
+                            min={0}
+                            value={editing.oldPrice ?? ''}
+                            onChange={(e) =>
+                              setEditing({ ...editing, oldPrice: e.target.value ? Number(e.target.value) : null })
+                            }
+                            placeholder="e.g. 1499"
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--bg)] text-sm font-normal tabular-nums focus:outline-none focus:border-[var(--red)]"
+                          />
+                        </label>
+
+                        <div className="text-xs font-semibold space-y-1.5">
+                          <span className="inline-flex items-center gap-1">
+                            <Clock className="w-3.5 h-3.5 text-[var(--red)]" /> Offer Countdown
+                          </span>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setEditing({ ...editing, offerEnd: Date.now() + 3 * 86400 * 1000 })}
+                              className="flex-1 px-2.5 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--bg)] text-xs font-semibold hover:border-[var(--red)] cursor-pointer"
+                            >
+                              +3d
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditing({ ...editing, offerEnd: Date.now() + 7 * 86400 * 1000 })}
+                              className="flex-1 px-2.5 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--bg)] text-xs font-semibold hover:border-[var(--red)] cursor-pointer"
+                            >
+                              +7d
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditing({ ...editing, offerEnd: null })}
+                              className="px-2.5 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--bg)] text-xs text-[var(--mute)] hover:text-[var(--ink)] cursor-pointer"
+                            >
+                              Clear
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </section>
+
+                    {/* 3. Digital File / PDF Delivery Manager */}
+                    <section className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-5 sm:p-6 space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--line)]">
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-9 h-9 rounded-xl bg-[var(--soft)] text-[var(--red)] grid place-items-center shrink-0">
+                            <FileText className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <h3 className="font-bold text-base text-[var(--ink)]">Digital File / PDF Delivery</h3>
+                            <p className="text-xs text-[var(--mute)]">
+                              Attach an eBook PDF, ZIP template bundle, or bonus workbook link.
+                            </p>
+                          </div>
+                        </div>
+                        {editing.fileUrl ? (
+                          <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">File Attached Ready</span>
+                        ) : (
+                          <span className="text-xs text-[var(--mute)]">No file linked</span>
+                        )}
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <label className="text-xs font-semibold space-y-1.5">
+                          <span>Download File Name</span>
+                          <input
+                            value={editing.fileName || ''}
+                            onChange={(e) => setEditing({ ...editing, fileName: e.target.value })}
+                            placeholder="e.g. 60-Day-Business-Playbook.pdf"
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--bg)] text-sm font-normal focus:outline-none focus:border-[var(--red)]"
+                          />
+                        </label>
+
+                        <label className="text-xs font-semibold space-y-1.5">
+                          <span>Google Drive / Cloud PDF / Direct URL</span>
+                          <div className="relative">
+                            <Link2 className="w-4 h-4 text-[var(--mute)] absolute left-3 top-3" />
+                            <input
+                              value={editing.fileUrl?.startsWith('data:') ? '' : editing.fileUrl || ''}
+                              onChange={(e) => setEditing({ ...editing, fileUrl: e.target.value })}
+                              placeholder="https://drive.google.com/file/d/... or https://.../book.pdf"
+                              className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--bg)] text-sm font-normal focus:outline-none focus:border-[var(--red)]"
+                            />
+                          </div>
+                        </label>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                        <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-dashed border-[var(--line)] bg-[var(--bg)] hover:border-[var(--red)] text-xs font-semibold cursor-pointer transition-colors">
+                          <Upload className="w-4 h-4 text-[var(--red)]" />
+                          <span>Upload PDF / ZIP directly (Max 130 KB inline)</span>
+                          <input
+                            type="file"
+                            accept=".pdf,.zip,.txt,.doc,.docx"
+                            className="hidden"
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              if (!file) return;
+                              if (file.size > 130 * 1024) {
+                                showToast('ফাইলটি ১৩০ KB-এর বেশি। বড় PDF-এর জন্য Google Drive বা Cloud লিংক উপরে পেস্ট করুন।');
+                                return;
+                              }
+                              const reader = new FileReader();
+                              reader.onload = () => {
+                                setEditing({
+                                  ...editing,
+                                  fileUrl: String(reader.result || ''),
+                                  fileName: editing.fileName || file.name,
+                                });
+                                showToast(`ফাইল সংযুক্ত হয়েছে: ${file.name}`);
+                              };
+                              reader.readAsDataURL(file);
+                            }}
+                          />
+                        </label>
+
+                        {editing.fileUrl && (
+                          <div className="flex items-center gap-3 text-xs">
+                            <span className="text-[var(--mute)] truncate max-w-[220px] font-mono-num">
+                              {editing.fileUrl.startsWith('data:')
+                                ? `Embedded file (${Math.round(editing.fileUrl.length / 1024)} KB)`
+                                : editing.fileUrl}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setEditing({ ...editing, fileUrl: '' })}
+                              className="text-[var(--red)] font-semibold hover:underline cursor-pointer"
+                            >
+                              Remove
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </section>
+
+                    {/* 4. Visual Course Curriculum & Recorded Video Link Builder */}
+                    <section className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-5 sm:p-6 space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--line)]">
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-9 h-9 rounded-xl bg-[var(--soft)] text-[var(--red)] grid place-items-center shrink-0">
+                            <Film className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <h3 className="font-bold text-base text-[var(--ink)]">Course Curriculum &amp; Videos</h3>
+                            <p className="text-xs text-[var(--mute)]">
+                              Organize modules and paste YouTube, Vimeo, Google Drive, or MP4 links.
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCurText(curriculumToText(editing.modules));
+                              setShowBulkCur((v) => !v);
+                            }}
+                            className="px-3 py-2 rounded-xl border border-[var(--line)] bg-[var(--bg)] hover:border-[var(--red)] text-xs font-semibold cursor-pointer transition-colors"
+                          >
+                            {showBulkCur ? 'Visual Builder' : 'Bulk Text Import'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const nextModules: CourseModule[] = [
+                                ...editing.modules,
+                                {
+                                  title: `মডিউল ${editing.modules.length + 1}: নতুন মডিউল`,
+                                  badge: '',
+                                  lessons: [
+                                    {
+                                      id: `lesson_${Date.now().toString(36)}`,
+                                      title: 'নতুন লেসন',
+                                      duration: 15,
+                                      preview: false,
+                                      videoUrl: '',
+                                      summary: '',
+                                    },
+                                  ],
+                                },
+                              ];
+                              setEditing({ ...editing, modules: nextModules });
+                            }}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white text-xs font-semibold cursor-pointer transition-colors"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>Add Module</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      {showBulkCur ? (
+                        <div className="space-y-3">
+                          <textarea
+                            value={curText}
+                            onChange={(e) => setCurText(e.target.value)}
+                            placeholder="# Module Name | Badge&#10;Lesson Title | 20"
+                            className="w-full min-h-[160px] px-3.5 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--bg)] text-sm font-mono-num"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditing({ ...editing, modules: parseCurriculumText(curText) });
+                              setShowBulkCur(false);
+                              showToast('কারিকুলাম ইমপোর্ট হয়েছে — এখন প্রতিটি লেসনে ভিডিও লিংক যোগ করতে পারবেন');
+                            }}
+                            className="px-4 py-2 rounded-xl bg-[var(--red)] text-white text-xs font-semibold cursor-pointer"
+                          >
+                            Apply Bulk Text
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="space-y-4">
+                          {editing.modules.length === 0 && (
+                            <div className="p-6 text-center text-xs text-[var(--mute)] border border-dashed border-[var(--line)] rounded-xl bg-[var(--bg)]">
+                              এখনো কোনো মডিউল যোগ করা হয়নি। ভিডিও কোর্স বা মাস্টারক্লাসের জন্য &ldquo;Add Module&rdquo; বাটনে ক্লিক করুন।
+                            </div>
+                          )}
+
+                          {editing.modules.map((mod, mIdx) => (
+                            <div
+                              key={mIdx}
+                              className="bg-[var(--bg)] border border-[var(--line)] rounded-xl p-4 space-y-3.5"
+                            >
+                              <div className="grid grid-cols-1 sm:grid-cols-[1fr_170px_auto] gap-2.5 items-center">
+                                <input
+                                  value={mod.title}
+                                  onChange={(e) => {
+                                    const next = [...editing.modules];
+                                    next[mIdx] = { ...next[mIdx], title: e.target.value };
+                                    setEditing({ ...editing, modules: next });
+                                  }}
+                                  placeholder="Module title"
+                                  className="px-3 py-2 rounded-lg border border-[var(--line)] bg-[var(--card)] text-sm font-semibold"
+                                />
+                                <input
+                                  value={mod.badge || ''}
+                                  onChange={(e) => {
+                                    const next = [...editing.modules];
+                                    next[mIdx] = { ...next[mIdx], badge: e.target.value };
+                                    setEditing({ ...editing, modules: next });
+                                  }}
+                                  placeholder="Badge (optional)"
+                                  className="px-3 py-2 rounded-lg border border-[var(--line)] bg-[var(--card)] text-xs"
+                                />
+                                <div className="flex items-center gap-1.5 justify-end">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
                                       const next = [...editing.modules];
-                                      const lessons = [...next[mIdx].lessons];
-                                      lessons[lIdx] = { ...lessons[lIdx], title: e.target.value };
-                                      next[mIdx] = { ...next[mIdx], lessons };
+                                      const newLesson: CourseLesson = {
+                                        id: `lesson_${mIdx + 1}_${Date.now().toString(36)}`,
+                                        title: '',
+                                        duration: 15,
+                                        preview: false,
+                                        videoUrl: '',
+                                        resourceUrl: '',
+                                        summary: '',
+                                      };
+                                      next[mIdx] = { ...next[mIdx], lessons: [...next[mIdx].lessons, newLesson] };
                                       setEditing({ ...editing, modules: next });
                                     }}
-                                    placeholder={`Lesson ${lIdx + 1} title`}
-                                    className="px-2.5 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--card)] text-xs font-medium"
-                                  />
-                                  <input
-                                    type="number"
-                                    min={1}
-                                    value={lesson.duration}
-                                    onChange={(e) => {
-                                      const next = [...editing.modules];
-                                      const lessons = [...next[mIdx].lessons];
-                                      lessons[lIdx] = { ...lessons[lIdx], duration: Number(e.target.value) || 0 };
-                                      next[mIdx] = { ...next[mIdx], lessons };
+                                    className="px-2.5 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--card)] hover:border-[var(--red)] text-xs font-semibold cursor-pointer"
+                                  >
+                                    + Lesson
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const next = editing.modules.filter((_, i) => i !== mIdx);
                                       setEditing({ ...editing, modules: next });
                                     }}
-                                    placeholder="Mins"
-                                    className="px-2.5 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--card)] text-xs tabular-nums"
-                                  />
-                                  <div className="flex items-center gap-2 justify-end">
-                                    <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold cursor-pointer">
+                                    aria-label="Remove module"
+                                    className="p-1.5 rounded-lg text-[var(--red)] hover:bg-[var(--soft)] cursor-pointer"
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                  </button>
+                                </div>
+                              </div>
+
+                              <div className="space-y-2.5 pt-1 border-t border-[var(--line)]">
+                                {mod.lessons.map((lesson, lIdx) => (
+                                  <div
+                                    key={lesson.id || lIdx}
+                                    className="p-3 rounded-xl bg-[var(--card)] border border-[var(--line)] space-y-2"
+                                  >
+                                    <div className="grid grid-cols-1 sm:grid-cols-[1fr_90px_auto] gap-2 items-center">
                                       <input
-                                        type="checkbox"
-                                        checked={Boolean(lesson.preview)}
+                                        value={lesson.title}
                                         onChange={(e) => {
                                           const next = [...editing.modules];
                                           const lessons = [...next[mIdx].lessons];
-                                          lessons[lIdx] = { ...lessons[lIdx], preview: e.target.checked };
+                                          lessons[lIdx] = { ...lessons[lIdx], title: e.target.value };
                                           next[mIdx] = { ...next[mIdx], lessons };
                                           setEditing({ ...editing, modules: next });
                                         }}
+                                        placeholder={`Lesson ${lIdx + 1} title`}
+                                        className="px-2.5 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--bg)] text-xs font-medium"
                                       />
-                                      <span>Free Preview</span>
-                                    </label>
+                                      <input
+                                        type="number"
+                                        min={1}
+                                        value={lesson.duration}
+                                        onChange={(e) => {
+                                          const next = [...editing.modules];
+                                          const lessons = [...next[mIdx].lessons];
+                                          lessons[lIdx] = { ...lessons[lIdx], duration: Number(e.target.value) || 0 };
+                                          next[mIdx] = { ...next[mIdx], lessons };
+                                          setEditing({ ...editing, modules: next });
+                                        }}
+                                        placeholder="Mins"
+                                        className="px-2.5 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--bg)] text-xs tabular-nums"
+                                      />
+                                      <div className="flex items-center gap-2 justify-end">
+                                        <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold cursor-pointer">
+                                          <input
+                                            type="checkbox"
+                                            checked={Boolean(lesson.preview)}
+                                            onChange={(e) => {
+                                              const next = [...editing.modules];
+                                              const lessons = [...next[mIdx].lessons];
+                                              lessons[lIdx] = { ...lessons[lIdx], preview: e.target.checked };
+                                              next[mIdx] = { ...next[mIdx], lessons };
+                                              setEditing({ ...editing, modules: next });
+                                            }}
+                                          />
+                                          <span>Free Preview</span>
+                                        </label>
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            const next = [...editing.modules];
+                                            next[mIdx] = {
+                                              ...next[mIdx],
+                                              lessons: next[mIdx].lessons.filter((_, i) => i !== lIdx),
+                                            };
+                                            setEditing({ ...editing, modules: next });
+                                          }}
+                                          aria-label="Remove lesson"
+                                          className="p-1 text-[var(--red)] cursor-pointer"
+                                        >
+                                          <Trash2 className="w-3.5 h-3.5" />
+                                        </button>
+                                      </div>
+                                    </div>
+
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                                      <input
+                                        value={lesson.videoUrl || ''}
+                                        onChange={(e) => {
+                                          const next = [...editing.modules];
+                                          const lessons = [...next[mIdx].lessons];
+                                          lessons[lIdx] = { ...lessons[lIdx], videoUrl: e.target.value };
+                                          next[mIdx] = { ...next[mIdx], lessons };
+                                          setEditing({ ...editing, modules: next });
+                                        }}
+                                        placeholder="Video Link (YouTube, Vimeo, Google Drive, or .mp4 URL)"
+                                        className="px-2.5 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--bg)] text-xs"
+                                      />
+                                      <input
+                                        value={lesson.resourceUrl || ''}
+                                        onChange={(e) => {
+                                          const next = [...editing.modules];
+                                          const lessons = [...next[mIdx].lessons];
+                                          lessons[lIdx] = { ...lessons[lIdx], resourceUrl: e.target.value };
+                                          next[mIdx] = { ...next[mIdx], lessons };
+                                          setEditing({ ...editing, modules: next });
+                                        }}
+                                        placeholder="Lesson PDF / Worksheet URL (optional)"
+                                        className="px-2.5 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--bg)] text-xs"
+                                      />
+                                    </div>
+
+                                    <input
+                                      value={lesson.summary || ''}
+                                      onChange={(e) => {
+                                        const next = [...editing.modules];
+                                        const lessons = [...next[mIdx].lessons];
+                                        lessons[lIdx] = { ...lessons[lIdx], summary: e.target.value };
+                                        next[mIdx] = { ...next[mIdx], lessons };
+                                        setEditing({ ...editing, modules: next });
+                                      }}
+                                      placeholder="Short lesson summary / notes (optional)"
+                                      className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--bg)] text-xs"
+                                    />
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </section>
+
+                    {/* 5. Per-Product FAQ Builder (Strictly Isolated to This Product) */}
+                    <section className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-5 sm:p-6 space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--line)]">
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-9 h-9 rounded-xl bg-[var(--soft)] text-[var(--red)] grid place-items-center shrink-0">
+                            <HelpCircle className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <h3 className="font-bold text-base text-[var(--ink)]">Product-Specific FAQ</h3>
+                            <p className="text-xs text-[var(--mute)]">
+                              Only the questions added here will appear on this product&apos;s page (no random global FAQs).
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          {site.faq.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setEditing({
+                                  ...editing,
+                                  faq: [...editing.faq, ...site.faq.slice(0, 3).map((item) => ({ ...item }))],
+                                })
+                              }
+                              className="px-3 py-2 rounded-xl border border-[var(--line)] bg-[var(--bg)] hover:border-[var(--red)] text-xs font-semibold cursor-pointer transition-colors"
+                            >
+                              + Import Defaults
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setEditing({ ...editing, faq: [...editing.faq, { q: '', a: '' }] })}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white text-xs font-semibold cursor-pointer transition-colors"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>Add FAQ</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      {editing.faq.length === 0 ? (
+                        <div className="p-6 text-center rounded-xl border border-dashed border-[var(--line)] bg-[var(--bg)] space-y-2.5">
+                          <p className="text-xs text-[var(--mute)]">
+                            এই প্রোডাক্টের জন্য এখনো কোনো FAQ যোগ করা হয়নি। FAQ না থাকলে প্রোডাক্ট পেজে কোনো FAQ সেকশন দেখাবে না।
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => setEditing({ ...editing, faq: [{ q: '', a: '' }] })}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[var(--line)] bg-[var(--card)] hover:border-[var(--red)] text-xs font-semibold cursor-pointer"
+                          >
+                            <Plus className="w-3.5 h-3.5 text-[var(--red)]" />
+                            <span>Add First FAQ for This Product</span>
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="space-y-3">
+                          {editing.faq.map((f, fIdx) => (
+                            <div
+                              key={fIdx}
+                              className="p-4 rounded-xl bg-[var(--bg)] border border-[var(--line)] space-y-2.5"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-xs font-bold text-[var(--red)] tabular-nums">
+                                  FAQ {String(fIdx + 1).padStart(2, '0')}
+                                </span>
+                                <div className="flex items-center gap-1">
+                                  {fIdx > 0 && (
                                     <button
                                       type="button"
                                       onClick={() => {
-                                        const next = [...editing.modules];
-                                        next[mIdx] = {
-                                          ...next[mIdx],
-                                          lessons: next[mIdx].lessons.filter((_, i) => i !== lIdx),
-                                        };
-                                        setEditing({ ...editing, modules: next });
+                                        const next = [...editing.faq];
+                                        [next[fIdx - 1], next[fIdx]] = [next[fIdx], next[fIdx - 1]];
+                                        setEditing({ ...editing, faq: next });
                                       }}
-                                      aria-label="Remove lesson"
-                                      className="p-1 text-[var(--red)] cursor-pointer"
+                                      aria-label="Move FAQ up"
+                                      className="p-1.5 rounded-lg border border-[var(--line)] bg-[var(--card)] text-[var(--mute)] hover:text-[var(--ink)] cursor-pointer"
                                     >
-                                      <Trash2 className="w-3.5 h-3.5" />
+                                      <ArrowUp className="w-3.5 h-3.5" />
                                     </button>
-                                  </div>
+                                  )}
+                                  {fIdx < editing.faq.length - 1 && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const next = [...editing.faq];
+                                        [next[fIdx], next[fIdx + 1]] = [next[fIdx + 1], next[fIdx]];
+                                        setEditing({ ...editing, faq: next });
+                                      }}
+                                      aria-label="Move FAQ down"
+                                      className="p-1.5 rounded-lg border border-[var(--line)] bg-[var(--card)] text-[var(--mute)] hover:text-[var(--ink)] cursor-pointer"
+                                    >
+                                      <ArrowDown className="w-3.5 h-3.5" />
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setEditing({ ...editing, faq: editing.faq.filter((_, i) => i !== fIdx) })
+                                    }
+                                    aria-label="Delete FAQ"
+                                    className="p-1.5 rounded-lg text-[var(--red)] hover:bg-[var(--soft)] cursor-pointer"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
                                 </div>
-
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                                  <input
-                                    value={lesson.videoUrl || ''}
-                                    onChange={(e) => {
-                                      const next = [...editing.modules];
-                                      const lessons = [...next[mIdx].lessons];
-                                      lessons[lIdx] = { ...lessons[lIdx], videoUrl: e.target.value };
-                                      next[mIdx] = { ...next[mIdx], lessons };
-                                      setEditing({ ...editing, modules: next });
-                                    }}
-                                    placeholder="Video Link (YouTube, Vimeo, Google Drive, or .mp4 URL)"
-                                    className="px-2.5 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--card)] text-xs"
-                                  />
-                                  <input
-                                    value={lesson.resourceUrl || ''}
-                                    onChange={(e) => {
-                                      const next = [...editing.modules];
-                                      const lessons = [...next[mIdx].lessons];
-                                      lessons[lIdx] = { ...lessons[lIdx], resourceUrl: e.target.value };
-                                      next[mIdx] = { ...next[mIdx], lessons };
-                                      setEditing({ ...editing, modules: next });
-                                    }}
-                                    placeholder="Lesson PDF / Worksheet URL (optional)"
-                                    className="px-2.5 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--card)] text-xs"
-                                  />
-                                </div>
-
-                                <input
-                                  value={lesson.summary || ''}
-                                  onChange={(e) => {
-                                    const next = [...editing.modules];
-                                    const lessons = [...next[mIdx].lessons];
-                                    lessons[lIdx] = { ...lessons[lIdx], summary: e.target.value };
-                                    next[mIdx] = { ...next[mIdx], lessons };
-                                    setEditing({ ...editing, modules: next });
-                                  }}
-                                  placeholder="Short lesson summary / notes (optional)"
-                                  className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--card)] text-xs"
-                                />
                               </div>
-                            ))}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
 
-                {/* Product FAQ Editor */}
-                <div className="p-4 sm:p-5 rounded-2xl bg-[var(--bg)] border border-[var(--line)] space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <div>
-                      <h3 className="font-bold text-sm">Product FAQ</h3>
-                      <p className="text-[11px] text-[var(--mute)]">
-                        Custom questions shown under the FAQ section on this product&apos;s page.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setEditing({ ...editing, faq: [...editing.faq, { q: '', a: '' }] })}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--card)] text-xs font-semibold cursor-pointer"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>Add FAQ</span>
-                    </button>
+                              <input
+                                value={f.q}
+                                onChange={(e) => {
+                                  const next = [...editing.faq];
+                                  next[fIdx] = { ...next[fIdx], q: e.target.value };
+                                  setEditing({ ...editing, faq: next });
+                                }}
+                                placeholder="Question (প্রশ্ন লিখুন)"
+                                className="w-full px-3 py-2 rounded-lg border border-[var(--line)] bg-[var(--card)] text-xs sm:text-sm font-medium focus:outline-none focus:border-[var(--red)]"
+                              />
+                              <textarea
+                                value={f.a}
+                                onChange={(e) => {
+                                  const next = [...editing.faq];
+                                  next[fIdx] = { ...next[fIdx], a: e.target.value };
+                                  setEditing({ ...editing, faq: next });
+                                }}
+                                placeholder="Answer (বিস্তারিত উত্তর লিখুন)"
+                                className="w-full min-h-[64px] px-3 py-2 rounded-lg border border-[var(--line)] bg-[var(--card)] text-xs sm:text-sm focus:outline-none focus:border-[var(--red)]"
+                              />
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </section>
+
+                    {/* 6. Outcomes & Page Section Visibility */}
+                    <section className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-5 sm:p-6 space-y-5">
+                      <label className="block text-xs font-semibold space-y-1.5">
+                        <span>Program Outcomes / যা পাবেন (one per line)</span>
+                        <textarea
+                          value={outText}
+                          onChange={(e) => setOutText(e.target.value)}
+                          placeholder="এক লাইনে একটি করে সুবিধা লিখুন..."
+                          className="w-full min-h-[88px] px-3.5 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--bg)] text-sm font-normal focus:outline-none focus:border-[var(--red)]"
+                        />
+                      </label>
+
+                      <div className="pt-3 border-t border-[var(--line)] space-y-2.5">
+                        <span className="text-xs font-semibold text-[var(--ink)]">Product Page Sections</span>
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                          {(
+                            [
+                              { key: 'cur', label: 'Curriculum' },
+                              { key: 'faq', label: 'Product FAQ' },
+                              { key: 'fb', label: 'Reviews' },
+                              { key: 'rel', label: 'Related' },
+                            ] as const
+                          ).map((sec) => {
+                            const checked = editing.sections?.[sec.key] !== false;
+                            return (
+                              <label
+                                key={sec.key}
+                                className="flex items-center gap-2 px-3 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--bg)] text-xs font-semibold cursor-pointer hover:border-[var(--red)]/50"
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={(e) =>
+                                    setEditing({
+                                      ...editing,
+                                      sections: { ...editing.sections, [sec.key]: e.target.checked },
+                                    })
+                                  }
+                                />
+                                <span>{sec.label}</span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </section>
                   </div>
 
-                  {editing.faq.map((f, fIdx) => (
-                    <div key={fIdx} className="grid grid-cols-1 md:grid-cols-[1fr_1fr_auto] gap-2 items-center">
-                      <input
-                        value={f.q}
-                        onChange={(e) => {
-                          const next = [...editing.faq];
-                          next[fIdx] = { ...next[fIdx], q: e.target.value };
-                          setEditing({ ...editing, faq: next });
+                  {/* RIGHT STICKY SIDEBAR: THUMBNAIL STUDIO & LIVE PREVIEW */}
+                  <aside className="space-y-5 xl:sticky xl:top-20">
+                    {/* Thumbnail Manager Card */}
+                    <section className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-5 space-y-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <ImageIcon className="w-4 h-4 text-[var(--red)]" />
+                          <h3 className="font-bold text-sm text-[var(--ink)]">Cover Thumbnail</h3>
+                        </div>
+                        <span className="text-[11px] text-[var(--mute)]">16:9 / 16:10</span>
+                      </div>
+
+                      {/* Interactive Dropzone + Live Artwork Preview */}
+                      <label
+                        onDragOver={(e) => {
+                          e.preventDefault();
+                          setThumbDragOver(true);
                         }}
-                        placeholder="Question"
-                        className="px-3 py-2 rounded-lg border border-[var(--line)] bg-[var(--card)] text-xs"
-                      />
-                      <input
-                        value={f.a}
-                        onChange={(e) => {
-                          const next = [...editing.faq];
-                          next[fIdx] = { ...next[fIdx], a: e.target.value };
-                          setEditing({ ...editing, faq: next });
+                        onDragLeave={() => setThumbDragOver(false)}
+                        onDrop={async (e) => {
+                          e.preventDefault();
+                          setThumbDragOver(false);
+                          const file = e.dataTransfer.files?.[0];
+                          if (file && file.type.startsWith('image/')) {
+                            const dataUrl = await compressImageFile(file);
+                            setThumbBroken(false);
+                            setEditing({ ...editing, img: dataUrl });
+                            showToast('থাম্বনেইল আপলোড হয়েছে');
+                          }
                         }}
-                        placeholder="Answer"
-                        className="px-3 py-2 rounded-lg border border-[var(--line)] bg-[var(--card)] text-xs"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setEditing({ ...editing, faq: editing.faq.filter((_, i) => i !== fIdx) })}
-                        aria-label="Delete FAQ"
-                        className="p-2 text-[var(--red)] cursor-pointer"
+                        className={`group relative block aspect-[16/10] rounded-xl overflow-hidden border-2 cursor-pointer transition-all bg-neutral-900 ${
+                          thumbDragOver
+                            ? 'border-[var(--red)] ring-2 ring-[var(--red)]/30'
+                            : 'border-[var(--line)] hover:border-[var(--red)]/70'
+                        }`}
                       >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
+                        {!thumbBroken && editing.img ? (
+                          <img
+                            src={editing.img}
+                            alt={editing.title || 'Cover thumbnail'}
+                            referrerPolicy="no-referrer"
+                            onError={() => setThumbBroken(true)}
+                            className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+                          />
+                        ) : (
+                          <div className="w-full h-full bg-gradient-to-br from-[#ff3b00] to-[#111827] p-4 flex flex-col justify-end">
+                            <span className="text-white text-sm font-bold line-clamp-2">
+                              {editing.title || 'Upload or paste thumbnail'}
+                            </span>
+                          </div>
+                        )}
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
-                  <label className="text-xs font-semibold space-y-1">
-                    <span>Thumbnail Upload</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={async (e) => {
-                        const file = e.target.files?.[0];
-                        if (file) {
-                          const dataUrl = await compressImageFile(file);
-                          setEditing({ ...editing, img: dataUrl });
-                        }
-                      }}
-                      className="w-full text-xs"
-                    />
-                  </label>
+                        <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-1.5 text-white text-xs font-semibold">
+                          <Upload className="w-5 h-5" />
+                          <span>Click or Drop Image</span>
+                        </div>
 
-                  <label className="inline-flex items-center gap-2 text-sm font-semibold cursor-pointer pt-4">
-                    <input
-                      type="checkbox"
-                      checked={editing.published}
-                      onChange={(e) => setEditing({ ...editing, published: e.target.checked })}
-                    />
-                    <span>Published (Visible on Storefront)</span>
-                  </label>
-                </div>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={async (e) => {
+                            const file = e.target.files?.[0];
+                            if (file) {
+                              const dataUrl = await compressImageFile(file);
+                              setThumbBroken(false);
+                              setEditing({ ...editing, img: dataUrl });
+                              showToast('থাম্বনেইল আপলোড হয়েছে');
+                            }
+                          }}
+                        />
+                      </label>
 
-                <div className="flex gap-3 pt-2">
-                  <button
-                    type="submit"
-                    className="px-5 py-2.5 rounded-xl bg-[var(--red)] text-white text-sm font-semibold cursor-pointer"
-                  >
-                    Save Product
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setEditing(null)}
-                    className="px-5 py-2.5 rounded-xl border border-[var(--line)] text-sm font-medium cursor-pointer"
-                  >
-                    Cancel
-                  </button>
+                      <label className="block text-xs font-semibold space-y-1.5">
+                        <span>Or Paste Cover Image URL</span>
+                        <input
+                          value={editing.img?.startsWith('data:') ? '' : editing.img || ''}
+                          onChange={(e) => {
+                            setThumbBroken(false);
+                            setEditing({ ...editing, img: e.target.value });
+                          }}
+                          placeholder="https://... or /src/assets/images/..."
+                          className="w-full px-3 py-2 rounded-xl border border-[var(--line)] bg-[var(--bg)] text-xs font-normal focus:outline-none focus:border-[var(--red)]"
+                        />
+                      </label>
+
+                      <div className="space-y-1.5">
+                        <span className="text-[11px] font-semibold text-[var(--mute)]">Quick Studio Covers</span>
+                        <div className="grid grid-cols-6 gap-1.5">
+                          {[
+                            '/src/assets/images/course_ecommerce_1796298056107.jpg',
+                            '/src/assets/images/course_marketing_1796298056942.jpg',
+                            '/src/assets/images/course_masterclass_1796298056657.jpg',
+                            '/src/assets/images/ebook_workbook_1796298056251.jpg',
+                            '/src/assets/images/hero_academy_mentor_1796298056529.jpg',
+                            '/src/assets/images/founder_portrait_1796298056548.jpg',
+                          ].map((presetUrl, pIdx) => {
+                            const isActive = editing.img === presetUrl;
+                            return (
+                              <button
+                                key={pIdx}
+                                type="button"
+                                onClick={() => {
+                                  setThumbBroken(false);
+                                  setEditing({ ...editing, img: presetUrl });
+                                }}
+                                aria-label={`Select cover preset ${pIdx + 1}`}
+                                className={`aspect-square rounded-lg overflow-hidden border-2 cursor-pointer transition-all ${
+                                  isActive ? 'border-[var(--red)] scale-105' : 'border-transparent hover:border-[var(--line)]'
+                                }`}
+                              >
+                                <img
+                                  src={presetUrl}
+                                  alt={`Preset ${pIdx + 1}`}
+                                  referrerPolicy="no-referrer"
+                                  className="w-full h-full object-cover"
+                                />
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </section>
+
+                    {/* Live Storefront Summary Card */}
+                    <section className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-5 space-y-4">
+                      <div className="text-xs font-bold uppercase tracking-wider text-[var(--mute)]">
+                        Live Listing Summary
+                      </div>
+
+                      <div className="space-y-2 pb-3 border-b border-[var(--line)]">
+                        <div className="text-xs font-bold text-[var(--red)] uppercase tracking-wider">
+                          {editing.type}
+                        </div>
+                        <div className="font-bold text-base text-[var(--ink)] leading-snug line-clamp-2">
+                          {editing.title || 'Untitled Product'}
+                        </div>
+                        <div className="flex items-baseline gap-2 tabular-nums">
+                          <span
+                            className={`font-display font-extrabold text-xl ${
+                              editing.price <= 0
+                                ? 'text-emerald-600 dark:text-emerald-400'
+                                : 'text-[var(--red)]'
+                            }`}
+                          >
+                            {editing.price <= 0 ? 'FREE' : formatPrice(editing.price)}
+                          </span>
+                          {editing.oldPrice && editing.oldPrice > editing.price && (
+                            <s className="text-xs text-[var(--mute)]">{formatPrice(editing.oldPrice)}</s>
+                          )}
+                        </div>
+                        <div className="text-xs text-[var(--mute)]">
+                          {editing.modules.length} modules · {editing.faq.filter((f) => f.q.trim() && f.a.trim()).length}{' '}
+                          FAQs
+                        </div>
+                      </div>
+
+                      <label className="flex items-center justify-between gap-3 p-3 rounded-xl border border-[var(--line)] bg-[var(--bg)] cursor-pointer">
+                        <div>
+                          <div className="text-xs font-bold text-[var(--ink)]">
+                            {editing.published ? 'Published' : 'Draft Mode'}
+                          </div>
+                          <div className="text-[11px] text-[var(--mute)]">
+                            {editing.published ? 'Visible to all visitors' : 'Hidden from storefront'}
+                          </div>
+                        </div>
+                        <input
+                          type="checkbox"
+                          checked={editing.published}
+                          onChange={(e) => setEditing({ ...editing, published: e.target.checked })}
+                          className="w-4 h-4 accent-[var(--red)]"
+                        />
+                      </label>
+
+                      <div className="flex flex-col gap-2 pt-1">
+                        <button
+                          type="submit"
+                          className="w-full py-3 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white text-sm font-bold cursor-pointer transition-colors shadow-[0_12px_24px_-12px_rgba(255,59,0,0.65)]"
+                        >
+                          Save Product
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditing(null)}
+                          className="w-full py-2.5 rounded-xl border border-[var(--line)] hover:bg-[var(--bg)] text-xs font-semibold text-[var(--mute)] cursor-pointer transition-colors"
+                        >
+                          Cancel &amp; Go Back
+                        </button>
+                      </div>
+                    </section>
+                  </aside>
                 </div>
               </form>
             ) : (
               <div className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-5 space-y-4">
-                <div className="flex flex-wrap items-center gap-3">
-                  <input
-                    value={prodQuery}
-                    onChange={(e) => setProdQuery(e.target.value)}
-                    placeholder="Filter products..."
-                    className="px-3 py-2 rounded-xl border border-[var(--line)] bg-[var(--bg)] text-sm"
-                  />
-                  <select
-                    value={prodType}
-                    onChange={(e) => setProdType(e.target.value)}
-                    className="px-3 py-2 rounded-xl border border-[var(--line)] bg-[var(--bg)] text-sm"
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <input
+                      value={prodQuery}
+                      onChange={(e) => setProdQuery(e.target.value)}
+                      placeholder="Filter products..."
+                      className="px-3 py-2 rounded-xl border border-[var(--line)] bg-[var(--bg)] text-sm"
+                    />
+                    <select
+                      value={prodType}
+                      onChange={(e) => setProdType(e.target.value)}
+                      className="px-3 py-2 rounded-xl border border-[var(--line)] bg-[var(--bg)] text-sm"
+                    >
+                      <option value="">All types</option>
+                      <option value="course">course</option>
+                      <option value="master">master</option>
+                      <option value="ebook">ebook</option>
+                      <option value="template">template</option>
+                    </select>
+                    <select
+                      value={prodStatus}
+                      onChange={(e) => setProdStatus(e.target.value)}
+                      className="px-3 py-2 rounded-xl border border-[var(--line)] bg-[var(--bg)] text-sm"
+                    >
+                      <option value="">All status</option>
+                      <option value="pub">Published</option>
+                      <option value="draft">Draft</option>
+                    </select>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={openNewProduct}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white text-xs sm:text-sm font-semibold cursor-pointer shrink-0"
                   >
-                    <option value="">All types</option>
-                    <option value="course">course</option>
-                    <option value="master">master</option>
-                    <option value="ebook">ebook</option>
-                    <option value="template">template</option>
-                  </select>
-                  <select
-                    value={prodStatus}
-                    onChange={(e) => setProdStatus(e.target.value)}
-                    className="px-3 py-2 rounded-xl border border-[var(--line)] bg-[var(--bg)] text-sm"
-                  >
-                    <option value="">All status</option>
-                    <option value="pub">Published</option>
-                    <option value="draft">Draft</option>
-                  </select>
+                    <Plus className="w-4 h-4" />
+                    <span>Add Product</span>
+                  </button>
                 </div>
 
                 <div className="overflow-x-auto">
@@ -1462,6 +1969,7 @@ export const AdminDashboard: React.FC = () => {
                         <th className="py-2.5 px-3">Product</th>
                         <th className="py-2.5 px-3">Type</th>
                         <th className="py-2.5 px-3">Price</th>
+                        <th className="py-2.5 px-3">FAQ</th>
                         <th className="py-2.5 px-3">Status</th>
                         <th className="py-2.5 px-3 text-right">Actions</th>
                       </tr>
@@ -1475,18 +1983,27 @@ export const AdminDashboard: React.FC = () => {
                             (!prodQuery || p.title.toLowerCase().includes(prodQuery.toLowerCase()))
                         )
                         .map((p) => (
-                          <tr key={p.id}>
+                          <tr key={p.id} className="hover:bg-[var(--bg)]/50 transition-colors">
                             <td className="py-3 px-3 flex items-center gap-3">
                               <img
                                 src={p.img}
                                 alt={p.title}
                                 referrerPolicy="no-referrer"
-                                className="w-16 aspect-video object-cover rounded-md border border-[var(--line)]"
+                                className="w-16 aspect-video object-cover rounded-md border border-[var(--line)] shrink-0"
                               />
                               <span className="font-semibold">{p.title}</span>
                             </td>
                             <td className="py-3 px-3 uppercase text-xs font-bold text-[var(--red)]">{p.type}</td>
-                            <td className="py-3 px-3 font-mono-num">{formatPrice(p.price)}</td>
+                            <td className="py-3 px-3 font-mono-num">
+                              {p.price <= 0 ? (
+                                <span className="font-bold text-emerald-600 dark:text-emerald-400">FREE</span>
+                              ) : (
+                                formatPrice(p.price)
+                              )}
+                            </td>
+                            <td className="py-3 px-3 text-xs text-[var(--mute)] tabular-nums">
+                              {(p.faq || []).filter((f) => f.q.trim() && f.a.trim()).length}
+                            </td>
                             <td className="py-3 px-3">
                               <button
                                 type="button"
@@ -1504,7 +2021,7 @@ export const AdminDashboard: React.FC = () => {
                               <button
                                 type="button"
                                 onClick={() => openEditor(p)}
-                                className="px-3 py-1.5 rounded-lg border border-[var(--line)] text-xs font-semibold cursor-pointer"
+                                className="px-3 py-1.5 rounded-lg border border-[var(--line)] hover:border-[var(--red)] text-xs font-semibold cursor-pointer"
                               >
                                 Edit
                               </button>
@@ -1562,7 +2079,7 @@ export const AdminDashboard: React.FC = () => {
                 >
                   {products.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.title} ({formatPrice(p.price)})
+                      {p.title} ({p.price <= 0 ? 'FREE' : formatPrice(p.price)})
                     </option>
                   ))}
                 </select>

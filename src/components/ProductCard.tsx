@@ -70,13 +70,18 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
         : 'Digital Kit');
 
   const isDigital = product.type === 'ebook' || product.type === 'template';
+  const isFree = product.price <= 0;
   const ctaLabel = enrolled
     ? 'Continue'
-    : product.type === 'ebook'
-      ? 'Get eBook'
-      : product.type === 'template'
-        ? 'Get Bundle'
-        : 'Enroll Now';
+    : isFree
+      ? isDigital
+        ? 'Free Download'
+        : 'Free Access'
+      : product.type === 'ebook'
+        ? 'Get eBook'
+        : product.type === 'template'
+          ? 'Get Bundle'
+          : 'Enroll Now';
 
   const handleOpen = () => {
     navigate(`#c/${product.id}`);
@@ -177,8 +182,12 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
                 {formatPrice(product.oldPrice)}
               </div>
             )}
-            <div className="font-display font-extrabold text-2xl text-[var(--red)] leading-none">
-              {formatPrice(product.price)}
+            <div
+              className={`font-display font-extrabold text-2xl leading-none ${
+                isFree ? 'text-emerald-600 dark:text-emerald-400 tracking-tight' : 'text-[var(--red)]'
+              }`}
+            >
+              {isFree ? 'FREE' : formatPrice(product.price)}
             </div>
           </div>
 

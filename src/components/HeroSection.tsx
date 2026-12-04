@@ -5,9 +5,6 @@ import { useApp } from '../context/AppContext';
 import { PREMIUM_EASE } from './MotionPrimitives';
 
 interface HeroSectionProps {
-  courseCount: number;
-  resourceCount: number;
-  instructorCount: number;
   onOpenVideo: () => void;
 }
 
@@ -30,9 +27,6 @@ const RIGHT_PATHS = [
 ];
 
 export const HeroSection: React.FC<HeroSectionProps> = ({
-  courseCount,
-  resourceCount,
-  instructorCount,
   onOpenVideo,
 }) => {
   const { site, navigate } = useApp();
@@ -269,30 +263,6 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
             <GraduationCap className="w-7 h-7 sm:w-10 sm:h-10 stroke-[2]" />
           )}
         </motion.button>
-      </motion.div>
-
-      {/* Clean Unboxed Live Platform Metrics */}
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ duration: 0.6, delay: 0.32 }}
-        className="max-w-[1040px] mx-auto px-4 mt-3 sm:mt-4 flex items-center justify-center flex-wrap gap-x-3 gap-y-1 text-xs sm:text-sm text-[var(--mute)] tabular-nums"
-      >
-        <span>
-          <strong className="text-[var(--ink)] font-semibold">{courseCount}+</strong> প্র্যাক্টিক্যাল কোর্স
-        </span>
-        <span aria-hidden="true">·</span>
-        <span>
-          <strong className="text-[var(--ink)] font-semibold">{resourceCount}+</strong> eBook ও টেমপ্লেট
-        </span>
-        {instructorCount > 0 && (
-          <>
-            <span aria-hidden="true">·</span>
-            <span>
-              <strong className="text-[var(--ink)] font-semibold">{instructorCount}</strong> অভিজ্ঞ মেন্টর
-            </span>
-          </>
-        )}
       </motion.div>
     </section>
   );
