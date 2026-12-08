@@ -17,8 +17,15 @@ import { BRAND_LOGO_IMG } from '../data/defaults';
 import { PREMIUM_EASE } from './MotionPrimitives';
 
 export const Navbar: React.FC = () => {
-  const { user, isAdmin, theme, toggleTheme, route, navigate, site, setAuthPromptOpen, logout } = useApp();
+  const { user, isAdmin, authReady, siteLoaded, theme, toggleTheme, route, navigate, site, setAuthPromptOpen, logout } = useApp();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const hadAuthHint = (() => {
+    try {
+      return localStorage.getItem('lb_had_auth') === '1';
+    } catch {
+      return false;
+    }
+  })();
 
   useEffect(() => {
     setMobileOpen(false);
@@ -47,7 +54,7 @@ export const Navbar: React.FC = () => {
 
   return (
     <>
-      {site.ann?.on && site.ann?.text && (
+      {siteLoaded && site.ann?.on && site.ann?.text && (
         <div className="bg-[var(--red)] text-white text-center text-xs sm:text-sm py-2 px-3 sm:px-4 font-medium leading-snug">
           <div className="max-w-[1360px] mx-auto break-words">
             {site.ann.link ? (
@@ -158,7 +165,9 @@ export const Navbar: React.FC = () => {
                 {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
               </button>
 
-              {user ? (
+              {!authReady && hadAuthHint ? (
+                <div className="w-24 sm:w-28 h-8 sm:h-9 rounded-xl bg-[var(--soft)] animate-pulse" />
+              ) : user ? (
                 <button
                   type="button"
                   onClick={() => navigate('/dashboard')}

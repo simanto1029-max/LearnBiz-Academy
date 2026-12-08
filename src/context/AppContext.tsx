@@ -72,6 +72,8 @@ interface AppContextValue {
   role: UserRole | null;
   isAdmin: boolean;
   authReady: boolean;
+  siteLoaded: boolean;
+  backendReady: boolean;
   theme: 'light' | 'dark';
   toggleTheme: () => void;
   route: RouteView;
@@ -214,6 +216,43 @@ function mapFirebaseAuthError(error: unknown, mode: 'google' | 'login' | 'regist
 }
 
 const HOME_SECTION_IDS = new Set(['programs', 'founder', 'contact', 'reviews', 'faq']);
+const SITE_CACHE_KEY = 'lb_cache_site_v1';
+const PRODUCTS_CACHE_KEY = 'lb_cache_products_v1';
+const REVIEWS_CACHE_KEY = 'lb_cache_reviews_v1';
+const AUTH_HINT_KEY = 'lb_had_auth';
+
+function readCachedJson<T>(key: string): T | null {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
+    return JSON.parse(raw) as T;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedJson(key: string, value: unknown): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function resolveSiteConfig(data: Partial<SiteConfig>): SiteConfig {
+  const resolvedFimg =
+    !data.fimg || data.fimg === LEGACY_FOUNDER_PORTRAIT_IMG
+      ? DEFAULT_SITE_CONFIG.fimg
+      : data.fimg;
+  return {
+    ...DEFAULT_SITE_CONFIG,
+    ...data,
+    logo: data.logo || DEFAULT_SITE_CONFIG.logo,
+    fimg: resolvedFimg,
+    ann: data.ann || DEFAULT_SITE_CONFIG.ann,
+    faq: data.faq || DEFAULT_SITE_CONFIG.faq,
+  };
+}
 
 function normalizeRouteInput(target: string): string {
   const trimmed = (target || '').trim();
@@ -299,12 +338,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   });
 
+  const initialCachedSite = useMemo(() => readCachedJson<Partial<SiteConfig>>(SITE_CACHE_KEY), []);
+  const initialCachedProducts = useMemo(() => {
+    const cached = readCachedJson<Product[]>(PRODUCTS_CACHE_KEY);
+    return Array.isArray(cached) && cached.length > 0 ? cached : null;
+  }, []);
+  const initialCachedReviews = useMemo(() => {
+    const cached = readCachedJson<Review[]>(REVIEWS_CACHE_KEY);
+    return Array.isArray(cached) && cached.length > 0 ? cached : null;
+  }, []);
+
   const [route, setRoute] = useState<RouteView>(() => parseLocation());
-  const [site, setSite] = useState<SiteConfig>(DEFAULT_SITE_CONFIG);
-  const [dbProducts, setDbProducts] = useState<Product[]>([]);
-  const [productsLoaded, setProductsLoaded] = useState(false);
-  const [dbReviews, setDbReviews] = useState<Review[]>([]);
-  const [reviewsLoaded, setReviewsLoaded] = useState(false);
+  const [site, setSite] = useState<SiteConfig>(() =>
+    initialCachedSite ? resolveSiteConfig(initialCachedSite) : DEFAULT_SITE_CONFIG
+  );
+  const [siteLoaded, setSiteLoaded] = useState<boolean>(() => Boolean(initialCachedSite));
+  const [dbProducts, setDbProducts] = useState<Product[]>(() => initialCachedProducts || []);
+  const [productsLoaded, setProductsLoaded] = useState<boolean>(() => Boolean(initialCachedProducts));
+  const [dbReviews, setDbReviews] = useState<Review[]>(() => initialCachedReviews || []);
+  const [reviewsLoaded, setReviewsLoaded] = useState<boolean>(() => Boolean(initialCachedReviews));
   const [orders, setOrders] = useState<Order[]>([]);
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
   const [coupons, setCoupons] = useState<Coupon[]>([]);
@@ -432,6 +484,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const unsub = onAuthStateChanged(auth, async (fbUser) => {
       setUser(fbUser);
       if (!fbUser) {
+        try {
+          localStorage.removeItem(AUTH_HINT_KEY);
+        } catch {
+          // ignore
+        }
         setProfile(null);
         setRole(null);
         setHasPasswordProvider(false);
@@ -446,38 +503,42 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
 
       try {
+        try {
+          localStorage.setItem(AUTH_HINT_KEY, '1');
+        } catch {
+          // ignore
+        }
         const isBootstrap =
           fbUser.email?.toLowerCase() === BOOTSTRAP_ADMIN_EMAIL.toLowerCase() &&
           fbUser.emailVerified;
 
-        let adminDocExists = false;
-        try {
-          const admSnap = await getDoc(doc(db, 'admins', fbUser.uid));
-          adminDocExists = admSnap.exists();
-        } catch {
-          adminDocExists = false;
-        }
+        const admRef = doc(db, 'admins', fbUser.uid);
+        const userRef = doc(db, 'users', fbUser.uid);
+        const privRef = doc(db, 'users', fbUser.uid, 'private', 'profile');
 
+        const [admSnap, userSnap, privSnap] = await Promise.all([
+          getDoc(admRef).catch(() => null),
+          getDoc(userRef),
+          getDoc(privRef),
+        ]);
+
+        const adminDocExists = Boolean(admSnap?.exists());
         const resolvedRole: UserRole = isBootstrap || adminDocExists ? 'admin' : 'student';
         setRole(resolvedRole);
 
         // Ensure admin doc exists for bootstrap admin
         if (isBootstrap && !adminDocExists) {
-          try {
-            await setDoc(doc(db, 'admins', fbUser.uid), {
-              uid: fbUser.uid,
-              email: fbUser.email || BOOTSTRAP_ADMIN_EMAIL,
-              name: fbUser.displayName || 'Admin',
-              grantedBy: 'bootstrap',
-              createdAt: serverTimestamp(),
-            });
-          } catch {
+          setDoc(admRef, {
+            uid: fbUser.uid,
+            email: fbUser.email || BOOTSTRAP_ADMIN_EMAIL,
+            name: fbUser.displayName || 'Admin',
+            grantedBy: 'bootstrap',
+            createdAt: serverTimestamp(),
+          }).catch(() => {
             // ignore if already exists
-          }
+          });
         }
 
-        const userRef = doc(db, 'users', fbUser.uid);
-        const userSnap = await getDoc(userRef);
         let suspended = false;
         let createdAtMs = Date.now();
 
@@ -503,8 +564,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           createdAtMs = tsToMs(data.createdAt);
         }
 
-        const privRef = doc(db, 'users', fbUser.uid, 'private', 'profile');
-        const privSnap = await getDoc(privRef);
         let phone = '';
         if (!privSnap.exists()) {
           await setDoc(privRef, {
@@ -547,37 +606,39 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => unsub();
   }, []);
 
-  // Public site config listener
+  // Offline / slow-network safety unlock so initial render never stalls indefinitely
+  useEffect(() => {
+    if (siteLoaded && productsLoaded && reviewsLoaded) return;
+    const timer = window.setTimeout(() => {
+      setSiteLoaded(true);
+      setProductsLoaded(true);
+      setReviewsLoaded(true);
+    }, 4500);
+    return () => window.clearTimeout(timer);
+  }, [siteLoaded, productsLoaded, reviewsLoaded]);
+
+  // Public site config listener (starts immediately on mount)
   useEffect(() => {
     const ref = doc(db, 'siteConfig', 'public');
     return onSnapshot(
       ref,
       (snap) => {
         if (snap.exists()) {
-          const data = snap.data() as Partial<SiteConfig>;
-          const resolvedFimg =
-            !data.fimg || data.fimg === LEGACY_FOUNDER_PORTRAIT_IMG
-              ? DEFAULT_SITE_CONFIG.fimg
-              : data.fimg;
-          setSite({
-            ...DEFAULT_SITE_CONFIG,
-            ...data,
-            logo: data.logo || DEFAULT_SITE_CONFIG.logo,
-            fimg: resolvedFimg,
-            ann: data.ann || DEFAULT_SITE_CONFIG.ann,
-            faq: data.faq || DEFAULT_SITE_CONFIG.faq,
-          });
+          const resolved = resolveSiteConfig(snap.data() as Partial<SiteConfig>);
+          setSite(resolved);
+          writeCachedJson(SITE_CACHE_KEY, resolved);
         }
+        setSiteLoaded(true);
       },
       (error) => {
         console.warn('SiteConfig read note:', error.message);
+        setSiteLoaded(true);
       }
     );
   }, []);
 
-  // Products listener (role-aware query so non-admins only query published == true)
+  // Products listener (starts immediately on mount with public query; expands for admins)
   useEffect(() => {
-    if (!authReady) return;
     const q = isAdmin
       ? collection(db, 'products')
       : query(collection(db, 'products'), where('published', '==', true));
@@ -590,16 +651,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         });
         setDbProducts(list);
         setProductsLoaded(true);
+        writeCachedJson(
+          PRODUCTS_CACHE_KEY,
+          isAdmin ? list.filter((p) => p.published) : list
+        );
       },
       (error) => {
+        setProductsLoaded(true);
         handleFirestoreError(error, OperationType.LIST, 'products');
       }
     );
-  }, [authReady, isAdmin]);
+  }, [isAdmin]);
 
-  // Reviews listener
+  // Reviews listener (starts immediately on mount with public query; expands for admins)
   useEffect(() => {
-    if (!authReady) return;
     const q = isAdmin
       ? collection(db, 'reviews')
       : query(collection(db, 'reviews'), where('status', '==', 'approved'));
@@ -616,12 +681,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         });
         setDbReviews(list);
         setReviewsLoaded(true);
+        writeCachedJson(
+          REVIEWS_CACHE_KEY,
+          isAdmin ? list.filter((r) => r.status === 'approved') : list
+        );
       },
       (error) => {
+        setReviewsLoaded(true);
         handleFirestoreError(error, OperationType.LIST, 'reviews');
       }
     );
-  }, [authReady, isAdmin]);
+  }, [isAdmin]);
 
   // Authenticated user's orders & enrollments (or all for Admin)
   useEffect(() => {
@@ -815,14 +885,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [isAdmin, productsLoaded, dbProducts.length, seedDefaultDatabase]);
 
   const products = useMemo(() => {
+    if (!productsLoaded) return [];
     if (dbProducts.length > 0) return dbProducts;
-    return DEFAULT_PRODUCTS;
-  }, [dbProducts]);
+    return isAdmin ? [] : DEFAULT_PRODUCTS;
+  }, [productsLoaded, dbProducts, isAdmin]);
 
   const reviews = useMemo(() => {
-    if (reviewsLoaded && dbReviews.length > 0) return dbReviews;
+    if (!reviewsLoaded) return [];
+    if (dbReviews.length > 0) return dbReviews;
     return DEFAULT_REVIEWS;
   }, [reviewsLoaded, dbReviews]);
+
+  const backendReady = siteLoaded && productsLoaded;
 
   const logActivity = useCallback(
     async (action: string) => {
@@ -1678,6 +1752,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           ...next,
           updatedAt: serverTimestamp(),
         });
+        writeCachedJson(SITE_CACHE_KEY, resolveSiteConfig(next));
         await logActivity('Updated site configuration');
         showToast('সাইট কনফিগারেশন সেভ হয়েছে');
       } catch (error) {
@@ -1782,6 +1857,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     role,
     isAdmin,
     authReady,
+    siteLoaded,
+    backendReady,
     theme,
     toggleTheme,
     route,

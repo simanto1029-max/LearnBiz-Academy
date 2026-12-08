@@ -114,6 +114,7 @@ export const AdminDashboard: React.FC = () => {
   const {
     user,
     isAdmin,
+    authReady,
     theme,
     toggleTheme,
     navigate,
@@ -318,6 +319,17 @@ export const AdminDashboard: React.FC = () => {
   }, [orders, rangeDays]);
 
   const chartMax = Math.max(...chartDays.map((d) => d.total), 1);
+
+  if (!authReady) {
+    return (
+      <div className="min-h-screen bg-[var(--bg)] grid place-items-center p-6">
+        <div className="flex flex-col items-center gap-3 text-center">
+          <div className="w-10 h-10 rounded-full border-2 border-[var(--red)]/25 border-t-[var(--red)] animate-spin" />
+          <span className="text-xs font-medium text-[var(--mute)]">অ্যাডমিন প্যানেল লোড হচ্ছে...</span>
+        </div>
+      </div>
+    );
+  }
 
   // Role-based access check!
   if (!user) {

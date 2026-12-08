@@ -77,6 +77,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
     user,
     profile,
     isAdmin,
+    authReady,
     theme,
     toggleTheme,
     products,
@@ -313,6 +314,17 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
       return true;
     });
   }, [myOrders, orderFilter]);
+
+  if (!authReady) {
+    return (
+      <div className="max-w-[1360px] mx-auto px-4 md:px-7 py-28 grid place-items-center">
+        <div className="flex flex-col items-center gap-3 text-center">
+          <div className="w-10 h-10 rounded-full border-2 border-[var(--red)]/25 border-t-[var(--red)] animate-spin" />
+          <span className="text-xs font-medium text-[var(--mute)]">ড্যাশবোর্ড লোড হচ্ছে...</span>
+        </div>
+      </div>
+    );
+  }
 
   // Guest Fallback when visiting #dashboard while signed out
   if (!user) {

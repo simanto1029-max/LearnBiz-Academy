@@ -16,7 +16,7 @@ import { PREMIUM_EASE, ScrollProgressBar } from './components/MotionPrimitives';
 import { BRAND_LOGO_IMG } from './data/defaults';
 
 const AppShell: React.FC = () => {
-  const { route, toastMsg, products, site } = useApp();
+  const { route, toastMsg, products, site, backendReady } = useApp();
 
   React.useEffect(() => {
     const rawBrand = (site.sn || 'LearnBiz').trim();
@@ -131,6 +131,38 @@ const AppShell: React.FC = () => {
         return <HomePage />;
     }
   };
+
+  if (!backendReady) {
+    return (
+      <div className="min-h-screen flex flex-col bg-[var(--bg)] text-[var(--ink)]">
+        {route.name !== 'admin' && (
+          <div className="sticky top-3 z-40 px-2.5 sm:px-5 md:px-7 pt-2.5 sm:pt-3 pb-1">
+            <div className="max-w-[1320px] mx-auto rounded-2xl bg-[var(--card)]/80 border border-[var(--line)] px-3.5 sm:px-6 h-13.5 sm:h-[62px] flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl overflow-hidden bg-[#ff3b00] ring-1 ring-black/10 dark:ring-white/15 shrink-0">
+                  <img
+                    src={BRAND_LOGO_IMG}
+                    alt="LearnBiz Academy"
+                    className="w-full h-full object-cover"
+                  />
+                </span>
+                <span className="font-display font-bold text-[15px] sm:text-lg tracking-tight">
+                  LearnBiz Academy
+                </span>
+              </div>
+              <div className="w-24 h-8 rounded-xl bg-[var(--soft)] animate-pulse" />
+            </div>
+          </div>
+        )}
+        <div className="flex-1 grid place-items-center px-4">
+          <div className="flex flex-col items-center gap-3 text-center">
+            <div className="w-11 h-11 rounded-2xl border-2 border-[var(--red)]/25 border-t-[var(--red)] animate-spin" />
+            <span className="text-xs font-medium text-[var(--mute)]">লোড হচ্ছে...</span>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-[var(--bg)] text-[var(--ink)]">
