@@ -594,9 +594,11 @@ function isTransientOrUnavailableError(err: unknown): boolean {
     status === 503 ||
     status === 500 ||
     status === 504 ||
+    status === 429 ||
     status === 404 ||
     msg.includes('UNAVAILABLE') ||
     msg.includes('HIGH DEMAND') ||
+    msg.includes('RESOURCE_EXHAUSTED') ||
     msg.includes('NOT_FOUND') ||
     msg.includes('ABORT') ||
     msg.includes('DEADLINE') ||
@@ -608,11 +610,166 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function generateWithFallback(
-  ai: GoogleGenAI,
+function normalizeSecretEnv(raw: string | undefined): string {
+  return String(raw || '')
+    .trim()
+    .replace(/^['"]+|['"]+$/g, '')
+    .trim();
+}
+
+interface ProviderError extends Error {
+  status?: number;
+  provider?: 'openai' | 'gemini';
+}
+
+async function generateWithOpenAI(
+  openAiKey: string,
   systemInstruction: string,
-  contents: Array<{ role: string; parts: Array<{ text: string }> }>
+  history: ChatTurnInput[],
+  userPrompt: string
 ): Promise<{ text: string; modelUsed: string }> {
+  const preferredModel = normalizeSecretEnv(process.env.OPENAI_MODEL) || 'gpt-4o-mini';
+  const candidateModels = Array.from(new Set([preferredModel, 'gpt-4o-mini', 'gpt-4.1-mini']));
+
+  const messages = [
+    { role: 'system', content: systemInstruction },
+    ...history.map((turn) => ({
+      role: turn.role === 'assistant' ? 'assistant' : 'user',
+      content: turn.text,
+    })),
+    { role: 'user', content: userPrompt },
+  ];
+
+  let lastError: ProviderError | undefined;
+
+  for (let idx = 0; idx < candidateModels.length; idx++) {
+    const model = candidateModels[idx];
+    if (idx > 0) await sleep(350);
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 12_000);
+    const attemptStart = Date.now();
+
+    try {
+      const resp = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${openAiKey}`,
+        },
+        signal: controller.signal,
+        body: JSON.stringify({
+          model,
+          messages,
+          temperature: 0.35,
+          max_tokens: 700,
+          response_format: {
+            type: 'json_schema',
+            json_schema: {
+              name: 'learnbiz_ai_reply',
+              strict: true,
+              schema: {
+                type: 'object',
+                additionalProperties: false,
+                properties: {
+                  reply: {
+                    type: 'string',
+                    description:
+                      'Helpful response to the visitor based on the live website catalog.',
+                  },
+                  recommendedProductIds: {
+                    type: 'array',
+                    items: { type: 'string' },
+                    description: 'Up to 3 exact product IDs from the live published catalog.',
+                  },
+                },
+                required: ['reply', 'recommendedProductIds'],
+              },
+            },
+          },
+        }),
+      });
+
+      const payload = (await resp.json().catch(() => ({}))) as {
+        choices?: Array<{ message?: { content?: string | null } }>;
+        error?: { message?: string; code?: string; type?: string };
+      };
+
+      if (!resp.ok) {
+        const errMsg = payload?.error?.message || `OpenAI HTTP ${resp.status}`;
+        const err = new Error(errMsg) as ProviderError;
+        err.status = resp.status;
+        err.provider = 'openai';
+        console.warn(
+          `[ai-chat] openai attempt ${idx + 1} (${model}) failed in ${Date.now() - attemptStart}ms:`,
+          resp.status,
+          errMsg.slice(0, 140)
+        );
+        lastError = err;
+        // Retry another OpenAI model only on model-not-found or transient 5xx
+        if (resp.status === 404 || resp.status >= 500) {
+          continue;
+        }
+        throw err;
+      }
+
+      const content = String(payload?.choices?.[0]?.message?.content || '').trim();
+      if (content) {
+        return { text: content, modelUsed: model };
+      }
+
+      const emptyErr = new Error('Empty OpenAI response') as ProviderError;
+      emptyErr.status = 502;
+      emptyErr.provider = 'openai';
+      lastError = emptyErr;
+    } catch (err) {
+      const pErr = err as ProviderError;
+      pErr.provider = 'openai';
+      if (!pErr.status && pErr.name === 'AbortError') {
+        pErr.status = 504;
+      }
+      lastError = pErr;
+      const shouldRetryModel =
+        !pErr.status || pErr.status === 404 || pErr.status >= 500;
+      if (!shouldRetryModel) {
+        throw pErr;
+      }
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  throw lastError || new Error('OpenAI generation failed');
+}
+
+async function generateWithGemini(
+  geminiKey: string,
+  systemInstruction: string,
+  history: ChatTurnInput[],
+  userPrompt: string
+): Promise<{ text: string; modelUsed: string }> {
+  const ai = new GoogleGenAI({
+    apiKey: geminiKey,
+    httpOptions: {
+      timeout: 12000,
+      retryOptions: { attempts: 1 },
+      headers: {
+        'User-Agent': 'aistudio-build',
+      },
+    },
+  });
+
+  const contents = [
+    ...history.map((turn) => ({
+      role: turn.role === 'assistant' ? 'model' : 'user',
+      parts: [{ text: turn.text }],
+    })),
+    {
+      role: 'user',
+      parts: [{ text: userPrompt }],
+    },
+  ];
+
   const responseSchema = {
     type: Type.OBJECT,
     properties: {
@@ -631,15 +788,14 @@ async function generateWithFallback(
 
   const attempts: Array<{ model: string; useLowThinking: boolean; delayMs: number }> = [
     { model: 'gemini-4-hydrogen', useLowThinking: true, delayMs: 0 },
-    { model: 'gemini-3.1-flash-lite', useLowThinking: false, delayMs: 500 },
-    { model: 'gemini-4-hydrogen', useLowThinking: true, delayMs: 900 },
+    { model: 'gemini-3.1-flash-lite', useLowThinking: false, delayMs: 450 },
   ];
 
   const startedAt = Date.now();
   let lastError: unknown;
   for (let idx = 0; idx < attempts.length; idx++) {
     const attempt = attempts[idx];
-    if (idx > 0 && Date.now() - startedAt > 14_500) {
+    if (idx > 0 && Date.now() - startedAt > 13_500) {
       break;
     }
     if (attempt.delayMs > 0) await sleep(attempt.delayMs);
@@ -664,9 +820,10 @@ async function generateWithFallback(
       lastError = new Error('Empty AI response');
     } catch (err) {
       lastError = err;
-      const eObj = err as { status?: number; message?: string; name?: string };
+      const eObj = err as ProviderError;
+      eObj.provider = 'gemini';
       console.warn(
-        `[ai-chat] attempt ${idx + 1} (${attempt.model}) failed in ${Date.now() - attemptStart}ms:`,
+        `[ai-chat] gemini attempt ${idx + 1} (${attempt.model}) failed in ${Date.now() - attemptStart}ms:`,
         eObj?.status || eObj?.name || 'ERR',
         String(eObj?.message || '').slice(0, 140)
       );
@@ -732,55 +889,55 @@ export async function handleAiChatRequest(params: {
     };
   }
 
-  const rawApiKey =
+  const openAiKey = normalizeSecretEnv(
+    process.env.OPENAI_API_KEY || process.env.OPENAI_KEY || process.env.openaiapikey
+  );
+  const rawGeminiKey = normalizeSecretEnv(
     process.env.GEMINI_API_KEY ||
-    process.env.GOOGLE_GENERATIVE_AI_API_KEY ||
-    process.env.geminiapikey ||
-    '';
-  const apiKey = rawApiKey.trim().replace(/^['"]+|['"]+$/g, '').trim();
-  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
+      process.env.GOOGLE_GENERATIVE_AI_API_KEY ||
+      process.env.geminiapikey
+  );
+  const geminiKey =
+    rawGeminiKey && rawGeminiKey !== 'MY_GEMINI_API_KEY' ? rawGeminiKey : '';
+
+  if (!openAiKey && !geminiKey) {
     return {
       status: 503,
       body: {
         error:
-          'সার্ভারে GEMINI_API_KEY সেট করা নেই। অনুগ্রহ করে Settings > Secrets (অথবা Vercel Environment Variables-এ "GEMINI_API_KEY" নামে যোগ করে Redeploy করুন)।',
+          'সার্ভারে OPENAI_API_KEY বা GEMINI_API_KEY সেট করা নেই। অনুগ্রহ করে Vercel Environment Variables (অথবা Settings > Secrets)-এ কী যোগ করে Redeploy করুন।',
       },
     };
   }
 
   try {
-    const ai = new GoogleGenAI({
-      apiKey,
-      httpOptions: {
-        timeout: 13000,
-        retryOptions: { attempts: 1 },
-        headers: {
-          'User-Agent': 'aistudio-build',
-        },
-      },
-    });
-
     const systemInstruction = buildSystemInstruction(liveCtx);
+    const userPrompt =
+      currentPath && currentPath !== '/'
+        ? `[Visitor is currently viewing page: ${currentPath}]\n${message}`
+        : message;
 
-    const contents = [
-      ...history.map((turn) => ({
-        role: turn.role === 'assistant' ? 'model' : 'user',
-        parts: [{ text: turn.text }],
-      })),
-      {
-        role: 'user',
-        parts: [
-          {
-            text:
-              currentPath && currentPath !== '/'
-                ? `[Visitor is currently viewing page: ${currentPath}]\n${message}`
-                : message,
-          },
-        ],
-      },
-    ];
+    let result: { text: string; modelUsed: string };
+    let providerUsed: 'openai' | 'gemini';
 
-    const { text: rawText, modelUsed } = await generateWithFallback(ai, systemInstruction, contents);
+    if (openAiKey) {
+      try {
+        result = await generateWithOpenAI(openAiKey, systemInstruction, history, userPrompt);
+        providerUsed = 'openai';
+      } catch (openAiErr) {
+        if (!geminiKey) {
+          throw openAiErr;
+        }
+        console.warn('[ai-chat] OpenAI failed, automatically failing over to Gemini');
+        result = await generateWithGemini(geminiKey, systemInstruction, history, userPrompt);
+        providerUsed = 'gemini';
+      }
+    } else {
+      result = await generateWithGemini(geminiKey, systemInstruction, history, userPrompt);
+      providerUsed = 'gemini';
+    }
+
+    const { text: rawText, modelUsed } = result;
 
     let parsed: { reply?: string; recommendedProductIds?: unknown } = {};
     try {
@@ -806,41 +963,55 @@ export async function handleAiChatRequest(params: {
       body: {
         reply,
         recommendedProductIds,
+        provider: providerUsed,
         model: modelUsed,
         catalogCount: liveCtx.products.length,
         correctionCount: liveCtx.corrections.length,
       },
     };
   } catch (error: unknown) {
-    console.error('Gemini AI chat error:', error);
-    const errObj = error as { status?: number; message?: string; name?: string };
+    console.error('AI chat error:', error);
+    const errObj = error as ProviderError;
     const status = Number(errObj?.status || 500);
     const msg = String(errObj?.message || errObj?.name || 'Unknown error').slice(0, 280);
     const upperMsg = msg.toUpperCase();
+    const providerLabel = errObj?.provider === 'openai' ? 'OPENAI_API_KEY' : 'GEMINI_API_KEY';
 
     if (
+      status === 401 ||
       status === 403 ||
       upperMsg.includes('API_KEY_INVALID') ||
       upperMsg.includes('API KEY NOT VALID') ||
+      upperMsg.includes('INCORRECT API KEY') ||
+      upperMsg.includes('INVALID_API_KEY') ||
       upperMsg.includes('PERMISSION_DENIED')
     ) {
       return {
         status: 502,
         body: {
-          error: `GEMINI_API_KEY সঠিক নয় বা অনুমোদিত নয় (${status}): ${msg}`,
+          error: `${providerLabel} সঠিক নয় বা অনুমোদিত নয় (${status}): ${msg}`,
         },
       };
     }
-    if (status === 429 || upperMsg.includes('RESOURCE_EXHAUSTED')) {
+    if (
+      status === 429 ||
+      upperMsg.includes('RESOURCE_EXHAUSTED') ||
+      upperMsg.includes('INSUFFICIENT_QUOTA') ||
+      upperMsg.includes('RATE_LIMIT')
+    ) {
       return {
         status: 429,
         body: {
-          error: 'AI সার্ভিসের কোটা সাময়িকভাবে পূর্ণ হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।',
+          error:
+            errObj?.provider === 'openai'
+              ? 'OpenAI অ্যাকাউন্টের কোটা বা বিলিং ব্যালেন্স শেষ হয়েছে (429)। OpenAI Billing/Quota যাচাই করুন।'
+              : 'AI সার্ভিসের কোটা সাময়িকভাবে পূর্ণ হয়েছে (429)। Vercel-এ OPENAI_API_KEY যোগ করলে বা কিছুক্ষণ পর চেষ্টা করলে এটি সমাধান হবে।',
         },
       };
     }
     if (
       status === 503 ||
+      status === 504 ||
       upperMsg.includes('UNAVAILABLE') ||
       upperMsg.includes('ABORT') ||
       upperMsg.includes('DEADLINE') ||
@@ -849,7 +1020,7 @@ export async function handleAiChatRequest(params: {
       return {
         status: 503,
         body: {
-          error: 'Gemini AI সার্ভারে এখন সাময়িকভাবে অতিরিক্ত চাপ চলছে (503)। অনুগ্রহ করে কয়েক সেকেন্ড পর আবার চেষ্টা করুন।',
+          error: 'AI সার্ভারে এখন সাময়িকভাবে অতিরিক্ত চাপ চলছে (503)। অনুগ্রহ করে কয়েক সেকেন্ড পর আবার চেষ্টা করুন।',
         },
       };
     }
