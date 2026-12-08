@@ -3260,7 +3260,7 @@ export const AdminDashboard: React.FC = () => {
                         recommendedIds: Array.isArray(data.recommendedProductIds)
                           ? data.recommendedProductIds
                           : [],
-                        error: !resp.ok || !data.reply ? data.error || 'AI উত্তর দিতে পারেনি।' : undefined,
+                        error: !resp.ok || !data.reply ? data.error || `AI উত্তর দিতে পারেনি (HTTP ${resp.status})।` : undefined,
                       },
                       ...prev,
                     ]);

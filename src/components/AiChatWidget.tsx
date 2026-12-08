@@ -117,7 +117,7 @@ export const AiChatWidget: React.FC = () => {
           {
             id: `err_${Date.now().toString(36)}`,
             role: 'assistant',
-            text: data.error || 'AI উত্তর দিতে সমস্যা হয়েছে। অনুগ্রহ করে একটু পর আবার চেষ্টা করুন।',
+            text: data.error || `AI উত্তর দিতে সমস্যা হয়েছে (HTTP ${resp.status})। অনুগ্রহ করে একটু পর আবার চেষ্টা করুন।`,
             isError: true,
           },
         ]);
