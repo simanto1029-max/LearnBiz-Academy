@@ -269,6 +269,41 @@ service cloud.firestore {
         && d.createdAt is timestamp;
     }
 
+    function isValidAiConfig(d) {
+      return d.keys().hasAll(['enabled', 'botName', 'welcomeMsg', 'updatedAt'])
+        && d.keys().hasOnly(['enabled', 'botName', 'welcomeMsg', 'systemRules', 'suggestedPrompts', 'updatedAt'])
+        && d.enabled is bool
+        && isStringBounded(d.botName, 1, 60)
+        && isStringBounded(d.welcomeMsg, 1, 500)
+        && (!('systemRules' in d) || isStringBounded(d.systemRules, 0, 4000))
+        && (!('suggestedPrompts' in d) || (d.suggestedPrompts is list && d.suggestedPrompts.size() <= 6 && (d.suggestedPrompts.size() == 0 || d.suggestedPrompts[0] is string)))
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidAiCorrection(d) {
+      return d.keys().hasAll(['id', 'question', 'answer', 'active', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['id', 'question', 'answer', 'active', 'createdAt', 'updatedAt'])
+        && isValidId(d.id)
+        && isStringBounded(d.question, 1, 400)
+        && isStringBounded(d.answer, 1, 2000)
+        && d.active is bool
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidAiChatLog(d) {
+      return d.keys().hasAll(['id', 'userId', 'userName', 'question', 'answer', 'resolved', 'createdAt'])
+        && d.keys().hasOnly(['id', 'userId', 'userName', 'question', 'answer', 'recommendedIds', 'resolved', 'createdAt'])
+        && isValidId(d.id)
+        && isValidId(d.userId)
+        && isStringBounded(d.userName, 1, 120)
+        && isStringBounded(d.question, 1, 500)
+        && isStringBounded(d.answer, 1, 3000)
+        && (!('recommendedIds' in d) || (d.recommendedIds is list && d.recommendedIds.size() <= 5 && (d.recommendedIds.size() == 0 || d.recommendedIds[0] is string)))
+        && d.resolved is bool
+        && d.createdAt is timestamp;
+    }
+
     // --- Collection Rules ---
 
     // Startup connection validation
@@ -573,6 +608,57 @@ service cloud.firestore {
       allow list: if isAdmin();
       allow create: if isValidId(logId) && isAdmin() && isValidActivityLog(incoming()) && incoming().id == logId && incoming().createdAt == request.time;
       allow update, delete: if false;
+    }
+
+    // Public AI agent configuration (admin write only)
+    match /aiConfig/{docId} {
+      allow get: if isValidId(docId);
+      allow list: if true;
+      allow create, update: if isValidId(docId)
+        && isAdmin()
+        && isValidAiConfig(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Admin Q&A corrections & overrides for the AI agent
+    match /aiCorrections/{correctionId} {
+      allow get: if isValidId(correctionId) && (isAdmin() || (resource != null && existing().active == true));
+      allow list: if existing().active == true || isAdmin();
+      allow create: if isValidId(correctionId)
+        && isAdmin()
+        && isValidAiCorrection(incoming())
+        && incoming().id == correctionId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(correctionId)
+        && isAdmin()
+        && isValidAiCorrection(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(correctionId) && isAdmin();
+    }
+
+    // Student AI chat logs for admin review & answer correction
+    match /aiChatLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(logId)
+        && isVerifiedUser()
+        && isValidAiChatLog(incoming())
+        && incoming().id == logId
+        && incoming().userId == request.auth.uid
+        && incoming().resolved == false
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(logId)
+        && isAdmin()
+        && isValidAiChatLog(incoming())
+        && incoming().id == existing().id
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['resolved']);
+      allow delete: if isValidId(logId) && isAdmin();
     }
   }
 }

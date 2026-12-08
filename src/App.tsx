@@ -12,6 +12,7 @@ import { AdminDashboard } from './components/AdminDashboard';
 import { PaymentCheckoutModal } from './components/PaymentCheckoutModal';
 import { AuthModal } from './components/AuthModal';
 import { LegalPage } from './components/LegalPage';
+import { AiChatWidget } from './components/AiChatWidget';
 import { PREMIUM_EASE, ScrollProgressBar } from './components/MotionPrimitives';
 import { BRAND_LOGO_IMG } from './data/defaults';
 
@@ -179,6 +180,7 @@ const AppShell: React.FC = () => {
         </motion.div>
       </main>
       <Footer />
+      <AiChatWidget />
       <PaymentCheckoutModal />
       <AuthModal />
 

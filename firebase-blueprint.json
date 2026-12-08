@@ -239,6 +239,50 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "action", "actorUid", "createdAt"]
+    },
+    "AiConfig": {
+      "title": "AiConfig",
+      "description": "Public AI chat agent configuration, welcome message, and admin instructions.",
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "botName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "welcomeMsg": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "systemRules": { "type": "string", "maxLength": 4000 },
+        "suggestedPrompts": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["enabled", "botName", "welcomeMsg", "updatedAt"]
+    },
+    "AiCorrection": {
+      "title": "AiCorrection",
+      "description": "Admin-defined Q&A correction or rule override prioritized by the AI assistant.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "question": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "answer": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "question", "answer", "active", "createdAt", "updatedAt"]
+    },
+    "AiChatLog": {
+      "title": "AiChatLog",
+      "description": "Signed-in student AI chat exchange logged for admin review and answer corrections.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "question": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "answer": { "type": "string", "minLength": 1, "maxLength": 3000 },
+        "recommendedIds": { "type": "array" },
+        "resolved": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "userName", "question", "answer", "resolved", "createdAt"]
     }
   },
   "firestore": {
@@ -293,6 +337,18 @@
     "/activityLogs/{logId}": {
       "schema": { "$ref": "#/entities/ActivityLog" },
       "description": "Admin-only audit log entries."
+    },
+    "/aiConfig/{docId}": {
+      "schema": { "$ref": "#/entities/AiConfig" },
+      "description": "AI support and course advisor configuration."
+    },
+    "/aiCorrections/{correctionId}": {
+      "schema": { "$ref": "#/entities/AiCorrection" },
+      "description": "Admin Q&A overrides and answer corrections for the AI agent."
+    },
+    "/aiChatLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AiChatLog" },
+      "description": "Student AI chat exchanges logged for admin review."
     }
   }
 }

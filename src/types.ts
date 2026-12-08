@@ -182,3 +182,34 @@ export interface UserProfile {
   suspended: boolean;
   createdAtMs: number;
 }
+
+export interface AiConfig {
+  enabled: boolean;
+  botName: string;
+  welcomeMsg: string;
+  systemRules: string;
+  suggestedPrompts: string[];
+  updatedAt?: unknown;
+}
+
+export interface AiCorrection {
+  id: string;
+  question: string;
+  answer: string;
+  active: boolean;
+  createdAtMs: number;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface AiChatLog {
+  id: string;
+  userId: string;
+  userName: string;
+  question: string;
+  answer: string;
+  recommendedIds: string[];
+  resolved: boolean;
+  createdAtMs: number;
+  createdAt?: unknown;
+}

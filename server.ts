@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { handleAiChatRequest } from './server/aiChatService';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -308,6 +309,19 @@ async function startServer() {
       return;
     }
     res.json({ verified: true });
+  });
+
+  // Live website AI Course & Support Agent endpoint
+  app.post('/api/ai-chat', async (req, res) => {
+    const clientIp =
+      (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
+      req.ip ||
+      'local-client';
+    const result = await handleAiChatRequest({
+      clientIp,
+      body: req.body,
+    });
+    res.status(result.status).json(result.body);
   });
 
   if (process.env.NODE_ENV !== 'production') {

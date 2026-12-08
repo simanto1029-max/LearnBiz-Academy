@@ -7,7 +7,8 @@
 4. **Terminal State & Progress Scoping**: Students can only update `completedLessons`, `progressPct`, and `updatedAt` on active enrollments they own; they can never modify order `status`, `amount`, or `enrollment.status`.
 5. **Product & Finance Isolation**: Draft products (`published == false`), expenses, activity logs, and coupon lists are restricted to verified admins.
 6. **Digital File Chunking Integrity**: Multi-MB digital product files in `/productFiles/{fileId}` and `/productFiles/{fileId}/chunks/{chunkId}` can only be created/updated/deleted by verified admins, and read only by admins, anonymous/public visitors when `isFree == true`, or enrolled active students (`enrollments/{uid}_{productId}`).
-7. **Temporal & ID Integrity**: All document IDs match `^[a-zA-Z0-9_\-]+$` (<= 128 chars), all strings enforce explicit `.size()` bounds, and timestamps enforce `request.time`.
+7. **AI Agent Governance**: `/aiConfig/public` and active `/aiCorrections/{id}` entries can only be written by verified admins; `/aiChatLogs/{id}` entries can only be created by verified users for their own `userId` (`resolved == false`) and read/moderated exclusively by verified admins.
+8. **Temporal & ID Integrity**: All document IDs match `^[a-zA-Z0-9_\-]+$` (<= 128 chars), all strings enforce explicit `.size()` bounds, and timestamps enforce `request.time`.
 
 ## Dirty Dozen Adversarial Payloads (Must All Return PERMISSION_DENIED)
 1. **Self-Admin Escalation**: Student creates `/users/{uid}` with `{ role: "admin", suspended: false }`.

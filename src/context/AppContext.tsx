@@ -36,6 +36,7 @@ import { auth, db, googleProvider, handleFirestoreError, OperationType, testConn
 import { syncFirestoreFileAccess } from '../utils/media';
 import {
   BOOTSTRAP_ADMIN_EMAIL,
+  DEFAULT_AI_CONFIG,
   DEFAULT_PRODUCTS,
   DEFAULT_REVIEWS,
   DEFAULT_SITE_CONFIG,
@@ -43,6 +44,9 @@ import {
 } from '../data/defaults';
 import {
   ActivityLog,
+  AiChatLog,
+  AiConfig,
+  AiCorrection,
   Coupon,
   Enrollment,
   Expense,
@@ -87,6 +91,9 @@ interface AppContextValue {
   students: UserProfile[];
   expenses: Expense[];
   logs: ActivityLog[];
+  aiConfig: AiConfig;
+  aiCorrections: AiCorrection[];
+  aiChatLogs: AiChatLog[];
   toastMsg: string | null;
   showToast: (msg: string) => void;
   hasPasswordProvider: boolean;
@@ -150,6 +157,12 @@ interface AppContextValue {
   deleteExpense: (id: string) => Promise<void>;
   toggleSuspendUser: (student: UserProfile) => Promise<void>;
   toggleAdminRole: (student: UserProfile) => Promise<void>;
+  saveAiConfig: (next: AiConfig) => Promise<void>;
+  saveAiCorrection: (correction: { id?: string; question: string; answer: string; active: boolean }) => Promise<void>;
+  deleteAiCorrection: (id: string) => Promise<void>;
+  recordAiChatLog: (params: { question: string; answer: string; recommendedIds: string[] }) => Promise<void>;
+  markAiChatLogResolved: (id: string, resolved: boolean) => Promise<void>;
+  deleteAiChatLog: (id: string) => Promise<void>;
   checkoutTarget: Product | null;
   setCheckoutTarget: (p: Product | null) => void;
   authPromptOpen: boolean;
@@ -217,6 +230,7 @@ function mapFirebaseAuthError(error: unknown, mode: 'google' | 'login' | 'regist
 
 const HOME_SECTION_IDS = new Set(['programs', 'founder', 'contact', 'reviews', 'faq']);
 const SITE_CACHE_KEY = 'lb_cache_site_v1';
+const AI_CONFIG_CACHE_KEY = 'lb_cache_ai_v1';
 const PRODUCTS_CACHE_KEY = 'lb_cache_products_v1';
 const REVIEWS_CACHE_KEY = 'lb_cache_reviews_v1';
 const AUTH_HINT_KEY = 'lb_had_auth';
@@ -251,6 +265,19 @@ function resolveSiteConfig(data: Partial<SiteConfig>): SiteConfig {
     fimg: resolvedFimg,
     ann: data.ann || DEFAULT_SITE_CONFIG.ann,
     faq: data.faq || DEFAULT_SITE_CONFIG.faq,
+  };
+}
+
+function resolveAiConfig(data: Partial<AiConfig>): AiConfig {
+  const prompts = Array.isArray(data.suggestedPrompts)
+    ? data.suggestedPrompts.map((p) => String(p || '').trim()).filter(Boolean).slice(0, 6)
+    : DEFAULT_AI_CONFIG.suggestedPrompts;
+  return {
+    enabled: data.enabled === undefined ? DEFAULT_AI_CONFIG.enabled : Boolean(data.enabled),
+    botName: String(data.botName || DEFAULT_AI_CONFIG.botName).slice(0, 60),
+    welcomeMsg: String(data.welcomeMsg || DEFAULT_AI_CONFIG.welcomeMsg).slice(0, 500),
+    systemRules: String(data.systemRules ?? DEFAULT_AI_CONFIG.systemRules).slice(0, 4000),
+    suggestedPrompts: prompts,
   };
 }
 
@@ -339,6 +366,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
 
   const initialCachedSite = useMemo(() => readCachedJson<Partial<SiteConfig>>(SITE_CACHE_KEY), []);
+  const initialCachedAi = useMemo(() => readCachedJson<Partial<AiConfig>>(AI_CONFIG_CACHE_KEY), []);
   const initialCachedProducts = useMemo(() => {
     const cached = readCachedJson<Product[]>(PRODUCTS_CACHE_KEY);
     return Array.isArray(cached) && cached.length > 0 ? cached : null;
@@ -352,6 +380,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [site, setSite] = useState<SiteConfig>(() =>
     initialCachedSite ? resolveSiteConfig(initialCachedSite) : DEFAULT_SITE_CONFIG
   );
+  const [aiConfig, setAiConfig] = useState<AiConfig>(() =>
+    initialCachedAi ? resolveAiConfig(initialCachedAi) : DEFAULT_AI_CONFIG
+  );
+  const [aiCorrections, setAiCorrections] = useState<AiCorrection[]>([]);
+  const [aiChatLogs, setAiChatLogs] = useState<AiChatLog[]>([]);
   const [siteLoaded, setSiteLoaded] = useState<boolean>(() => Boolean(initialCachedSite));
   const [dbProducts, setDbProducts] = useState<Product[]>(() => initialCachedProducts || []);
   const [productsLoaded, setProductsLoaded] = useState<boolean>(() => Boolean(initialCachedProducts));
@@ -498,6 +531,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setStudents([]);
         setExpenses([]);
         setLogs([]);
+        setAiChatLogs([]);
         setAuthReady(true);
         return;
       }
@@ -617,7 +651,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => window.clearTimeout(timer);
   }, [siteLoaded, productsLoaded, reviewsLoaded]);
 
-  // Public site config listener (starts immediately on mount)
+  // Public site config & AI config listeners (start immediately on mount)
   useEffect(() => {
     const ref = doc(db, 'siteConfig', 'public');
     return onSnapshot(
@@ -633,6 +667,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       (error) => {
         console.warn('SiteConfig read note:', error.message);
         setSiteLoaded(true);
+      }
+    );
+  }, []);
+
+  useEffect(() => {
+    const ref = doc(db, 'aiConfig', 'public');
+    return onSnapshot(
+      ref,
+      (snap) => {
+        if (snap.exists()) {
+          const resolved = resolveAiConfig(snap.data() as Partial<AiConfig>);
+          setAiConfig(resolved);
+          writeCachedJson(AI_CONFIG_CACHE_KEY, resolved);
+        }
+      },
+      (error) => {
+        console.warn('AiConfig read note:', error.message);
       }
     );
   }, []);
@@ -818,11 +869,56 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       (err) => handleFirestoreError(err, OperationType.LIST, 'activityLogs')
     );
 
+    const unsubAiCorrections = onSnapshot(
+      collection(db, 'aiCorrections'),
+      (snap) => {
+        const list: AiCorrection[] = snap.docs.map((d) => {
+          const data = d.data();
+          return {
+            id: d.id,
+            question: String(data.question || ''),
+            answer: String(data.answer || ''),
+            active: Boolean(data.active),
+            createdAtMs: tsToMs(data.createdAt),
+          };
+        });
+        list.sort((a, b) => b.createdAtMs - a.createdAtMs);
+        setAiCorrections(list);
+      },
+      (err) => handleFirestoreError(err, OperationType.LIST, 'aiCorrections')
+    );
+
+    const unsubAiChatLogs = onSnapshot(
+      collection(db, 'aiChatLogs'),
+      (snap) => {
+        const list: AiChatLog[] = snap.docs.map((d) => {
+          const data = d.data();
+          return {
+            id: d.id,
+            userId: String(data.userId || ''),
+            userName: String(data.userName || 'Student'),
+            question: String(data.question || ''),
+            answer: String(data.answer || ''),
+            recommendedIds: Array.isArray(data.recommendedIds)
+              ? data.recommendedIds.map((x) => String(x))
+              : [],
+            resolved: Boolean(data.resolved),
+            createdAtMs: tsToMs(data.createdAt),
+          };
+        });
+        list.sort((a, b) => b.createdAtMs - a.createdAtMs);
+        setAiChatLogs(list.slice(0, 100));
+      },
+      (err) => handleFirestoreError(err, OperationType.LIST, 'aiChatLogs')
+    );
+
     return () => {
       unsubCoupons();
       unsubUsers();
       unsubExpenses();
       unsubLogs();
+      unsubAiCorrections();
+      unsubAiChatLogs();
     };
   }, [authReady, user, isAdmin]);
 
@@ -1851,6 +1947,147 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [isAdmin, user, logActivity, showToast]
   );
 
+  const saveAiConfig = useCallback(
+    async (next: AiConfig) => {
+      if (!isAdmin) return;
+      const cleanBotName = next.botName.trim().slice(0, 60) || DEFAULT_AI_CONFIG.botName;
+      const cleanWelcome = next.welcomeMsg.trim().slice(0, 500) || DEFAULT_AI_CONFIG.welcomeMsg;
+      const cleanRules = (next.systemRules || '').trim().slice(0, 4000);
+      const cleanPrompts = (next.suggestedPrompts || [])
+        .map((p) => p.trim().slice(0, 120))
+        .filter(Boolean)
+        .slice(0, 6);
+
+      try {
+        await setDoc(doc(db, 'aiConfig', 'public'), {
+          enabled: Boolean(next.enabled),
+          botName: cleanBotName,
+          welcomeMsg: cleanWelcome,
+          systemRules: cleanRules,
+          suggestedPrompts: cleanPrompts,
+          updatedAt: serverTimestamp(),
+        });
+        writeCachedJson(AI_CONFIG_CACHE_KEY, {
+          enabled: Boolean(next.enabled),
+          botName: cleanBotName,
+          welcomeMsg: cleanWelcome,
+          systemRules: cleanRules,
+          suggestedPrompts: cleanPrompts,
+        });
+        await logActivity('Updated AI Agent configuration');
+        showToast('AI এজেন্ট সেটিংস সেভ হয়েছে');
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, 'aiConfig/public');
+      }
+    },
+    [isAdmin, logActivity, showToast]
+  );
+
+  const saveAiCorrection = useCallback(
+    async (correction: { id?: string; question: string; answer: string; active: boolean }) => {
+      if (!isAdmin) return;
+      const id =
+        correction.id && /^[a-zA-Z0-9_-]{1,128}$/.test(correction.id)
+          ? correction.id
+          : `corr_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+      const cleanQuestion = correction.question.trim().slice(0, 400);
+      const cleanAnswer = correction.answer.trim().slice(0, 2000);
+      if (!cleanQuestion || !cleanAnswer) {
+        showToast('প্রশ্ন এবং সঠিক উত্তর দুটিই লিখুন');
+        return;
+      }
+
+      try {
+        const ref = doc(db, 'aiCorrections', id);
+        const snap = await getDoc(ref);
+        await setDoc(ref, {
+          id,
+          question: cleanQuestion,
+          answer: cleanAnswer,
+          active: Boolean(correction.active),
+          createdAt: snap.exists() ? snap.data().createdAt : serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        await logActivity(`${snap.exists() ? 'Updated' : 'Added'} AI correction: ${cleanQuestion.slice(0, 60)}`);
+        showToast('AI উত্তর সংশোধন সেভ হয়েছে');
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, `aiCorrections/${id}`);
+      }
+    },
+    [isAdmin, logActivity, showToast]
+  );
+
+  const deleteAiCorrection = useCallback(
+    async (id: string) => {
+      if (!isAdmin) return;
+      try {
+        await deleteDoc(doc(db, 'aiCorrections', id));
+        await logActivity(`Deleted AI correction ${id}`);
+        showToast('সংশোধনটি মুছে ফেলা হয়েছে');
+      } catch (error) {
+        handleFirestoreError(error, OperationType.DELETE, `aiCorrections/${id}`);
+      }
+    },
+    [isAdmin, logActivity, showToast]
+  );
+
+  const recordAiChatLog = useCallback(
+    async (params: { question: string; answer: string; recommendedIds: string[] }) => {
+      if (!user || !user.emailVerified) return;
+      const id = `chat_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+      const cleanQ = params.question.trim().slice(0, 500);
+      const cleanA = params.answer.trim().slice(0, 3000);
+      if (!cleanQ || !cleanA) return;
+      const recIds = (params.recommendedIds || [])
+        .map((x) => String(x || '').trim())
+        .filter(Boolean)
+        .slice(0, 5);
+
+      try {
+        await setDoc(doc(db, 'aiChatLogs', id), {
+          id,
+          userId: user.uid,
+          userName: (profile?.displayName || user.displayName || 'Student').slice(0, 120),
+          question: cleanQ,
+          answer: cleanA,
+          recommendedIds: recIds,
+          resolved: false,
+          createdAt: serverTimestamp(),
+        });
+      } catch {
+        // non-blocking log write
+      }
+    },
+    [user, profile]
+  );
+
+  const markAiChatLogResolved = useCallback(
+    async (id: string, resolved: boolean) => {
+      if (!isAdmin) return;
+      try {
+        await updateDoc(doc(db, 'aiChatLogs', id), {
+          resolved: Boolean(resolved),
+        });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, `aiChatLogs/${id}`);
+      }
+    },
+    [isAdmin]
+  );
+
+  const deleteAiChatLog = useCallback(
+    async (id: string) => {
+      if (!isAdmin) return;
+      try {
+        await deleteDoc(doc(db, 'aiChatLogs', id));
+        showToast('চ্যাট লগ মুছে ফেলা হয়েছে');
+      } catch (error) {
+        handleFirestoreError(error, OperationType.DELETE, `aiChatLogs/${id}`);
+      }
+    },
+    [isAdmin, showToast]
+  );
+
   const value: AppContextValue = {
     user,
     profile,
@@ -1872,6 +2109,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     students,
     expenses,
     logs,
+    aiConfig,
+    aiCorrections,
+    aiChatLogs,
     toastMsg,
     showToast,
     hasPasswordProvider,
@@ -1909,6 +2149,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     deleteExpense,
     toggleSuspendUser,
     toggleAdminRole,
+    saveAiConfig,
+    saveAiCorrection,
+    deleteAiCorrection,
+    recordAiChatLog,
+    markAiChatLogResolved,
+    deleteAiChatLog,
     checkoutTarget,
     setCheckoutTarget,
     authPromptOpen,

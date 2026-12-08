@@ -1,17 +1,21 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Activity,
+  AlertCircle,
   ArrowDown,
   ArrowLeft,
   ArrowUp,
   BarChart3,
   BookOpen,
+  Bot,
   Check,
+  CheckCircle2,
   Clock,
   Copy,
   CreditCard,
   DollarSign,
+  Edit3,
   ExternalLink,
   Eye,
   FileText,
@@ -30,10 +34,12 @@ import {
   PlayCircle,
   Plus,
   Search,
+  Send,
   Settings,
   ShieldAlert,
   ShieldCheck,
   ShoppingCart,
+  Sparkles,
   Sun,
   Tag,
   Trash2,
@@ -43,7 +49,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { BRAND_LOGO_IMG, FOUNDER_PORTRAIT_IMG } from '../data/defaults';
-import { CourseLesson, CourseModule, OrderStatus, Product, ProductFAQ, ProductType, SiteConfig } from '../types';
+import { AiConfig, CourseLesson, CourseModule, OrderStatus, Product, ProductFAQ, ProductType, SiteConfig } from '../types';
 import {
   formatFileSizeLabel,
   isFirestoreFileUrl,
@@ -52,7 +58,7 @@ import {
 } from '../utils/media';
 import { PREMIUM_EASE } from './MotionPrimitives';
 
-type AdminTab = 'dash' | 'items' | 'ord' | 'cp' | 'fin' | 'stu' | 'con' | 'rev' | 'ann' | 'set' | 'log';
+type AdminTab = 'dash' | 'items' | 'ord' | 'cp' | 'fin' | 'stu' | 'con' | 'rev' | 'ann' | 'ai' | 'set' | 'log';
 
 function compressImageFile(file: File, maxWidth = 800): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -127,6 +133,9 @@ export const AdminDashboard: React.FC = () => {
     reviews,
     expenses,
     logs,
+    aiConfig,
+    aiCorrections,
+    aiChatLogs,
     formatPrice,
     loginWithGoogle,
     seedDefaultDatabase,
@@ -144,6 +153,11 @@ export const AdminDashboard: React.FC = () => {
     deleteExpense,
     toggleSuspendUser,
     toggleAdminRole,
+    saveAiConfig,
+    saveAiCorrection,
+    deleteAiCorrection,
+    markAiChatLogResolved,
+    deleteAiChatLog,
     logout,
     showToast,
   } = useApp();
@@ -194,6 +208,25 @@ export const AdminDashboard: React.FC = () => {
     setSiteDraft(site);
     setFaqDraftText(site.faq.map((q) => `${q.q} | ${q.a}`).join('\n'));
   }, [site]);
+
+  // AI Agent controls, Q&A corrections & sandbox state
+  const [aiDraft, setAiDraft] = useState<AiConfig>(aiConfig);
+  const [aiPromptsText, setAiPromptsText] = useState(() => (aiConfig.suggestedPrompts || []).join('\n'));
+  const [corrEditingId, setCorrEditingId] = useState<string | undefined>(undefined);
+  const [corrQuestion, setCorrQuestion] = useState('');
+  const [corrAnswer, setCorrAnswer] = useState('');
+  const [corrActive, setCorrActive] = useState(true);
+  const corrFormRef = useRef<HTMLFormElement | null>(null);
+  const [sandboxPrompt, setSandboxPrompt] = useState('');
+  const [sandboxLoading, setSandboxLoading] = useState(false);
+  const [sandboxResults, setSandboxResults] = useState<
+    Array<{ id: string; question: string; answer: string; recommendedIds: string[]; error?: string }>
+  >([]);
+
+  useEffect(() => {
+    setAiDraft(aiConfig);
+    setAiPromptsText((aiConfig.suggestedPrompts || []).join('\n'));
+  }, [aiConfig]);
 
   // Product editor state
   const [outText, setOutText] = useState('');
@@ -399,6 +432,7 @@ export const AdminDashboard: React.FC = () => {
 
   const pendingOrdersCount = orders.filter((o) => o.status === 'pending').length;
   const pendingReviewsCount = reviews.filter((r) => r.status === 'pending').length;
+  const unresolvedAiLogsCount = aiChatLogs.filter((l) => !l.resolved).length;
 
   const navGroups: { group: string; items: { key: AdminTab; label: string; icon: React.ReactNode; badge?: number }[] }[] = [
     {
@@ -427,6 +461,7 @@ export const AdminDashboard: React.FC = () => {
         { key: 'con', label: 'Content', icon: <FileText className="w-4 h-4" /> },
         { key: 'rev', label: 'Reviews', icon: <Megaphone className="w-4 h-4" />, badge: pendingReviewsCount },
         { key: 'ann', label: 'Announcements', icon: <Megaphone className="w-4 h-4" /> },
+        { key: 'ai', label: 'AI Agent', icon: <Bot className="w-4 h-4" />, badge: unresolvedAiLogsCount },
       ],
     },
     {
@@ -519,6 +554,10 @@ export const AdminDashboard: React.FC = () => {
                     if (item.key === 'con' || item.key === 'set' || item.key === 'ann') {
                       setSiteDraft(site);
                       setFaqDraftText(site.faq.map((q) => `${q.q} | ${q.a}`).join('\n'));
+                    }
+                    if (item.key === 'ai') {
+                      setAiDraft(aiConfig);
+                      setAiPromptsText((aiConfig.suggestedPrompts || []).join('\n'));
                     }
                   }}
                   className={`min-h-[42px] flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
@@ -2897,6 +2936,516 @@ export const AdminDashboard: React.FC = () => {
         )}
 
         {/* SETTINGS TAB */}
+        {/* AI AGENT TAB */}
+        {tab === 'ai' && (
+          <div className="space-y-6 max-w-5xl">
+            {/* Live Sync Status Summary */}
+            <div className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <div className="w-11 h-11 rounded-2xl bg-[var(--soft)] text-[var(--red)] grid place-items-center shrink-0">
+                  <Bot className="w-5 h-5" />
+                </div>
+                <div>
+                  <h2 className="font-bold text-lg flex items-center gap-2">
+                    <span>AI Course &amp; Support Agent</span>
+                    <span
+                      className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${
+                        aiConfig.enabled
+                          ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                          : 'bg-neutral-500/15 text-[var(--mute)]'
+                      }`}
+                    >
+                      {aiConfig.enabled ? 'Live on Website' : 'Disabled'}
+                    </span>
+                  </h2>
+                  <p className="text-xs text-[var(--mute)]">
+                    ওয়েবসাইটে নতুন কোর্স, eBook, PDF বা দাম আপডেট করলেই AI স্বয়ংক্রিয়ভাবে সর্বশেষ তথ্য পড়ে উত্তর দেয়।
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2 text-xs">
+                <span className="px-3 py-1.5 rounded-xl bg-[var(--bg)] border border-[var(--line)] font-semibold">
+                  {products.filter((p) => p.published).length} Live Products
+                </span>
+                <span className="px-3 py-1.5 rounded-xl bg-[var(--bg)] border border-[var(--line)] font-semibold">
+                  {aiCorrections.filter((c) => c.active).length} Active Fixes
+                </span>
+                <span className="px-3 py-1.5 rounded-xl bg-[var(--bg)] border border-[var(--line)] font-semibold">
+                  {aiChatLogs.length} Student Logs
+                </span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+              {/* Card 1: Agent Controls & Custom Rules */}
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  const prompts = aiPromptsText
+                    .split('\n')
+                    .map((x) => x.trim())
+                    .filter(Boolean)
+                    .slice(0, 6);
+                  await saveAiConfig({
+                    ...aiDraft,
+                    suggestedPrompts: prompts,
+                  });
+                }}
+                className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-6 space-y-4"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-bold text-base flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-[var(--red)]" />
+                    <span>Agent Controls &amp; Instructions</span>
+                  </h3>
+                </div>
+
+                <label className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-[var(--bg)] border border-[var(--line)] cursor-pointer">
+                  <div>
+                    <div className="text-sm font-semibold">Show Floating AI Chat on Website</div>
+                    <div className="text-xs text-[var(--mute)]">ভিজিটরদের জন্য নিচের ডানদিকে AI বাটন চালু/বন্ধ করুন</div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={aiDraft.enabled}
+                    onChange={(e) => setAiDraft({ ...aiDraft, enabled: e.target.checked })}
+                    className="w-5 h-5 accent-[var(--red)] cursor-pointer"
+                  />
+                </label>
+
+                <label className="block text-xs font-semibold space-y-1">
+                  <span>Bot Display Name</span>
+                  <input
+                    value={aiDraft.botName}
+                    maxLength={60}
+                    onChange={(e) => setAiDraft({ ...aiDraft, botName: e.target.value })}
+                    placeholder="LearnBiz AI Assistant"
+                    className="w-full px-3 py-2 rounded-lg border border-[var(--line)] bg-[var(--bg)] text-sm font-normal"
+                  />
+                </label>
+
+                <label className="block text-xs font-semibold space-y-1">
+                  <span>Welcome Message</span>
+                  <textarea
+                    value={aiDraft.welcomeMsg}
+                    maxLength={500}
+                    onChange={(e) => setAiDraft({ ...aiDraft, welcomeMsg: e.target.value })}
+                    className="w-full min-h-[78px] px-3 py-2 rounded-lg border border-[var(--line)] bg-[var(--bg)] text-sm font-normal"
+                  />
+                </label>
+
+                <label className="block text-xs font-semibold space-y-1">
+                  <span>Starter Prompts (1 per line, max 6)</span>
+                  <textarea
+                    value={aiPromptsText}
+                    onChange={(e) => setAiPromptsText(e.target.value)}
+                    placeholder="কোন কোন কোর্স এখন পাওয়া যাচ্ছে?"
+                    className="w-full min-h-[82px] px-3 py-2 rounded-lg border border-[var(--line)] bg-[var(--bg)] text-sm font-normal"
+                  />
+                </label>
+
+                <label className="block text-xs font-semibold space-y-1">
+                  <span>Custom Rules &amp; Behavior Instructions</span>
+                  <textarea
+                    value={aiDraft.systemRules}
+                    maxLength={4000}
+                    onChange={(e) => setAiDraft({ ...aiDraft, systemRules: e.target.value })}
+                    placeholder="যেমন: সবসময় সহজ বাংলায় উত্তর দাও। কেউ ছাড় বা ডিসকাউন্ট জানতে চাইলে..."
+                    className="w-full min-h-[110px] px-3 py-2 rounded-lg border border-[var(--line)] bg-[var(--bg)] text-sm font-normal"
+                  />
+                </label>
+
+                <button
+                  type="submit"
+                  className="px-5 py-2.5 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white text-sm font-semibold cursor-pointer"
+                >
+                  Save AI Settings
+                </button>
+              </form>
+
+              {/* Card 2: Q&A Overrides & Answer Corrections */}
+              <div className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-6 space-y-5">
+                <form
+                  ref={corrFormRef}
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    await saveAiCorrection({
+                      id: corrEditingId,
+                      question: corrQuestion,
+                      answer: corrAnswer,
+                      active: corrActive,
+                    });
+                    setCorrEditingId(undefined);
+                    setCorrQuestion('');
+                    setCorrAnswer('');
+                    setCorrActive(true);
+                  }}
+                  className="space-y-3.5 pb-5 border-b border-[var(--line)]"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="font-bold text-base flex items-center gap-2">
+                      <Edit3 className="w-4 h-4 text-[var(--red)]" />
+                      <span>{corrEditingId ? 'Edit Answer Correction' : 'Fix AI Answer (Q&A Override)'}</span>
+                    </h3>
+                    {corrEditingId && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCorrEditingId(undefined);
+                          setCorrQuestion('');
+                          setCorrAnswer('');
+                          setCorrActive(true);
+                        }}
+                        className="text-xs text-[var(--mute)] hover:text-[var(--ink)] cursor-pointer"
+                      >
+                        Cancel Edit
+                      </button>
+                    )}
+                  </div>
+                  <p className="text-xs text-[var(--mute)]">
+                    AI কোনো প্রশ্নের ভুল উত্তর দিলে এখানে প্রশ্ন ও সঠিক উত্তর সেভ করুন। AI পরের বার থেকেই এই সঠিক উত্তরটি অনুসরণ করবে।
+                  </p>
+
+                  <label className="block text-xs font-semibold space-y-1">
+                    <span>Question / Topic</span>
+                    <input
+                      required
+                      maxLength={400}
+                      value={corrQuestion}
+                      onChange={(e) => setCorrQuestion(e.target.value)}
+                      placeholder="যেমন: বিকাশ পার্সোনাল নম্বর কোনটা? বা সার্টিফিকেট পাব কি?"
+                      className="w-full px-3 py-2 rounded-lg border border-[var(--line)] bg-[var(--bg)] text-sm font-normal"
+                    />
+                  </label>
+
+                  <label className="block text-xs font-semibold space-y-1">
+                    <span>Exact Correct Answer</span>
+                    <textarea
+                      required
+                      maxLength={2000}
+                      value={corrAnswer}
+                      onChange={(e) => setCorrAnswer(e.target.value)}
+                      placeholder="AI যেভাবে উত্তর দিবে সেই সঠিক তথ্যটি এখানে লিখুন..."
+                      className="w-full min-h-[96px] px-3 py-2 rounded-lg border border-[var(--line)] bg-[var(--bg)] text-sm font-normal"
+                    />
+                  </label>
+
+                  <div className="flex items-center justify-between gap-3">
+                    <label className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={corrActive}
+                        onChange={(e) => setCorrActive(e.target.checked)}
+                        className="accent-[var(--red)]"
+                      />
+                      <span>Active Rule</span>
+                    </label>
+                    <button
+                      type="submit"
+                      className="px-4 py-2 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white text-xs font-semibold cursor-pointer"
+                    >
+                      {corrEditingId ? 'Update Correction' : 'Add Correction Rule'}
+                    </button>
+                  </div>
+                </form>
+
+                {/* Corrections List */}
+                <div className="space-y-2.5 max-h-[360px] overflow-y-auto pr-1">
+                  <div className="text-xs font-semibold text-[var(--mute)]">
+                    Saved Corrections ({aiCorrections.length})
+                  </div>
+                  {aiCorrections.length === 0 ? (
+                    <div className="text-xs text-[var(--mute)] py-4 text-center border border-dashed border-[var(--line)] rounded-xl">
+                      এখনো কোনো সংশোধন যোগ করা হয়নি।
+                    </div>
+                  ) : (
+                    aiCorrections.map((c) => (
+                      <div
+                        key={c.id}
+                        className="p-3 rounded-xl bg-[var(--bg)] border border-[var(--line)] space-y-1.5"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="text-xs font-bold text-[var(--ink)]">{c.question}</div>
+                          <span
+                            className={`text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${
+                              c.active
+                                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                : 'bg-neutral-500/15 text-[var(--mute)]'
+                            }`}
+                          >
+                            {c.active ? 'Active' : 'Paused'}
+                          </span>
+                        </div>
+                        <div className="text-xs text-[var(--mute)] whitespace-pre-line">{c.answer}</div>
+                        <div className="flex items-center gap-3 pt-1 text-[11px] font-semibold">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCorrEditingId(c.id);
+                              setCorrQuestion(c.question);
+                              setCorrAnswer(c.answer);
+                              setCorrActive(c.active);
+                            }}
+                            className="text-[var(--red)] hover:underline cursor-pointer"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void saveAiCorrection({
+                                id: c.id,
+                                question: c.question,
+                                answer: c.answer,
+                                active: !c.active,
+                              })
+                            }
+                            className="text-[var(--ink)] hover:underline cursor-pointer"
+                          >
+                            {c.active ? 'Pause' : 'Activate'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void deleteAiCorrection(c.id)}
+                            className="text-red-600 hover:underline cursor-pointer ml-auto"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Card 3: Live Admin Test Sandbox */}
+            <div className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-6 space-y-4">
+              <div>
+                <h3 className="font-bold text-base flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-[var(--red)]" />
+                  <span>Live Admin Test Sandbox</span>
+                </h3>
+                <p className="text-xs text-[var(--mute)] mt-0.5">
+                  ভিজিটরদের মতো প্রশ্ন করে দেখুন AI লাইভ ক্যাটালগ ও আপনার নতুন Corrections অনুযায়ী ঠিক উত্তর দিচ্ছে কি না।
+                </p>
+              </div>
+
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  const q = sandboxPrompt.trim();
+                  if (!q || sandboxLoading) return;
+                  setSandboxLoading(true);
+                  try {
+                    const resp = await fetch('/api/ai-chat', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        message: q,
+                        refreshContext: true,
+                        currentPath: '/',
+                      }),
+                    });
+                    const data = (await resp.json().catch(() => ({}))) as {
+                      reply?: string;
+                      recommendedProductIds?: string[];
+                      error?: string;
+                    };
+                    setSandboxResults((prev) => [
+                      {
+                        id: `sb_${Date.now().toString(36)}`,
+                        question: q,
+                        answer: data.reply || '',
+                        recommendedIds: Array.isArray(data.recommendedProductIds)
+                          ? data.recommendedProductIds
+                          : [],
+                        error: !resp.ok || !data.reply ? data.error || 'AI উত্তর দিতে পারেনি।' : undefined,
+                      },
+                      ...prev,
+                    ]);
+                    setSandboxPrompt('');
+                  } catch {
+                    setSandboxResults((prev) => [
+                      {
+                        id: `sb_${Date.now().toString(36)}`,
+                        question: q,
+                        answer: '',
+                        recommendedIds: [],
+                        error: 'সার্ভারের সাথে সংযোগ ব্যর্থ হয়েছে।',
+                      },
+                      ...prev,
+                    ]);
+                  } finally {
+                    setSandboxLoading(false);
+                  }
+                }}
+                className="flex flex-col sm:flex-row gap-2.5"
+              >
+                <input
+                  value={sandboxPrompt}
+                  maxLength={500}
+                  onChange={(e) => setSandboxPrompt(e.target.value)}
+                  placeholder="টেস্ট প্রশ্ন লিখুন (যেমন: ফ্রি কোনো eBook আছে?)"
+                  className="flex-1 px-3.5 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--bg)] text-sm"
+                />
+                <button
+                  type="submit"
+                  disabled={sandboxLoading || !sandboxPrompt.trim()}
+                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] disabled:opacity-50 text-white text-sm font-semibold cursor-pointer shrink-0"
+                >
+                  <Send className="w-4 h-4" />
+                  <span>{sandboxLoading ? 'Testing...' : 'Test AI Now'}</span>
+                </button>
+              </form>
+
+              {sandboxResults.length > 0 && (
+                <div className="space-y-3">
+                  {sandboxResults.map((res) => (
+                    <div
+                      key={res.id}
+                      className="p-4 rounded-xl bg-[var(--bg)] border border-[var(--line)] space-y-2"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="text-xs font-bold text-[var(--ink)]">প্রশ্ন: {res.question}</div>
+                        {!res.error && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCorrEditingId(undefined);
+                              setCorrQuestion(res.question);
+                              setCorrAnswer(res.answer);
+                              setCorrActive(true);
+                              corrFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                              showToast('উত্তরটি Fix ফর্মে লোড করা হয়েছে — সংশোধন করে সেভ করুন');
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[var(--soft)] text-[var(--red)] text-[11px] font-bold hover:opacity-90 cursor-pointer shrink-0"
+                          >
+                            <Edit3 className="w-3 h-3" />
+                            <span>Fix This Answer</span>
+                          </button>
+                        )}
+                      </div>
+                      {res.error ? (
+                        <div className="flex items-center gap-2 text-xs text-red-600">
+                          <AlertCircle className="w-4 h-4 shrink-0" />
+                          <span>{res.error}</span>
+                        </div>
+                      ) : (
+                        <div className="text-xs text-[var(--mute)] whitespace-pre-line leading-relaxed">
+                          {res.answer}
+                        </div>
+                      )}
+                      {res.recommendedIds.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 pt-1">
+                          {res.recommendedIds.map((pid) => {
+                            const prod = products.find((p) => p.id === pid);
+                            return (
+                              <span
+                                key={pid}
+                                className="text-[11px] px-2.5 py-0.5 rounded-full bg-[var(--card)] border border-[var(--line)] font-medium"
+                              >
+                                {prod ? prod.title : `Product #${pid}`}
+                              </span>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Card 4: Recent Student AI Chat Logs */}
+            <div className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-6 space-y-4">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <div>
+                  <h3 className="font-bold text-base">Recent Student AI Chat Logs</h3>
+                  <p className="text-xs text-[var(--mute)]">
+                    লগইন করা শিক্ষার্থীরা AI-কে কী প্রশ্ন করেছে এবং AI কী উত্তর দিয়েছে তা এখান থেকে দেখে ভুল থাকলে “Fix This Answer” করুন।
+                  </p>
+                </div>
+                <span className="text-xs font-semibold text-[var(--mute)]">
+                  {unresolvedAiLogsCount} Unreviewed
+                </span>
+              </div>
+
+              {aiChatLogs.length === 0 ? (
+                <div className="py-8 text-center text-sm text-[var(--mute)] border border-dashed border-[var(--line)] rounded-xl">
+                  এখনো কোনো স্টুডেন্ট AI চ্যাট লগ তৈরি হয়নি।
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {aiChatLogs.map((logItem) => (
+                    <div
+                      key={logItem.id}
+                      className="p-4 rounded-xl bg-[var(--bg)] border border-[var(--line)] space-y-2"
+                    >
+                      <div className="flex items-center justify-between flex-wrap gap-2">
+                        <div className="flex items-center gap-2 text-xs">
+                          <span className="font-bold text-[var(--ink)]">{logItem.userName}</span>
+                          <span className="text-[var(--mute)] font-mono-num">
+                            {new Date(logItem.createdAtMs).toLocaleString('en-GB')}
+                          </span>
+                          {logItem.resolved && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-semibold">
+                              <CheckCircle2 className="w-3 h-3" />
+                              Reviewed
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCorrEditingId(undefined);
+                              setCorrQuestion(logItem.question);
+                              setCorrAnswer(logItem.answer);
+                              setCorrActive(true);
+                              if (!logItem.resolved) {
+                                void markAiChatLogResolved(logItem.id, true);
+                              }
+                              corrFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                              showToast('প্রশ্ন ও উত্তরটি Fix ফর্মে লোড হয়েছে');
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[var(--soft)] text-[var(--red)] text-[11px] font-bold hover:opacity-90 cursor-pointer"
+                          >
+                            <Edit3 className="w-3 h-3" />
+                            <span>Fix This Answer</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void markAiChatLogResolved(logItem.id, !logItem.resolved)}
+                            className="px-2.5 py-1 rounded-lg border border-[var(--line)] text-[11px] font-semibold hover:border-[var(--ink)] cursor-pointer"
+                          >
+                            {logItem.resolved ? 'Mark Unreviewed' : 'Mark Reviewed'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void deleteAiChatLog(logItem.id)}
+                            aria-label="Delete chat log"
+                            className="p-1.5 rounded-lg text-red-600 hover:bg-red-500/10 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="text-xs font-semibold text-[var(--ink)]">
+                        প্রশ্ন: {logItem.question}
+                      </div>
+                      <div className="text-xs text-[var(--mute)] whitespace-pre-line leading-relaxed">
+                        AI উত্তর: {logItem.answer}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
         {tab === 'set' && (
           <div className="space-y-6 max-w-3xl">
             <form

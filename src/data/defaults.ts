@@ -1,4 +1,4 @@
-import { Product, Review, SiteConfig } from '../types';
+import { AiConfig, Product, Review, SiteConfig } from '../types';
 
 export const BOOTSTRAP_ADMIN_EMAIL = 'simanto1029@gmail.com';
 
@@ -428,3 +428,17 @@ export const DEFAULT_REVIEWS: Review[] = [
     createdAtMs: Date.now() - 86400000,
   },
 ];
+
+export const DEFAULT_AI_CONFIG: AiConfig = {
+  enabled: true,
+  botName: 'LearnBiz AI Assistant',
+  welcomeMsg:
+    'আসসালামু আলাইকুম! আমি LearnBiz Academy-এর AI সহকারী। আমাদের চলমান কোর্স, eBook, PDF গাইড বা পেমেন্ট সম্পর্কে যেকোনো প্রশ্ন করতে পারেন।',
+  systemRules:
+    'সবসময় বিনয়ী ও সহজ বাংলায় উত্তর দাও। ব্যবহারকারী ইংরেজিতে লিখলে ইংরেজিতে উত্তর দাও। ফ্রি কোর্স বা eBook-এর দাম সবসময় "Free" বলে উল্লেখ করো।',
+  suggestedPrompts: [
+    'কোন কোন কোর্স এখন পাওয়া যাচ্ছে?',
+    'ফ্রি কোন eBook বা PDF গাইড আছে?',
+    'কোর্স কেনার পর কীভাবে অ্যাক্সেস পাব?',
+  ],
+};
