@@ -710,10 +710,12 @@ export async function handleAiChatRequest(params: {
     };
   }
 
-  const apiKey =
+  const rawApiKey =
     process.env.GEMINI_API_KEY ||
     process.env.GOOGLE_GENERATIVE_AI_API_KEY ||
-    process.env.geminiapikey;
+    process.env.geminiapikey ||
+    '';
+  const apiKey = rawApiKey.trim().replace(/^['"]+|['"]+$/g, '').trim();
   if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
     return {
       status: 503,
@@ -726,9 +728,9 @@ export async function handleAiChatRequest(params: {
 
   try {
     const ai = new GoogleGenAI({
-      apiKey: apiKey.trim(),
+      apiKey,
       httpOptions: {
-        timeout: 4500,
+        timeout: 12000,
         retryOptions: { attempts: 1 },
         headers: {
           'User-Agent': 'aistudio-build',
@@ -791,22 +793,23 @@ export async function handleAiChatRequest(params: {
     console.error('Gemini AI chat error:', error);
     const errObj = error as { status?: number; message?: string; name?: string };
     const status = Number(errObj?.status || 500);
-    const msg = String(errObj?.message || errObj?.name || 'Unknown error').slice(0, 220);
+    const msg = String(errObj?.message || errObj?.name || 'Unknown error').slice(0, 280);
+    const upperMsg = msg.toUpperCase();
 
     if (
-      status === 400 ||
       status === 403 ||
-      msg.includes('API_KEY_INVALID') ||
-      msg.includes('PERMISSION_DENIED')
+      upperMsg.includes('API_KEY_INVALID') ||
+      upperMsg.includes('API KEY NOT VALID') ||
+      upperMsg.includes('PERMISSION_DENIED')
     ) {
       return {
         status: 502,
         body: {
-          error: `GEMINI_API_KEY সঠিক নয় বা অনুমোদিত নয় (${status})। অনুগ্রহ করে Settings > Secrets অথবা Vercel Environment Variables যাচাই করুন।`,
+          error: `GEMINI_API_KEY সঠিক নয় বা অনুমোদিত নয় (${status}): ${msg}`,
         },
       };
     }
-    if (status === 429 || msg.includes('RESOURCE_EXHAUSTED')) {
+    if (status === 429 || upperMsg.includes('RESOURCE_EXHAUSTED')) {
       return {
         status: 429,
         body: {
@@ -814,7 +817,7 @@ export async function handleAiChatRequest(params: {
         },
       };
     }
-    if (status === 503 || msg.includes('UNAVAILABLE')) {
+    if (status === 503 || upperMsg.includes('UNAVAILABLE')) {
       return {
         status: 503,
         body: {
@@ -823,7 +826,7 @@ export async function handleAiChatRequest(params: {
       };
     }
     return {
-      status: 500,
+      status: status >= 400 && status < 600 ? status : 500,
       body: {
         error: `AI উত্তর তৈরি করতে সমস্যা হয়েছে (${status}): ${msg}`,
       },
