@@ -587,17 +587,25 @@ ${productCatalogText}`;
 }
 
 function isTransientOrUnavailableError(err: unknown): boolean {
-  const obj = err as { status?: number; message?: string };
+  const obj = err as { status?: number; message?: string; name?: string };
   const status = Number(obj?.status || 0);
-  const msg = String(obj?.message || '').toUpperCase();
+  const msg = String(obj?.message || obj?.name || '').toUpperCase();
   return (
     status === 503 ||
     status === 500 ||
+    status === 504 ||
     status === 404 ||
     msg.includes('UNAVAILABLE') ||
     msg.includes('HIGH DEMAND') ||
-    msg.includes('NOT_FOUND')
+    msg.includes('NOT_FOUND') ||
+    msg.includes('ABORT') ||
+    msg.includes('DEADLINE') ||
+    msg.includes('TIMEOUT')
   );
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 async function generateWithFallback(
@@ -621,13 +629,21 @@ async function generateWithFallback(
     required: ['reply', 'recommendedProductIds'],
   };
 
-  const attempts: Array<{ model: string; useLowThinking: boolean }> = [
-    { model: 'gemini-4-hydrogen', useLowThinking: true },
-    { model: 'gemini-3.1-flash-lite', useLowThinking: false },
+  const attempts: Array<{ model: string; useLowThinking: boolean; delayMs: number }> = [
+    { model: 'gemini-4-hydrogen', useLowThinking: true, delayMs: 0 },
+    { model: 'gemini-3.1-flash-lite', useLowThinking: false, delayMs: 500 },
+    { model: 'gemini-4-hydrogen', useLowThinking: true, delayMs: 900 },
   ];
 
+  const startedAt = Date.now();
   let lastError: unknown;
-  for (const attempt of attempts) {
+  for (let idx = 0; idx < attempts.length; idx++) {
+    const attempt = attempts[idx];
+    if (idx > 0 && Date.now() - startedAt > 14_500) {
+      break;
+    }
+    if (attempt.delayMs > 0) await sleep(attempt.delayMs);
+    const attemptStart = Date.now();
     try {
       const response = await ai.models.generateContent({
         model: attempt.model,
@@ -648,6 +664,12 @@ async function generateWithFallback(
       lastError = new Error('Empty AI response');
     } catch (err) {
       lastError = err;
+      const eObj = err as { status?: number; message?: string; name?: string };
+      console.warn(
+        `[ai-chat] attempt ${idx + 1} (${attempt.model}) failed in ${Date.now() - attemptStart}ms:`,
+        eObj?.status || eObj?.name || 'ERR',
+        String(eObj?.message || '').slice(0, 140)
+      );
       if (!isTransientOrUnavailableError(err)) {
         throw err;
       }
@@ -730,7 +752,7 @@ export async function handleAiChatRequest(params: {
     const ai = new GoogleGenAI({
       apiKey,
       httpOptions: {
-        timeout: 12000,
+        timeout: 13000,
         retryOptions: { attempts: 1 },
         headers: {
           'User-Agent': 'aistudio-build',
@@ -817,7 +839,13 @@ export async function handleAiChatRequest(params: {
         },
       };
     }
-    if (status === 503 || upperMsg.includes('UNAVAILABLE')) {
+    if (
+      status === 503 ||
+      upperMsg.includes('UNAVAILABLE') ||
+      upperMsg.includes('ABORT') ||
+      upperMsg.includes('DEADLINE') ||
+      upperMsg.includes('TIMEOUT')
+    ) {
       return {
         status: 503,
         body: {

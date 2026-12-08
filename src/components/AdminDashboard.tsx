@@ -3238,15 +3238,24 @@ export const AdminDashboard: React.FC = () => {
                   if (!q || sandboxLoading) return;
                   setSandboxLoading(true);
                   try {
-                    const resp = await fetch('/api/ai-chat', {
+                    const payload = JSON.stringify({
+                      message: q,
+                      refreshContext: true,
+                      currentPath: '/',
+                    });
+                    let resp = await fetch('/api/ai-chat', {
                       method: 'POST',
                       headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({
-                        message: q,
-                        refreshContext: true,
-                        currentPath: '/',
-                      }),
+                      body: payload,
                     });
+                    if (resp.status === 503) {
+                      await new Promise((resolve) => setTimeout(resolve, 1000));
+                      resp = await fetch('/api/ai-chat', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: payload,
+                      });
+                    }
                     const data = (await resp.json().catch(() => ({}))) as {
                       reply?: string;
                       recommendedProductIds?: string[];

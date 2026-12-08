@@ -21,6 +21,7 @@ interface ChatMessage {
   text: string;
   recommendedProductIds?: string[];
   isError?: boolean;
+  retryPrompt?: string;
 }
 
 function getTypeLabel(type: Product['type']): string {
@@ -94,16 +95,27 @@ export const AiChatWidget: React.FC = () => {
     setInput('');
     setLoading(true);
 
+    const requestPayload = JSON.stringify({
+      message: clean,
+      history: historyPayload,
+      currentPath: typeof window !== 'undefined' ? window.location.pathname : '/',
+    });
+
     try {
-      const resp = await fetch('/api/ai-chat', {
+      let resp = await fetch('/api/ai-chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          message: clean,
-          history: historyPayload,
-          currentPath: typeof window !== 'undefined' ? window.location.pathname : '/',
-        }),
+        body: requestPayload,
       });
+
+      if (resp.status === 503) {
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+        resp = await fetch('/api/ai-chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: requestPayload,
+        });
+      }
 
       const data = (await resp.json().catch(() => ({}))) as {
         reply?: string;
@@ -119,6 +131,7 @@ export const AiChatWidget: React.FC = () => {
             role: 'assistant',
             text: data.error || `AI উত্তর দিতে সমস্যা হয়েছে (HTTP ${resp.status})। অনুগ্রহ করে একটু পর আবার চেষ্টা করুন।`,
             isError: true,
+            retryPrompt: clean,
           },
         ]);
         return;
@@ -152,6 +165,7 @@ export const AiChatWidget: React.FC = () => {
           role: 'assistant',
           text: 'সার্ভারের সাথে সংযোগ করা যায়নি। ইন্টারনেট সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।',
           isError: true,
+          retryPrompt: clean,
         },
       ]);
     } finally {
@@ -305,7 +319,20 @@ export const AiChatWidget: React.FC = () => {
                               : 'bg-[var(--card)] border border-[var(--line)] text-[var(--ink)] shadow-xs'
                           }`}
                         >
-                          {msg.text}
+                          <div>{msg.text}</div>
+                          {msg.isError && msg.retryPrompt && !loading && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setMessages((prev) => prev.filter((m) => m.id !== msg.id));
+                                void sendQuestion(msg.retryPrompt!);
+                              }}
+                              className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-red-600 text-white text-[11px] font-semibold hover:bg-red-700 transition-colors cursor-pointer"
+                            >
+                              <RotateCcw className="w-3 h-3" />
+                              <span>আবার চেষ্টা করুন</span>
+                            </button>
+                          )}
                         </div>
 
                         {/* Recommended Live Catalog Cards */}
