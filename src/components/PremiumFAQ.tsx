@@ -43,7 +43,7 @@ export const PremiumFAQ: React.FC<PremiumFAQProps> = ({
                 key={idx}
                 className={`rounded-2xl border transition-all duration-200 ${
                   isOpen
-                    ? 'bg-[var(--card)] border-[var(--red)]/40 shadow-[0_16px_36px_-22px_rgba(255,59,0,0.22)]'
+                    ? 'bg-[var(--card)] border-[var(--red)]/40 shadow-sm'
                     : 'bg-[var(--card)] border-[var(--line)] hover:border-[var(--red)]/30'
                 }`}
               >
@@ -100,7 +100,7 @@ export const PremiumFAQ: React.FC<PremiumFAQProps> = ({
         </div>
 
         {!compact && (
-          <div className="max-w-[820px] mx-auto mt-6 px-5 py-4 rounded-2xl bg-[var(--soft)] border border-[var(--line)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="max-w-[820px] mx-auto mt-6 px-5 py-4 rounded-2xl bg-[var(--card)] border border-[var(--line)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="text-sm text-[var(--ink)]">
               <span className="font-semibold">আরও কোনো প্রশ্ন আছে?</span>{' '}
               <span className="text-[var(--mute)]">আমাদের সাপোর্ট টিমের সাথে সরাসরি কথা বলুন।</span>

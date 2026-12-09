@@ -19,6 +19,7 @@ export const HomePage: React.FC = () => {
 
   const filteredProducts = useMemo(() => {
     if (activeTab === 'all') return publishedProducts;
+    if (activeTab === 'course') return publishedProducts.filter((p) => p.type === 'course' || p.type === 'master');
     return publishedProducts.filter((p) => p.type === activeTab);
   }, [publishedProducts, activeTab]);
 
@@ -29,7 +30,6 @@ export const HomePage: React.FC = () => {
   const tabs: { key: 'all' | ProductType; label: string }[] = [
     { key: 'all', label: 'সব' },
     { key: 'course', label: 'Courses' },
-    { key: 'master', label: 'Masterclass' },
     { key: 'ebook', label: 'eBooks' },
     { key: 'template', label: 'Templates' },
   ];
@@ -112,14 +112,7 @@ export const HomePage: React.FC = () => {
       </section>
 
       {/* Editorial Seamless Founder Quotation Section */}
-      <section id="founder" className="relative overflow-hidden isolate py-14 md:py-20">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute left-1/4 top-1/2 -translate-y-1/2 w-[min(640px,90vw)] aspect-square -z-10 opacity-70"
-          style={{
-            background: 'radial-gradient(closest-side, rgba(255,59,0,0.08), transparent)',
-          }}
-        />
+      <section id="founder" className="relative overflow-hidden isolate py-14 md:py-20 bg-white dark:bg-[var(--bg)]">
 
         <Reveal className="max-w-[1160px] mx-auto px-4 md:px-7 grid grid-cols-1 md:grid-cols-[1.2fr_0.8fr] gap-10 lg:gap-14 items-center">
           {/* Editorial Quotation Block */}
@@ -167,13 +160,9 @@ export const HomePage: React.FC = () => {
             </div>
           </div>
 
-          {/* Framed Portrait with Subtle Warm Glow & Bottom Signature Bar */}
+          {/* Framed Portrait with Bottom Signature Bar */}
           <div className="relative mx-auto md:ml-auto w-full max-w-[390px]">
-            <div
-              aria-hidden="true"
-              className="absolute -inset-3 rounded-[28px] bg-gradient-to-br from-[var(--red)]/20 via-transparent to-[#ff7a45]/15 blur-xl -z-10"
-            />
-            <div className="group relative rounded-3xl overflow-hidden aspect-[10/11] max-h-[440px] w-full shadow-[0_24px_60px_-22px_rgba(0,0,0,0.42)] bg-[#140707]">
+            <div className="group relative rounded-3xl overflow-hidden aspect-[10/11] max-h-[440px] w-full shadow-lg bg-[#140707]">
               <img
                 src={site.fimg || FOUNDER_PORTRAIT_IMG}
                 alt={founderName}

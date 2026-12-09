@@ -68,7 +68,6 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
             >
               <option value="">সব ক্যাটাগরি</option>
               <option value="course">Courses</option>
-              <option value="master">Masterclass</option>
               <option value="ebook">eBooks</option>
               <option value="template">Templates</option>
             </select>

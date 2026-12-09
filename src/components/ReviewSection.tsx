@@ -86,24 +86,10 @@ export const ReviewSection: React.FC<ReviewSectionProps> = ({ filterItemId = nul
       id="reviews"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
-      className={`relative overflow-hidden isolate py-14 md:py-20 bg-transparent ${
+      className={`relative overflow-hidden isolate py-14 md:py-20 bg-white dark:bg-[var(--bg)] ${
         paused ? 'lb-rev-paused' : ''
       }`}
     >
-      {/* Ambient Aura */}
-      <div
-        aria-hidden="true"
-        className="lb-rev-aura pointer-events-none absolute left-1/2 top-1/2 w-[min(980px,120vw)] aspect-[1.6] -translate-x-1/2 -translate-y-1/2 -z-10"
-        style={{ background: 'radial-gradient(closest-side, rgba(255,59,0,0.14), transparent)' }}
-      />
-
-      {/* Giant Quote Accent */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute right-[4%] -top-12 -z-10 font-serif font-extrabold text-[clamp(140px,18vw,260px)] leading-none text-[var(--red)] opacity-[0.06] select-none"
-      >
-        &ldquo;
-      </div>
 
       <div className="max-w-[1260px] mx-auto px-4 md:px-7">
         {/* Top Row matching review.html */}

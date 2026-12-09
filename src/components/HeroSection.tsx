@@ -81,16 +81,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   ];
 
   return (
-    <section className="relative overflow-hidden bg-transparent pt-8 sm:pt-12 md:pt-16 pb-6 sm:pb-8">
-      {/* Subtle Top Radial Illumination */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-[340px] opacity-75"
-        style={{
-          background:
-            'radial-gradient(ellipse 68% 55% at 50% 0%, rgba(255,59,0,0.055), transparent 72%)',
-        }}
-      />
+    <section className="relative overflow-hidden bg-white dark:bg-[var(--bg)] pt-8 sm:pt-12 md:pt-16 pb-6 sm:pb-8">
 
       {/* Centered Display Copy + CTA */}
       <div className="max-w-[1040px] mx-auto px-4 md:px-7 text-center relative z-20">
@@ -158,15 +149,6 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         transition={{ duration: 0.65, delay: 0.2, ease: PREMIUM_EASE }}
         className="relative max-w-[1320px] mx-auto -mt-3 sm:-mt-8 md:-mt-12 h-[175px] sm:h-[215px] md:h-[240px] select-none z-10"
       >
-        {/* Soft Bottom Aura behind Central Hub */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute left-1/2 bottom-0 -translate-x-1/2 w-[min(620px,92vw)] h-[130px] opacity-55 blur-2xl"
-          style={{
-            background: 'radial-gradient(closest-side, rgba(255,59,0,0.18), transparent)',
-          }}
-        />
-
         {/* Crisp Curved SVG Beams */}
         <svg
           aria-hidden="true"

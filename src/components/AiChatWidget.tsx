@@ -4,7 +4,6 @@ import {
   AlertCircle,
   ArrowUp,
   ArrowUpRight,
-  Inbox,
   RotateCcw,
   X,
 } from 'lucide-react';
@@ -221,11 +220,19 @@ export const AiChatWidget: React.FC = () => {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 14, scale: 0.96 }}
             transition={{ duration: 0.22, ease: PREMIUM_EASE }}
-            className="pointer-events-auto w-[min(calc(100vw-2rem),390px)] h-[min(74vh,535px)] rounded-[22px] bg-[#07070a] text-white border border-white/10 shadow-[0_24px_60px_-15px_rgba(0,0,0,0.65)] flex flex-col overflow-hidden"
+            className="pointer-events-auto w-[min(calc(100vw-2rem),390px)] h-[min(74vh,535px)] rounded-[22px] bg-white dark:bg-[#07070a] text-slate-900 dark:text-white border border-slate-200 dark:border-white/10 shadow-[0_24px_60px_-15px_rgba(15,23,42,0.2)] dark:shadow-[0_24px_60px_-15px_rgba(0,0,0,0.75)] flex flex-col overflow-hidden transition-colors"
           >
-            {/* Minimal Centered Header */}
-            <div className="relative px-4 py-3.5 bg-[#111217] border-b border-white/[0.08] flex items-center justify-center shrink-0">
-              <div className="text-sm font-bold tracking-tight text-white truncate max-w-[72%] text-center">
+            {/* Header */}
+            <div className="relative px-4 py-3 bg-white dark:bg-[#111217] border-b border-slate-200 dark:border-white/[0.08] flex items-center justify-center gap-2 shrink-0">
+              <span className="w-6 h-6 rounded-lg overflow-hidden shrink-0 border border-slate-200 dark:border-white/15 bg-white">
+                <img
+                  src={brandLogo}
+                  alt={brandTitle}
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover"
+                />
+              </span>
+              <div className="text-sm font-bold tracking-tight text-slate-900 dark:text-white truncate max-w-[65%] text-center">
                 {brandTitle}
               </div>
 
@@ -235,26 +242,26 @@ export const AiChatWidget: React.FC = () => {
                   onClick={handleReset}
                   title="নতুন চ্যাট শুরু করুন"
                   aria-label="Reset conversation"
-                  className="absolute right-3 w-8 h-8 rounded-full hover:bg-white/10 grid place-items-center text-white/65 hover:text-white transition-colors cursor-pointer"
+                  className="absolute right-3 w-8 h-8 rounded-full hover:bg-slate-100 dark:hover:bg-white/10 grid place-items-center text-slate-500 dark:text-white/65 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
                 >
                   <RotateCcw className="w-4 h-4" />
                 </button>
               )}
             </div>
 
-            {/* Dark Chat Canvas */}
-            <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4 bg-[#07070a]">
+            {/* Chat Canvas */}
+            <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4 bg-white dark:bg-[#07070a]">
               {/* Welcome Bubble */}
               <div className="flex items-start gap-2.5">
-                <div className="w-9 h-9 rounded-full bg-white p-1 shrink-0 shadow-sm overflow-hidden flex items-center justify-center">
+                <div className="w-9 h-9 rounded-full bg-white border border-slate-200 dark:border-white/15 p-0.5 shrink-0 shadow-xs overflow-hidden flex items-center justify-center">
                   <img
                     src={brandLogo}
                     alt={brandTitle}
                     referrerPolicy="no-referrer"
-                    className="w-full h-full object-contain rounded-full"
+                    className="w-full h-full object-cover rounded-full"
                   />
                 </div>
-                <div className="max-w-[82%] rounded-2xl bg-[#1b1c22] px-4 py-2.5 text-[13.5px] leading-relaxed text-white/95 whitespace-pre-line">
+                <div className="max-w-[82%] rounded-2xl bg-slate-100 dark:bg-[#1b1c22] px-4 py-2.5 text-[13.5px] leading-relaxed text-slate-900 dark:text-white/95 whitespace-pre-line">
                   {aiConfig.welcomeMsg}
                 </div>
               </div>
@@ -267,7 +274,7 @@ export const AiChatWidget: React.FC = () => {
                       key={prompt}
                       type="button"
                       onClick={() => void sendQuestion(prompt)}
-                      className="text-left text-xs px-3 py-1.5 rounded-xl border border-white/10 bg-[#14151a] hover:border-[#ff4d1a] text-white/80 hover:text-white transition-colors cursor-pointer"
+                      className="text-left text-xs px-3 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#14151a] hover:border-[#ff3b00] dark:hover:border-[#ff4d1a] text-slate-700 dark:text-white/80 hover:text-slate-950 dark:hover:text-white transition-colors cursor-pointer"
                     >
                       {prompt}
                     </button>
@@ -288,16 +295,16 @@ export const AiChatWidget: React.FC = () => {
                   ) : (
                     <div className="flex items-start gap-2.5 max-w-[92%]">
                       {msg.isError ? (
-                        <div className="w-9 h-9 rounded-full bg-red-500/15 text-red-400 grid place-items-center shrink-0">
+                        <div className="w-9 h-9 rounded-full bg-red-500/15 text-red-500 dark:text-red-400 grid place-items-center shrink-0">
                           <AlertCircle className="w-4 h-4" />
                         </div>
                       ) : (
-                        <div className="w-9 h-9 rounded-full bg-white p-1 shrink-0 shadow-sm overflow-hidden flex items-center justify-center">
+                        <div className="w-9 h-9 rounded-full bg-white border border-slate-200 dark:border-white/15 p-0.5 shrink-0 shadow-xs overflow-hidden flex items-center justify-center">
                           <img
                             src={brandLogo}
                             alt={brandTitle}
                             referrerPolicy="no-referrer"
-                            className="w-full h-full object-contain rounded-full"
+                            className="w-full h-full object-cover rounded-full"
                           />
                         </div>
                       )}
@@ -305,8 +312,8 @@ export const AiChatWidget: React.FC = () => {
                         <div
                           className={`rounded-2xl rounded-tl-sm px-4 py-2.5 text-[13.5px] leading-relaxed whitespace-pre-line ${
                             msg.isError
-                              ? 'bg-red-500/12 border border-red-500/30 text-red-200'
-                              : 'bg-[#1b1c22] text-white/95'
+                              ? 'bg-red-50 dark:bg-red-500/12 border border-red-200 dark:border-red-500/30 text-red-700 dark:text-red-200'
+                              : 'bg-slate-100 dark:bg-[#1b1c22] text-slate-900 dark:text-white/95'
                           }`}
                         >
                           <div>{msg.text}</div>
@@ -337,30 +344,30 @@ export const AiChatWidget: React.FC = () => {
                                   key={p.id}
                                   type="button"
                                   onClick={() => handleOpenProduct(p)}
-                                  className="w-full text-left flex items-center gap-2.5 p-2 rounded-xl bg-[#14151a] border border-white/10 hover:border-[#ff4d1a] transition-colors cursor-pointer group"
+                                  className="w-full text-left flex items-center gap-2.5 p-2 rounded-xl bg-slate-50 dark:bg-[#14151a] border border-slate-200 dark:border-white/10 hover:border-[#ff3b00] dark:hover:border-[#ff4d1a] transition-colors cursor-pointer group"
                                 >
                                   <img
                                     src={p.img}
                                     alt={p.title}
                                     referrerPolicy="no-referrer"
-                                    className="w-12 h-10 rounded-lg object-cover bg-white/5 shrink-0"
+                                    className="w-12 h-10 rounded-lg object-cover bg-slate-200 dark:bg-white/5 shrink-0"
                                   />
                                   <div className="min-w-0 flex-1">
-                                    <div className="text-[10px] font-semibold uppercase tracking-wide text-white/50">
+                                    <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-white/50">
                                       {getTypeLabel(p.type)}
                                     </div>
-                                    <div className="text-xs font-bold text-white truncate group-hover:text-[#ff611d] transition-colors">
+                                    <div className="text-xs font-bold text-slate-900 dark:text-white truncate group-hover:text-[#ff3b00] dark:group-hover:text-[#ff611d] transition-colors">
                                       {p.title}
                                     </div>
                                     <div
                                       className={`text-xs font-bold font-mono-num ${
-                                        isFree ? 'text-[#ff611d]' : 'text-white/90'
+                                        isFree ? 'text-[#ff3b00] dark:text-[#ff611d]' : 'text-slate-700 dark:text-white/90'
                                       }`}
                                     >
                                       {isFree ? 'Free' : formatPrice(p.price)}
                                     </div>
                                   </div>
-                                  <ArrowUpRight className="w-4 h-4 text-white/45 group-hover:text-[#ff611d] shrink-0" />
+                                  <ArrowUpRight className="w-4 h-4 text-slate-400 dark:text-white/45 group-hover:text-[#ff3b00] dark:group-hover:text-[#ff611d] shrink-0" />
                                 </button>
                               );
                             })}
@@ -375,15 +382,15 @@ export const AiChatWidget: React.FC = () => {
               {/* Typing Indicator */}
               {loading && (
                 <div className="flex items-start gap-2.5">
-                  <div className="w-9 h-9 rounded-full bg-white p-1 shrink-0 shadow-sm overflow-hidden flex items-center justify-center">
+                  <div className="w-9 h-9 rounded-full bg-white border border-slate-200 dark:border-white/15 p-0.5 shrink-0 shadow-xs overflow-hidden flex items-center justify-center">
                     <img
                       src={brandLogo}
                       alt={brandTitle}
                       referrerPolicy="no-referrer"
-                      className="w-full h-full object-contain rounded-full"
+                      className="w-full h-full object-cover rounded-full"
                     />
                   </div>
-                  <div className="rounded-2xl rounded-tl-sm bg-[#1b1c22] px-4 py-3.5 flex items-center gap-1.5">
+                  <div className="rounded-2xl rounded-tl-sm bg-slate-100 dark:bg-[#1b1c22] px-4 py-3.5 flex items-center gap-1.5">
                     <span className="w-1.5 h-1.5 rounded-full bg-[#ff5c1a] animate-bounce [animation-delay:-0.2s]" />
                     <span className="w-1.5 h-1.5 rounded-full bg-[#ff5c1a] animate-bounce [animation-delay:-0.1s]" />
                     <span className="w-1.5 h-1.5 rounded-full bg-[#ff5c1a] animate-bounce" />
@@ -395,10 +402,10 @@ export const AiChatWidget: React.FC = () => {
             </div>
 
             {/* Capsule Input Bar + Powered By Footer */}
-            <div className="px-3.5 pt-2 pb-3 bg-[#07070a] shrink-0">
+            <div className="px-3.5 pt-2 pb-3 bg-white dark:bg-[#07070a] border-t border-slate-100 dark:border-white/[0.06] shrink-0">
               <form
                 onSubmit={handleSubmit}
-                className="flex items-center gap-2 rounded-full bg-[#15161c] border border-white/12 pl-4 pr-1.5 py-1.5 focus-within:border-white/25 transition-colors"
+                className="flex items-center gap-2 rounded-full bg-slate-50 dark:bg-[#15161c] border border-slate-200 dark:border-white/12 pl-4 pr-1.5 py-1.5 focus-within:border-slate-400 dark:focus-within:border-white/25 transition-colors"
               >
                 <input
                   ref={inputRef}
@@ -408,18 +415,18 @@ export const AiChatWidget: React.FC = () => {
                   onChange={(e) => setInput(e.target.value)}
                   placeholder="Type a message..."
                   disabled={loading}
-                  className="flex-1 min-w-0 bg-transparent text-sm text-white placeholder:text-white/45 focus:outline-none"
+                  className="flex-1 min-w-0 bg-transparent text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-white/45 focus:outline-none focus-visible:outline-none"
                 />
                 <button
                   type="submit"
                   disabled={loading || !input.trim()}
                   aria-label="Send message"
-                  className="w-9 h-9 rounded-full bg-[#ff3b00] hover:bg-[#ff531a] disabled:bg-[#242736] text-white disabled:text-white/55 grid place-items-center transition-colors cursor-pointer shrink-0"
+                  className="w-9 h-9 rounded-full bg-[#ff3b00] hover:bg-[#ff531a] disabled:bg-slate-200 dark:disabled:bg-[#242736] text-white disabled:text-slate-400 dark:disabled:text-white/55 grid place-items-center transition-colors cursor-pointer shrink-0"
                 >
                   <ArrowUp className="w-4 h-4" />
                 </button>
               </form>
-              <div className="mt-2 text-center text-[11px] text-white/55 tracking-tight">
+              <div className="mt-2 text-center text-[11px] text-slate-400 dark:text-white/55 tracking-tight">
                 Powered by {poweredByLabel}
               </div>
             </div>
@@ -437,25 +444,38 @@ export const AiChatWidget: React.FC = () => {
             exit={{ opacity: 0, y: 6, scale: 0.95 }}
             transition={{ duration: 0.18, ease: PREMIUM_EASE }}
             onClick={() => setOpen(true)}
-            className="pointer-events-auto relative px-4 py-2 rounded-2xl bg-[var(--card)] text-[var(--ink)] border border-[var(--line)] shadow-[0_12px_28px_-8px_rgba(15,23,42,0.18)] hover:border-[var(--red)] transition-colors cursor-pointer text-xs sm:text-[13px] font-semibold tracking-tight whitespace-nowrap"
+            className="pointer-events-auto relative px-4 py-2 rounded-2xl bg-white dark:bg-[#07070a] text-slate-900 dark:text-white border border-slate-200 dark:border-white/15 shadow-[0_12px_28px_-8px_rgba(15,23,42,0.18)] hover:border-[var(--red)] transition-colors cursor-pointer text-xs sm:text-[13px] font-semibold tracking-tight whitespace-nowrap"
           >
             <span>Hey, need help?</span>
             <span
               aria-hidden="true"
-              className="absolute -bottom-1.5 right-5 w-3 h-3 rotate-45 bg-[var(--card)] border-r border-b border-[var(--line)]"
+              className="absolute -bottom-1.5 right-5 w-3 h-3 rotate-45 bg-white dark:bg-[#07070a] border-r border-b border-slate-200 dark:border-white/15"
             />
           </motion.button>
         )}
       </AnimatePresence>
 
-      {/* Floating Circular Inbox / Close Button */}
+      {/* Floating Circular Brand Logo / Close Button */}
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-label={open ? 'AI চ্যাট বন্ধ করুন' : 'Hey, need help?'}
-        className="pointer-events-auto relative w-14 h-14 rounded-full bg-gradient-to-br from-[#ff3b00] to-[#ff5c1a] text-white grid place-items-center shadow-[0_14px_32px_-8px_rgba(255,59,0,0.58)] hover:scale-[1.05] active:scale-[0.96] transition-transform cursor-pointer"
+        className={`pointer-events-auto relative w-14 h-14 rounded-full overflow-hidden grid place-items-center transition-transform hover:scale-[1.05] active:scale-[0.96] cursor-pointer shadow-[0_12px_28px_-8px_rgba(15,23,42,0.28)] ${
+          open
+            ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900'
+            : 'bg-white dark:bg-[#07070a] ring-2 ring-slate-200 dark:ring-white/20'
+        }`}
       >
-        {open ? <X className="w-6 h-6" /> : <Inbox className="w-6 h-6" />}
+        {open ? (
+          <X className="w-6 h-6" />
+        ) : (
+          <img
+            src={brandLogo}
+            alt={brandTitle}
+            referrerPolicy="no-referrer"
+            className="w-full h-full object-cover"
+          />
+        )}
       </button>
     </div>
   );
