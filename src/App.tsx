@@ -37,9 +37,9 @@ const AppShell: React.FC = () => {
       pageTitle = prod ? `${prod.title} — ${brandTitle}` : `প্রোগ্রাম বিস্তারিত — ${brandTitle}`;
     } else if (route.name === 'checkout') {
       const prod = products.find((p) => p.id === route.id);
-      pageTitle = prod ? `চেকআউট: ${prod.title} — ${brandTitle}` : `চেকআউট — ${brandTitle}`;
+      pageTitle = prod ? `Checkout: ${prod.title} — ${brandTitle}` : `Checkout — ${brandTitle}`;
     } else if (route.name === 'thankyou') {
-      pageTitle = `অর্ডার সম্পন্ন — ${brandTitle}`;
+      pageTitle = `Order Confirmed — ${brandTitle}`;
     } else if (route.name === 'legal') {
       const labels = {
         privacy: 'Privacy Policy',

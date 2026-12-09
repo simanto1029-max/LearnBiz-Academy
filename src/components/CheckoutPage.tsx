@@ -125,14 +125,14 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ id }) => {
   if (!product) {
     return (
       <div className="max-w-3xl mx-auto px-4 py-16 text-center space-y-4">
-        <h1 className="text-2xl font-bold">প্রোডাক্টটি পাওয়া যায়নি</h1>
-        <p className="text-sm text-[var(--mute)]">এই কোর্স বা রিসোর্সটি বর্তমানে উপলব্ধ নেই।</p>
+        <h1 className="text-2xl font-bold">Product Not Found</h1>
+        <p className="text-sm text-[var(--mute)]">This course or digital product is currently unavailable.</p>
         <button
           type="button"
           onClick={() => navigate('/courses')}
           className="px-5 py-2.5 rounded-xl bg-[var(--red)] text-white text-sm font-semibold cursor-pointer"
         >
-          সব কোর্স দেখুন
+          Browse All Courses
         </button>
       </div>
     );
@@ -145,9 +145,9 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ id }) => {
           <div className="w-14 h-14 rounded-full bg-emerald-500/15 text-emerald-600 grid place-items-center mx-auto">
             <CheckCircle2 className="w-8 h-8" />
           </div>
-          <h1 className="text-2xl font-bold">আপনি ইতোমধ্যেই এনরোলড আছেন</h1>
+          <h1 className="text-2xl font-bold">You Are Already Enrolled</h1>
           <p className="text-sm text-[var(--mute)]">
-            “{product.title}” প্রোগ্রামটি ইতোমধ্যে আপনার স্টুডেন্ট ড্যাশবোর্ডে আনলক করা আছে।
+            “{product.title}” is already unlocked in your Student Dashboard.
           </p>
           <div className="flex flex-wrap justify-center gap-3 pt-2">
             <button
@@ -155,14 +155,14 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ id }) => {
               onClick={() => navigate(`/dashboard?play=${product.id}`)}
               className="px-6 py-3 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white font-bold text-sm cursor-pointer"
             >
-              ড্যাশবোর্ডে শিখুন →
+              Go to Dashboard →
             </button>
             <button
               type="button"
               onClick={() => navigate(`/course/${product.id}`)}
               className="px-5 py-3 rounded-xl border border-[var(--line)] text-sm font-semibold cursor-pointer"
             >
-              কোর্স পেজে ফিরুন
+              Back to Program
             </button>
           </div>
         </div>
@@ -173,8 +173,13 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ id }) => {
   const finalAmount = Math.max(0, Math.round(product.price - discountAmt));
 
   const handleApplyCoupon = async () => {
+    if (!couponInput.trim()) {
+      setCouponMsg('Please enter a coupon code.');
+      setDiscountAmt(0);
+      setAppliedCoupon('');
+      return;
+    }
     const res = await validateCoupon(couponInput, product.id);
-    setCouponMsg(res.message);
     if (res.valid && res.coupon) {
       const disc =
         res.coupon.type === 'pct'
@@ -182,9 +187,15 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ id }) => {
           : Math.min(product.price, res.coupon.val);
       setDiscountAmt(disc);
       setAppliedCoupon(res.coupon.code);
+      setCouponMsg(
+        res.coupon.type === 'pct'
+          ? `${res.coupon.val}% discount applied!`
+          : `${formatPrice(res.coupon.val)} discount applied!`
+      );
     } else {
       setDiscountAmt(0);
       setAppliedCoupon('');
+      setCouponMsg('Invalid, expired, or inapplicable coupon code.');
     }
   };
 
@@ -192,7 +203,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ id }) => {
     const existing = auth.currentUser || user;
     if (existing) {
       if (!phone.trim()) {
-        setAccountError('অনুগ্রহ করে আপনার মোবাইল নম্বর লিখুন।');
+        setAccountError('Please enter your phone number.');
         accountSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         return null;
       }
@@ -208,22 +219,22 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ id }) => {
 
     if (authMode === 'register') {
       if (fullName.trim().length < 2) {
-        setAccountError('অনুগ্রহ করে আপনার পূর্ণ নাম লিখুন।');
+        setAccountError('Please enter your full name.');
         accountSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         return null;
       }
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-        setAccountError('সঠিক ইমেইল অ্যাড্রেস লিখুন।');
+        setAccountError('Please enter a valid email address.');
         accountSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         return null;
       }
       if (cleanPhone.length < 6) {
-        setAccountError('সঠিক মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)।');
+        setAccountError('Please enter a valid phone number (e.g. 017XXXXXXXX).');
         accountSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         return null;
       }
       if (password.length < 8) {
-        setAccountError('পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।');
+        setAccountError('Password must be at least 8 characters long.');
         accountSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         return null;
       }
@@ -242,10 +253,22 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ id }) => {
         return null;
       } catch (err) {
         const code = (err as { code?: string })?.code || '';
-        const msg = err instanceof Error ? err.message : 'অ্যাকাউন্ট তৈরি করা যায়নি।';
-        const isDuplicate = code === 'auth/email-already-in-use' || msg.includes('আগেই');
+        const rawMsg = err instanceof Error ? err.message : '';
+        const isDuplicate = code === 'auth/email-already-in-use' || rawMsg.includes('আগেই');
         setDuplicateEmailDetected(isDuplicate);
-        setAccountError(msg);
+        if (isDuplicate) {
+          setAccountError(
+            `An account with "${cleanEmail}" already exists. Please log in with your password instead of creating a new account, or use Continue with Google.`
+          );
+        } else if (code === 'auth/invalid-email') {
+          setAccountError('Please enter a valid email address.');
+        } else if (code === 'auth/weak-password') {
+          setAccountError('Password is too weak. Please use at least 8 characters.');
+        } else if (code === 'auth/network-request-failed') {
+          setAccountError('Network error. Please check your connection and try again.');
+        } else {
+          setAccountError('Could not create account. Please verify your details and try again.');
+        }
         accountSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         return null;
       }
@@ -253,7 +276,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ id }) => {
 
     // authMode === 'login'
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail) || !password) {
-      setAccountError('লগইন করতে সঠিক ইমেইল এবং পাসওয়ার্ড দিন।');
+      setAccountError('Please enter your email and password to sign in.');
       accountSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return null;
     }
@@ -264,8 +287,10 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ id }) => {
         return signedIn;
       }
       return null;
-    } catch (err) {
-      setAccountError(err instanceof Error ? err.message : 'ইমেইল বা পাসওয়ার্ড সঠিক নয়।');
+    } catch {
+      setAccountError(
+        'Incorrect email or password. If you originally registered with Google, please click Continue with Google below.'
+      );
       accountSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return null;
     }
@@ -275,15 +300,15 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ id }) => {
     setAccountError(null);
     setResetSentMsg(null);
     if (!email.trim()) {
-      setAccountError('পাসওয়ার্ড রিসেট লিংক পেতে আপনার ইমেইল লিখুন।');
+      setAccountError('Enter your email address above to receive a password reset link.');
       return;
     }
     setLoading(true);
     try {
       await sendForgotPasswordEmail(email);
-      setResetSentMsg(`${email.trim()}-এ পাসওয়ার্ড রিসেট লিংক পাঠানো হয়েছে।`);
-    } catch (err) {
-      setAccountError(err instanceof Error ? err.message : 'রিসেট ইমেইল পাঠানো যায়নি।');
+      setResetSentMsg(`Password reset link sent to ${email.trim()}.`);
+    } catch {
+      setAccountError('Could not send reset email. Please check the email address.');
     } finally {
       setLoading(false);
     }
@@ -336,7 +361,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ id }) => {
       });
       const data = await resp.json();
       if (!resp.ok) {
-        showToast(data.error || 'পেমেন্ট শুরু করা যায়নি');
+        showToast(data.error || 'Could not start payment session.');
         return;
       }
 
@@ -372,7 +397,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ id }) => {
         setStep('sandbox');
       }
     } catch {
-      showToast('সার্ভারের সাথে সংযোগ করতে সমস্যা হয়েছে');
+      showToast('Failed to connect to the payment server.');
     } finally {
       setLoading(false);
     }
@@ -395,7 +420,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ id }) => {
       });
       const data = await resp.json();
       if (!resp.ok) {
-        showToast(data.error || 'পেমেন্ট যাচাই ব্যর্থ হয়েছে');
+        showToast(data.error || 'Payment verification failed.');
         return;
       }
 
@@ -421,7 +446,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ id }) => {
         isManual: false,
       });
     } catch {
-      showToast('পেমেন্ট সম্পন্ন করতে সমস্যা হয়েছে');
+      showToast('Could not complete payment. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -430,7 +455,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ id }) => {
   const handleSubmitManual = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!manualTrxId.trim()) {
-      showToast('অনুগ্রহ করে Transaction ID লিখুন');
+      showToast('Please enter your Transaction ID.');
       return;
     }
     setLoading(true);
@@ -456,7 +481,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ id }) => {
         isManual: true,
       });
     } catch {
-      showToast('অর্ডার জমা দিতে সমস্যা হয়েছে, আবার চেষ্টা করুন');
+      showToast('Could not submit order. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -464,12 +489,12 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ id }) => {
 
   const typeLabel =
     product.type === 'course'
-      ? 'রেকর্ডেড কোর্স'
+      ? 'Recorded Course'
       : product.type === 'master'
-        ? 'মাস্টারক্লাস'
+        ? 'Masterclass'
         : product.type === 'ebook'
-          ? 'ডিজিটাল eBook'
-          : 'ডিজিটাল টেমপ্লেট';
+          ? 'Digital eBook'
+          : 'Digital Template';
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
@@ -479,16 +504,16 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ id }) => {
         className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-[var(--mute)] hover:text-[var(--ink)] mb-5 cursor-pointer"
       >
         <ArrowLeft className="w-4 h-4" />
-        <span>কোর্স বিস্তারিতে ফিরে যান</span>
+        <span>Back to program details</span>
       </button>
 
       <div className="mb-6">
         <span className="text-xs font-bold uppercase tracking-wider text-[var(--red)]">Express Checkout</span>
-        <h1 className="text-2xl sm:text-3xl font-bold mt-1">নিরাপদ এনরোলমেন্ট ও চেকআউট</h1>
+        <h1 className="text-2xl sm:text-3xl font-bold mt-1">Secure Enrollment & Checkout</h1>
         <p className="text-xs sm:text-sm text-[var(--mute)] mt-1">
           {user
-            ? 'পেমেন্ট সম্পন্ন হওয়ার সাথে সাথেই আপনার ড্যাশবোর্ডে অ্যাক্সেস চালু হয়ে যাবে।'
-            : 'তথ্য দিয়ে অর্ডার কনফার্ম করলে স্বয়ংক্রিয়ভাবে আপনার অ্যাকাউন্ট তৈরি হবে এবং ড্যাশবোর্ড আনলক হবে।'}
+            ? 'Your course or digital resource will unlock immediately in your Student Dashboard after payment.'
+            : 'Fill in your details below — your student account will be created automatically and unlocked upon checkout.'}
         </p>
       </div>
 
@@ -503,12 +528,12 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ id }) => {
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <UserCheck className="w-5 h-5 text-[var(--red)]" />
-                <h2 className="text-base sm:text-lg font-bold">১. শিক্ষার্থীর তথ্য</h2>
+                <h2 className="text-base sm:text-lg font-bold">1. Student Information</h2>
               </div>
               {user && (
                 <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
                   <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>লগইন সম্পন্ন</span>
+                  <span>Signed In</span>
                 </span>
               )}
             </div>
@@ -525,7 +550,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ id }) => {
                 </div>
 
                 <label className="block text-xs font-semibold space-y-1.5">
-                  <span>মোবাইল নম্বর (পেমেন্ট ও সাপোর্টের জন্য)</span>
+                  <span>Phone Number (for payment & support)</span>
                   <div className="relative">
                     <Phone className="w-4 h-4 text-[var(--mute)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
@@ -560,7 +585,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ id }) => {
                         : 'text-[var(--mute)] hover:text-[var(--ink)]'
                     }`}
                   >
-                    নতুন অ্যাকাউন্ট (অটো রেজিস্টার)
+                    New Student (Auto Account)
                   </button>
                   <button
                     type="button"
@@ -577,20 +602,20 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ id }) => {
                         : 'text-[var(--mute)] hover:text-[var(--ink)]'
                     }`}
                   >
-                    আগেই অ্যাকাউন্ট আছে? লগইন
+                    Already Have an Account? Login
                   </button>
                 </div>
 
                 {authMode === 'register' && (
                   <p className="text-xs text-[var(--mute)] leading-relaxed">
-                    নিচের তথ্য দিয়ে পেমেন্ট করলে আপনার ইমেইল ও পাসওয়ার্ডে অটোমেটিক অ্যাকাউন্ট তৈরি হয়ে কোর্সটি ড্যাশবোর্ডে যুক্ত হবে।
+                    Your account is created automatically on checkout using these details so you get instant dashboard access.
                   </p>
                 )}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {authMode === 'register' && (
                     <label className="block text-xs font-semibold space-y-1.5">
-                      <span>পূর্ণ নাম *</span>
+                      <span>Full Name *</span>
                       <div className="relative">
                         <UserIcon className="w-4 h-4 text-[var(--mute)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                         <input
@@ -602,7 +627,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ id }) => {
                             setFullName(e.target.value);
                             setAccountError(null);
                           }}
-                          placeholder="আপনার পূর্ণ নাম"
+                          placeholder="Your full name"
                           className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--bg)] text-sm font-normal"
                         />
                       </div>
@@ -610,7 +635,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ id }) => {
                   )}
 
                   <label className={`block text-xs font-semibold space-y-1.5 ${authMode === 'login' ? 'sm:col-span-2' : ''}`}>
-                    <span>ইমেইল অ্যাড্রেস *</span>
+                    <span>Email Address *</span>
                     <div className="relative">
                       <Mail className="w-4 h-4 text-[var(--mute)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
@@ -630,7 +655,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ id }) => {
                   </label>
 
                   <label className="block text-xs font-semibold space-y-1.5">
-                    <span>মোবাইল নম্বর {authMode === 'register' ? '*' : ''}</span>
+                    <span>Phone Number {authMode === 'register' ? '*' : ''}</span>
                     <div className="relative">
                       <Phone className="w-4 h-4 text-[var(--mute)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
@@ -650,7 +675,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ id }) => {
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between">
                       <label className="text-xs font-semibold">
-                        {authMode === 'register' ? 'পাসওয়ার্ড সেট করুন *' : 'পাসওয়ার্ড *'}
+                        {authMode === 'register' ? 'Create Password *' : 'Password *'}
                       </label>
                       {authMode === 'login' && (
                         <button
@@ -659,7 +684,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ id }) => {
                           disabled={loading}
                           className="text-[11px] font-semibold text-[var(--red)] hover:underline cursor-pointer"
                         >
-                          পাসওয়ার্ড ভুলে গেছেন?
+                          Forgot password?
                         </button>
                       )}
                     </div>
@@ -676,7 +701,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ id }) => {
                           setPassword(e.target.value);
                           setAccountError(null);
                         }}
-                        placeholder={authMode === 'register' ? 'কমপক্ষে ৮ অক্ষর' : 'আপনার পাসওয়ার্ড'}
+                        placeholder={authMode === 'register' ? 'Minimum 8 characters' : 'Enter your password'}
                         className="w-full pl-9 pr-9 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--bg)] text-sm font-normal"
                       />
                       <button
@@ -708,7 +733,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ id }) => {
                         }}
                         className="w-full sm:w-auto px-3.5 py-2 rounded-lg bg-[var(--red)] text-white font-semibold text-xs cursor-pointer"
                       >
-                        এই ইমেইল দিয়ে লগইন মোডে যান →
+                        Switch to Login with this email →
                       </button>
                     )}
                   </div>
@@ -723,7 +748,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ id }) => {
 
                 <div className="pt-1 flex items-center gap-3">
                   <div className="flex-1 h-px bg-[var(--line)]" />
-                  <span className="text-[11px] text-[var(--mute)]">অথবা দ্রুত সাইন ইন</span>
+                  <span className="text-[11px] text-[var(--mute)]">or quick sign in</span>
                   <div className="flex-1 h-px bg-[var(--line)]" />
                 </div>
 
@@ -739,7 +764,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ id }) => {
                       d="M12 10.2v3.9h5.4c-.2 1.2-1.4 3.6-5.4 3.6-3.2 0-5.9-2.7-5.9-6s2.7-6 5.9-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.1 14.6 2 12 2 6.5 2 2 6.5 2 12s4.5 10 10 10c5.8 0 9.6-4.1 9.6-9.8 0-.7-.1-1.2-.2-2H12z"
                     />
                   </svg>
-                  <span>{googleBusy ? 'Google সাইন-ইন হচ্ছে...' : 'Continue with Google'}</span>
+                  <span>{googleBusy ? 'Signing in with Google...' : 'Continue with Google'}</span>
                 </button>
               </div>
             )}
@@ -756,7 +781,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ id }) => {
           <div className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-5 sm:p-6 space-y-5">
             <div className="flex items-center gap-2">
               <CreditCard className="w-5 h-5 text-[var(--red)]" />
-              <h2 className="text-base sm:text-lg font-bold">২. পেমেন্ট মাধ্যম</h2>
+              <h2 className="text-base sm:text-lg font-bold">2. Payment Method</h2>
             </div>
 
             {step === 'summary' && (
@@ -770,7 +795,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ id }) => {
                     }`}
                   >
                     <CreditCard className="w-3.5 h-3.5 shrink-0" />
-                    <span>অনলাইন পেমেন্ট</span>
+                    <span>Online Payment</span>
                   </button>
                   <button
                     type="button"
@@ -780,7 +805,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ id }) => {
                     }`}
                   >
                     <Smartphone className="w-3.5 h-3.5 shrink-0" />
-                    <span>ম্যানুয়াল TrxID</span>
+                    <span>Manual TrxID</span>
                   </button>
                 </div>
 
@@ -788,7 +813,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ id }) => {
                   <form onSubmit={handleStartOnlinePayment} className="space-y-4">
                     <div>
                       <label className="block text-xs font-semibold text-[var(--mute)] mb-2">
-                        পছন্দের মাধ্যম নির্বাচন করুন
+                        Choose a payment method
                       </label>
                       <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
                         {(['bKash', 'Nagad', 'Rocket', 'Visa', 'Mastercard'] as const).map((m) => (
@@ -815,9 +840,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ id }) => {
                     >
                       <Lock className="w-4 h-4" />
                       <span>
-                        {loading
-                          ? 'প্রক্রিয়া চলছে...'
-                          : `পেমেন্ট ও এনরোলমেন্ট সম্পন্ন করুন (${formatPrice(finalAmount)})`}
+                        {loading ? 'Processing...' : `Complete Payment & Enroll (${formatPrice(finalAmount)})`}
                       </span>
                     </button>
                   </form>
@@ -829,7 +852,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ id }) => {
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <label className="block text-xs font-semibold space-y-1.5">
-                        <span>পেমেন্ট মাধ্যম</span>
+                        <span>Method</span>
                         <select
                           value={method}
                           onChange={(e) => setMethod(e.target.value as typeof method)}
@@ -847,7 +870,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ id }) => {
                           required
                           value={manualTrxId}
                           onChange={(e) => setManualTrxId(e.target.value)}
-                          placeholder="যেমন: BGH82K91LP"
+                          placeholder="e.g. BGH82K91LP"
                           className="w-full px-3 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--bg)] text-sm font-normal uppercase"
                         />
                       </label>
@@ -858,7 +881,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ id }) => {
                       disabled={loading}
                       className="w-full py-3.5 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white font-bold text-sm transition-colors cursor-pointer disabled:opacity-60"
                     >
-                      {loading ? 'অর্ডার জমা হচ্ছে...' : `অর্ডার কনফার্ম করুন (${formatPrice(finalAmount)})`}
+                      {loading ? 'Submitting order...' : `Confirm Order (${formatPrice(finalAmount)})`}
                     </button>
                   </form>
                 )}
@@ -880,7 +903,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ id }) => {
                 </div>
 
                 <div className="p-3 rounded-xl bg-[var(--soft)] border border-[var(--line)] text-xs">
-                  স্যান্ডবক্স টেস্ট গেটওয়ে: মোবাইল/কার্ড নম্বর এবং OTP হিসেবে <strong className="font-mono-num">123456</strong> ব্যবহার করুন।
+                  Sandbox Gateway: Enter your wallet/card number and use <strong className="font-mono-num">123456</strong> as the test OTP.
                 </div>
 
                 <label className="block text-xs font-semibold space-y-1.5">
@@ -923,14 +946,14 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ id }) => {
                     disabled={loading}
                     className="px-4 py-2.5 rounded-xl border border-[var(--line)] text-sm font-semibold cursor-pointer"
                   >
-                    ফিরে যান
+                    Back
                   </button>
                   <button
                     type="submit"
                     disabled={loading}
                     className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm transition-colors cursor-pointer disabled:opacity-60"
                   >
-                    {loading ? 'ভেরিফাই হচ্ছে...' : 'পেমেন্ট নিশ্চিত করুন'}
+                    {loading ? 'Verifying...' : 'Confirm Payment'}
                   </button>
                 </div>
               </form>
@@ -940,7 +963,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ id }) => {
 
         {/* Right Column: Order Summary */}
         <div className="lg:col-span-5 lg:sticky lg:top-24 bg-[var(--card)] border border-[var(--line)] rounded-2xl p-5 sm:p-6 space-y-5">
-          <h2 className="text-base font-bold">অর্ডার সামারি</h2>
+          <h2 className="text-base font-bold">Order Summary</h2>
 
           <div className="flex items-start gap-3.5 pb-4 border-b border-[var(--line)]">
             {product.img && (
@@ -960,17 +983,17 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ id }) => {
 
           <div className="space-y-2.5 text-sm">
             <div className="flex justify-between">
-              <span className="text-[var(--mute)]">মূল্য</span>
+              <span className="text-[var(--mute)]">Price</span>
               <span className="font-semibold tabular-nums">{formatPrice(product.price)}</span>
             </div>
             {discountAmt > 0 && (
               <div className="flex justify-between text-emerald-600">
-                <span>কুপন ছাড় ({appliedCoupon})</span>
+                <span>Coupon Discount ({appliedCoupon})</span>
                 <span className="font-semibold tabular-nums">-{formatPrice(discountAmt)}</span>
               </div>
             )}
             <div className="pt-2.5 border-t border-[var(--line)] flex justify-between items-baseline">
-              <span className="font-bold">সর্বমোট প্রদেয়</span>
+              <span className="font-bold">Total Payable</span>
               <span className="font-display font-bold text-2xl text-[var(--red)] tabular-nums">
                 {formatPrice(finalAmount)}
               </span>
@@ -985,7 +1008,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ id }) => {
                   type="text"
                   value={couponInput}
                   onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
-                  placeholder="কুপন কোড (যেমন: LEARNBIZ20)"
+                  placeholder="Promo / Coupon code (e.g. LEARNBIZ20)"
                   className="w-full min-w-0 pl-8 pr-3 py-2 rounded-xl border border-[var(--line)] bg-[var(--bg)] text-xs uppercase"
                 />
               </div>
@@ -1005,11 +1028,11 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ id }) => {
           <ul className="pt-3 border-t border-[var(--line)] space-y-2 text-xs text-[var(--mute)]">
             <li className="flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
-              <span>১০০% নিরাপদ ও ভেরিফাইড পেমেন্ট চেকআউট</span>
+              <span>100% secure & verified checkout</span>
             </li>
             <li className="flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-              <span>পেমেন্টের সাথে সাথেই স্টুডেন্ট ড্যাশবোর্ডে অ্যাক্সেস</span>
+              <span>Instant access to your Student Dashboard upon payment</span>
             </li>
           </ul>
         </div>

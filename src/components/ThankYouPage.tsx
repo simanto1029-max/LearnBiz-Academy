@@ -28,7 +28,7 @@ export const ThankYouPage: React.FC<ThankYouPageProps> = ({
   const resolvedMethod = method || matchedOrder?.method || 'Online';
   const resolvedTitle = product?.title || matchedOrder?.itemTitle || 'LearnBiz Program';
   const resolvedEmail = user?.email || matchedOrder?.userEmail || '';
-  const resolvedName = profile?.displayName || user?.displayName || matchedOrder?.userName || 'শিক্ষার্থী';
+  const resolvedName = profile?.displayName || user?.displayName || matchedOrder?.userName || 'Student';
 
   useEffect(() => {
     const dedupeKey = resolvedOrderId || itemId || 'thankyou';
@@ -67,14 +67,14 @@ export const ThankYouPage: React.FC<ThankYouPageProps> = ({
 
           <h1 className="text-2xl sm:text-3xl font-bold">
             {manual
-              ? `ধন্যবাদ, ${resolvedName}! আপনার অর্ডার জমা হয়েছে`
-              : `অভিনন্দন, ${resolvedName}! আপনার এনরোলমেন্ট সম্পন্ন হয়েছে`}
+              ? `Thank you, ${resolvedName}! Your order has been received`
+              : `Congratulations, ${resolvedName}! Your enrollment is complete`}
           </h1>
 
           <p className="text-sm text-[var(--mute)] max-w-md mx-auto leading-relaxed">
             {manual
-              ? 'অ্যাডমিন আপনার Transaction ID যাচাই করার সাথে সাথেই ড্যাশবোর্ডে আপনার প্রোডাক্টটি আনলক হয়ে যাবে।'
-              : 'আপনার পেমেন্ট ভেরিফাই হয়েছে এবং কোর্স / রিসোর্সটি ইতোমধ্যেই আপনার স্টুডেন্ট ড্যাশবোর্ডে আনলক হয়েছে।'}
+              ? 'Your product will unlock in your Student Dashboard as soon as an admin verifies your Transaction ID.'
+              : 'Your payment has been verified and your course or digital product is now unlocked in your Student Dashboard.'}
           </p>
         </div>
 
@@ -90,7 +90,7 @@ export const ThankYouPage: React.FC<ThankYouPageProps> = ({
               />
             )}
             <div className="min-w-0 flex-1">
-              <div className="text-[11px] font-semibold text-[var(--mute)]">অর্ডারকৃত প্রোগ্রাম</div>
+              <div className="text-[11px] font-semibold text-[var(--mute)]">Ordered Program</div>
               <div className="font-bold text-sm truncate">{resolvedTitle}</div>
             </div>
           </div>
@@ -100,33 +100,33 @@ export const ThankYouPage: React.FC<ThankYouPageProps> = ({
         <div className="p-4 sm:p-5 rounded-xl bg-[var(--bg)] border border-[var(--line)] space-y-3 text-sm tabular-nums">
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--mute)] pb-2 border-b border-[var(--line)]">
             <ReceiptText className="w-4 h-4 text-[var(--red)]" />
-            <span>অর্ডার রিসিট</span>
+            <span>Order Receipt</span>
           </div>
 
           <div className="flex justify-between gap-4">
-            <span className="text-[var(--mute)]">অর্ডার আইডি</span>
+            <span className="text-[var(--mute)]">Order ID</span>
             <span className="font-mono-num font-bold text-right">{resolvedOrderId}</span>
           </div>
 
           {resolvedEmail && (
             <div className="flex justify-between gap-4">
-              <span className="text-[var(--mute)]">শিক্ষার্থীর ইমেইল</span>
+              <span className="text-[var(--mute)]">Student Email</span>
               <span className="font-medium text-right truncate">{resolvedEmail}</span>
             </div>
           )}
 
           <div className="flex justify-between gap-4">
-            <span className="text-[var(--mute)]">পেমেন্ট মাধ্যম</span>
+            <span className="text-[var(--mute)]">Payment Method</span>
             <span className="font-semibold text-right">{resolvedMethod}</span>
           </div>
 
           <div className="flex justify-between gap-4">
-            <span className="text-[var(--mute)]">প্রদেয় পরিমাণ</span>
+            <span className="text-[var(--mute)]">Amount Paid</span>
             <span className="font-display font-bold text-base text-[var(--red)]">{formatPrice(resolvedAmount)}</span>
           </div>
 
           <div className="flex justify-between items-center gap-4 pt-2 border-t border-[var(--line)]">
-            <span className="text-[var(--mute)]">স্ট্যাটাস</span>
+            <span className="text-[var(--mute)]">Status</span>
             <span
               className={`text-xs font-bold px-2.5 py-1 rounded-md ${
                 manual
@@ -148,7 +148,7 @@ export const ThankYouPage: React.FC<ThankYouPageProps> = ({
             }
             className="flex-1 py-3.5 px-5 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white font-bold text-sm inline-flex items-center justify-center gap-2 cursor-pointer"
           >
-            <span>{manual ? 'ড্যাশবোর্ডে অর্ডার দেখুন' : 'ড্যাশবোর্ডে ক্লাস / ডাউনলোড শুরু করুন'}</span>
+            <span>{manual ? 'View Order in Dashboard' : 'Start Learning / Download in Dashboard'}</span>
             <ArrowRight className="w-4 h-4" />
           </button>
 
@@ -158,7 +158,7 @@ export const ThankYouPage: React.FC<ThankYouPageProps> = ({
             className="py-3.5 px-5 rounded-xl border border-[var(--line)] hover:border-[var(--red)] text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
           >
             <Home className="w-4 h-4" />
-            <span>হোম পেজে যান</span>
+            <span>Back to Home</span>
           </button>
         </div>
       </div>
