@@ -28,6 +28,7 @@ import {
   formatFileSizeLabel,
   isFirestoreFileUrl,
   MAX_DIGITAL_FILE_BYTES,
+  optimizeImageUpload,
   uploadFirestoreDigitalFile,
 } from '../utils/media';
 
@@ -36,28 +37,6 @@ interface AdminProductEditorProps {
   isExisting: boolean;
   onSave: (product: Product) => Promise<void>;
   onCancel: () => void;
-}
-
-function compressImageFile(file: File, maxWidth = 800): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        const w = Math.min(maxWidth, img.width);
-        const canvas = document.createElement('canvas');
-        canvas.width = w;
-        canvas.height = (img.height * w) / img.width;
-        const ctx = canvas.getContext('2d');
-        ctx?.drawImage(img, 0, 0, canvas.width, canvas.height);
-        resolve(canvas.toDataURL('image/jpeg', 0.78));
-      };
-      img.onerror = reject;
-      img.src = String(reader.result);
-    };
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
 }
 
 function parseCurriculumText(raw: string): CourseModule[] {
@@ -159,8 +138,32 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
 
   const [thumbBroken, setThumbBroken] = useState(false);
   const [thumbDragOver, setThumbDragOver] = useState(false);
+  const [thumbOptimizing, setThumbOptimizing] = useState(false);
+  const [thumbMeta, setThumbMeta] = useState<string>('');
   const [fileUploadPct, setFileUploadPct] = useState<number | null>(null);
   const [fileUploadError, setFileUploadError] = useState('');
+
+  const handleThumbnailFile = async (file: File) => {
+    if (!file.type.startsWith('image/')) {
+      showToast('অনুগ্রহ করে একটি সঠিক ইমেজ ফাইল (JPG, PNG বা WebP) নির্বাচন করুন');
+      return;
+    }
+    setThumbOptimizing(true);
+    try {
+      const optimized = await optimizeImageUpload(file, {
+        maxWidth: 1600,
+        maxDataUrlLength: 195000,
+      });
+      setThumbBroken(false);
+      setDraft((prev) => ({ ...prev, img: optimized.dataUrl }));
+      setThumbMeta(`${optimized.width}×${optimized.height}`);
+      showToast(`HD থাম্বনেইল আপলোড হয়েছে (${optimized.width}×${optimized.height})`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'থাম্বনেইল আপলোড করা যায়নি');
+    } finally {
+      setThumbOptimizing(false);
+    }
+  };
 
   const isVideoFormat = draft.type === 'course' || draft.type === 'master';
   const totalLessons = draft.modules.reduce((acc, m) => acc + m.lessons.length, 0);
@@ -1146,7 +1149,9 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
                 <ImageIcon className="w-4 h-4 text-[var(--red)]" />
                 <span>Thumbnail</span>
               </span>
-              <span className="text-[11px] text-[var(--mute)]">16:9</span>
+              <span className="text-[11px] text-[var(--mute)] tabular-nums">
+                {thumbMeta ? `${thumbMeta} HD` : '16:9 HD'}
+              </span>
             </div>
 
             <label
@@ -1159,12 +1164,7 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
                 e.preventDefault();
                 setThumbDragOver(false);
                 const file = e.dataTransfer.files?.[0];
-                if (file && file.type.startsWith('image/')) {
-                  const dataUrl = await compressImageFile(file);
-                  setThumbBroken(false);
-                  setDraft({ ...draft, img: dataUrl });
-                  showToast('থাম্বনেইল আপলোড হয়েছে');
-                }
+                if (file) await handleThumbnailFile(file);
               }}
               className={`group relative block aspect-[16/10] rounded-xl overflow-hidden border cursor-pointer transition-all bg-neutral-900 ${
                 thumbDragOver
@@ -1186,23 +1186,25 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
                 </div>
               )}
 
-              <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-1 text-white text-xs font-semibold">
+              <div
+                className={`absolute inset-0 bg-black/50 transition-opacity flex flex-col items-center justify-center gap-1 text-white text-xs font-semibold ${
+                  thumbOptimizing ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                }`}
+              >
                 <Upload className="w-4 h-4" />
-                <span>Upload Cover</span>
+                <span>{thumbOptimizing ? 'Optimizing HD...' : 'Upload HD Cover'}</span>
               </div>
 
               <input
                 type="file"
                 accept="image/*"
+                disabled={thumbOptimizing}
                 className="hidden"
                 onChange={async (e) => {
-                  const file = e.target.files?.[0];
-                  if (file) {
-                    const dataUrl = await compressImageFile(file);
-                    setThumbBroken(false);
-                    setDraft({ ...draft, img: dataUrl });
-                    showToast('থাম্বনেইল আপলোড হয়েছে');
-                  }
+                  const inputEl = e.currentTarget;
+                  const file = inputEl.files?.[0];
+                  inputEl.value = '';
+                  if (file) await handleThumbnailFile(file);
                 }}
               />
             </label>
@@ -1211,6 +1213,7 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
               value={draft.img?.startsWith('data:') ? '' : draft.img || ''}
               onChange={(e) => {
                 setThumbBroken(false);
+                setThumbMeta('');
                 setDraft({ ...draft, img: e.target.value });
               }}
               placeholder="Or paste image URL..."

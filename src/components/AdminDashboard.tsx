@@ -41,30 +41,9 @@ import { BRAND_LOGO_IMG, FOUNDER_PORTRAIT_IMG } from '../data/defaults';
 import { AiConfig, OrderStatus, Product, ProductFAQ, SiteConfig } from '../types';
 import { AdminProductEditor } from './AdminProductEditor';
 import { PREMIUM_EASE } from './MotionPrimitives';
+import { optimizeImageUpload } from '../utils/media';
 
 type AdminTab = 'dash' | 'items' | 'ord' | 'cp' | 'fin' | 'stu' | 'con' | 'rev' | 'ann' | 'ai' | 'set' | 'log';
-
-function compressImageFile(file: File, maxWidth = 800): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        const w = Math.min(maxWidth, img.width);
-        const canvas = document.createElement('canvas');
-        canvas.width = w;
-        canvas.height = (img.height * w) / img.width;
-        const ctx = canvas.getContext('2d');
-        ctx?.drawImage(img, 0, 0, canvas.width, canvas.height);
-        resolve(canvas.toDataURL('image/jpeg', 0.78));
-      };
-      img.onerror = reject;
-      img.src = String(reader.result);
-    };
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
-}
 
 export const AdminDashboard: React.FC = () => {
   const {
@@ -124,6 +103,9 @@ export const AdminDashboard: React.FC = () => {
   const [orderStatusFilter, setOrderStatusFilter] = useState('');
   const [confirmDeleteOrderId, setConfirmDeleteOrderId] = useState<string | null>(null);
   const [deletingOrderId, setDeletingOrderId] = useState<string | null>(null);
+  const [confirmDeleteProduct, setConfirmDeleteProduct] = useState<Product | null>(null);
+  const [confirmDeleteProductChecked, setConfirmDeleteProductChecked] = useState(false);
+  const [deletingProductId, setDeletingProductId] = useState<string | null>(null);
   const [studentQuery, setStudentQuery] = useState('');
   const [editing, setEditing] = useState<Product | null>(null);
 
@@ -952,16 +934,21 @@ export const AdminDashboard: React.FC = () => {
                               <button
                                 type="button"
                                 onClick={() => openEditor(p)}
-                                className="px-3 py-1.5 rounded-lg border border-[var(--line)] hover:border-[var(--red)] text-xs font-semibold cursor-pointer"
+                                className="px-3 py-1.5 rounded-lg border border-[var(--line)] hover:border-[var(--red)] text-xs font-semibold cursor-pointer transition-colors"
                               >
                                 Edit
                               </button>
                               <button
                                 type="button"
-                                onClick={() => deleteProduct(p.id)}
-                                className="px-3 py-1.5 rounded-lg border border-[var(--red)] text-[var(--red)] text-xs font-semibold cursor-pointer"
+                                aria-label={`Delete ${p.title}`}
+                                onClick={() => {
+                                  setConfirmDeleteProductChecked(false);
+                                  setConfirmDeleteProduct(p);
+                                }}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[var(--line)] hover:border-red-500/60 hover:bg-red-500/10 text-xs font-semibold text-red-600 dark:text-red-400 cursor-pointer transition-colors"
                               >
-                                Delete
+                                <Trash2 className="w-3.5 h-3.5" />
+                                <span>Delete</span>
                               </button>
                             </td>
                           </tr>
@@ -969,6 +956,151 @@ export const AdminDashboard: React.FC = () => {
                     </tbody>
                   </table>
                 </div>
+
+                {/* Safe Product Delete Confirmation Modal */}
+                <AnimatePresence>
+                  {confirmDeleteProduct && (
+                    <motion.div
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0 }}
+                      transition={{ duration: 0.16 }}
+                      onClick={() => {
+                        if (!deletingProductId) setConfirmDeleteProduct(null);
+                      }}
+                      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+                    >
+                      <motion.div
+                        initial={{ opacity: 0, scale: 0.96, y: 10 }}
+                        animate={{ opacity: 1, scale: 1, y: 0 }}
+                        exit={{ opacity: 0, scale: 0.96, y: 10 }}
+                        transition={{ duration: 0.18, ease: PREMIUM_EASE }}
+                        onClick={(e) => e.stopPropagation()}
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="delete-product-title"
+                        className="w-full max-w-md bg-[var(--card)] border border-[var(--line)] rounded-2xl p-6 shadow-2xl space-y-4"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 rounded-xl bg-red-500/10 text-red-600 dark:text-red-400 grid place-items-center shrink-0">
+                              <ShieldAlert className="w-5 h-5" />
+                            </div>
+                            <div>
+                              <h3 id="delete-product-title" className="text-base font-bold text-[var(--ink)]">
+                                প্রোডাক্ট ডিলিট নিশ্চিত করুন
+                              </h3>
+                              <p className="text-xs text-[var(--mute)]">
+                                ডিলিট করলে এটি স্থায়ীভাবে মুছে যাবে
+                              </p>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={deletingProductId === confirmDeleteProduct.id}
+                            onClick={() => setConfirmDeleteProduct(null)}
+                            aria-label="Close confirmation"
+                            className="p-1.5 rounded-lg text-[var(--mute)] hover:text-[var(--ink)] hover:bg-[var(--bg)] cursor-pointer"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
+                        </div>
+
+                        <div className="flex items-center gap-3 p-3 rounded-xl border border-[var(--line)] bg-[var(--bg)]">
+                          <img
+                            src={confirmDeleteProduct.img}
+                            alt={confirmDeleteProduct.title}
+                            referrerPolicy="no-referrer"
+                            className="w-16 aspect-video object-cover rounded-lg border border-[var(--line)] shrink-0"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="text-[11px] font-bold uppercase text-[var(--red)]">
+                              {confirmDeleteProduct.type}
+                            </div>
+                            <div className="font-semibold text-sm text-[var(--ink)] truncate">
+                              {confirmDeleteProduct.title}
+                            </div>
+                            <div className="text-xs text-[var(--mute)] tabular-nums">
+                              {confirmDeleteProduct.price <= 0
+                                ? 'Free'
+                                : formatPrice(confirmDeleteProduct.price)}{' '}
+                              · {confirmDeleteProduct.published ? 'Published' : 'Draft'}
+                            </div>
+                          </div>
+                        </div>
+
+                        <p className="text-xs text-[var(--mute)] leading-relaxed">
+                          ভুলে ক্লিক হয়ে থাকলে বাতিল করুন। অথবা মুছে না ফেলে শুধু ওয়েবসাইট থেকে লুকাতে চাইলে{' '}
+                          <span className="font-semibold text-[var(--ink)]">Draft</span> করে রাখতে পারেন।
+                        </p>
+
+                        <label className="flex items-start gap-2.5 p-3 rounded-xl border border-red-500/25 bg-red-500/5 cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            checked={confirmDeleteProductChecked}
+                            onChange={(e) => setConfirmDeleteProductChecked(e.target.checked)}
+                            className="mt-0.5 w-4 h-4 accent-red-600 shrink-0 cursor-pointer"
+                          />
+                          <span className="text-xs font-medium text-[var(--ink)] leading-snug">
+                            হ্যাঁ, আমি এই প্রোডাক্টটি স্থায়ীভাবে ডিলিট করতে চাই (এটি আর ফিরিয়ে আনা যাবে না)।
+                          </span>
+                        </label>
+
+                        <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                          <button
+                            type="button"
+                            disabled={deletingProductId === confirmDeleteProduct.id}
+                            onClick={() => setConfirmDeleteProduct(null)}
+                            className="px-3.5 py-2 rounded-xl border border-[var(--line)] bg-[var(--bg)] text-xs font-semibold text-[var(--ink)] hover:bg-[var(--card)] cursor-pointer"
+                          >
+                            বাতিল করুন
+                          </button>
+
+                          {confirmDeleteProduct.published && (
+                            <button
+                              type="button"
+                              disabled={deletingProductId === confirmDeleteProduct.id}
+                              onClick={async () => {
+                                const target = confirmDeleteProduct;
+                                await toggleProductPublish(target);
+                                setConfirmDeleteProduct(null);
+                              }}
+                              className="px-3.5 py-2 rounded-xl border border-amber-500/40 bg-amber-500/10 text-xs font-semibold text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 cursor-pointer"
+                            >
+                              Draft করুন
+                            </button>
+                          )}
+
+                          <button
+                            type="button"
+                            disabled={
+                              !confirmDeleteProductChecked ||
+                              deletingProductId === confirmDeleteProduct.id
+                            }
+                            onClick={async () => {
+                              const targetId = confirmDeleteProduct.id;
+                              setDeletingProductId(targetId);
+                              try {
+                                await deleteProduct(targetId);
+                                setConfirmDeleteProduct(null);
+                              } finally {
+                                setDeletingProductId(null);
+                              }
+                            }}
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>
+                              {deletingProductId === confirmDeleteProduct.id
+                                ? 'ডিলিট হচ্ছে...'
+                                : 'স্থায়ীভাবে ডিলিট করুন'}
+                            </span>
+                          </button>
+                        </div>
+                      </motion.div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </div>
             )}
           </div>
@@ -1550,15 +1682,20 @@ export const AdminDashboard: React.FC = () => {
                       accept="image/*"
                       className="hidden"
                       onChange={async (e) => {
-                        const file = e.target.files?.[0];
+                        const inputEl = e.currentTarget;
+                        const file = inputEl.files?.[0];
+                        inputEl.value = '';
                         if (!file) return;
-                        const dataUrl = await compressImageFile(file, 720);
-                        if (dataUrl.length > 190000) {
-                          showToast('ছবিটি একটু বড়, অনুগ্রহ করে ছোট সাইজের ছবি দিন অথবা লিংক ব্যবহার করুন।');
-                          return;
+                        try {
+                          const optimized = await optimizeImageUpload(file, {
+                            maxWidth: 1200,
+                            maxDataUrlLength: 190000,
+                          });
+                          setSiteDraft({ ...siteDraft, fimg: optimized.dataUrl });
+                          showToast('মেন্টর ছবি আপলোড হয়েছে — Save Content বাটনে ক্লিক করে সংরক্ষণ করুন।');
+                        } catch (err) {
+                          showToast(err instanceof Error ? err.message : 'ছবি আপলোড করা যায়নি।');
                         }
-                        setSiteDraft({ ...siteDraft, fimg: dataUrl });
-                        showToast('মেন্টর ছবি আপলোড হয়েছে — Save Content বাটনে ক্লিক করে সংরক্ষণ করুন।');
                       }}
                     />
                   </label>
@@ -1583,15 +1720,20 @@ export const AdminDashboard: React.FC = () => {
                           accept="image/*"
                           className="hidden"
                           onChange={async (e) => {
-                            const file = e.target.files?.[0];
+                            const inputEl = e.currentTarget;
+                            const file = inputEl.files?.[0];
+                            inputEl.value = '';
                             if (!file) return;
-                            const dataUrl = await compressImageFile(file, 720);
-                            if (dataUrl.length > 190000) {
-                              showToast('ছবিটি একটু বড়, অনুগ্রহ করে ছোট সাইজের ছবি দিন অথবা লিংক ব্যবহার করুন।');
-                              return;
+                            try {
+                              const optimized = await optimizeImageUpload(file, {
+                                maxWidth: 1200,
+                                maxDataUrlLength: 190000,
+                              });
+                              setSiteDraft({ ...siteDraft, fimg: optimized.dataUrl });
+                              showToast('মেন্টর ছবি আপলোড হয়েছে — Save Content বাটনে ক্লিক করে সংরক্ষণ করুন।');
+                            } catch (err) {
+                              showToast(err instanceof Error ? err.message : 'ছবি আপলোড করা যায়নি।');
                             }
-                            setSiteDraft({ ...siteDraft, fimg: dataUrl });
-                            showToast('মেন্টর ছবি আপলোড হয়েছে — Save Content বাটনে ক্লিক করে সংরক্ষণ করুন।');
                           }}
                         />
                       </label>

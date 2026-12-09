@@ -467,3 +467,113 @@ export async function triggerDigitalDownload(options: {
     URL.revokeObjectURL(url);
   }, 250);
 }
+
+export interface OptimizedImageResult {
+  dataUrl: string;
+  width: number;
+  height: number;
+  byteLength: number;
+  keptOriginal: boolean;
+}
+
+export async function optimizeImageUpload(
+  file: File,
+  options?: { maxWidth?: number; maxDataUrlLength?: number }
+): Promise<OptimizedImageResult> {
+  const maxWidth = options?.maxWidth ?? 1600;
+  const maxDataUrlLength = options?.maxDataUrlLength ?? 192000;
+
+  const rawDataUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('ছবিটি পড়া যায়নি। অনুগ্রহ করে অন্য ছবি চেষ্টা করুন।'));
+    reader.readAsDataURL(file);
+  });
+
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const el = new Image();
+    el.onload = () => resolve(el);
+    el.onerror = () => reject(new Error('সঠিক ইমেজ ফাইল (JPG, PNG বা WebP) নির্বাচন করুন।'));
+    el.src = rawDataUrl;
+  });
+
+  const origW = img.naturalWidth || img.width || 1280;
+  const origH = img.naturalHeight || img.height || 720;
+
+  // Preserve crisp original image untouched when it already fits cleanly inside the storage limit
+  if (
+    rawDataUrl.length <= maxDataUrlLength &&
+    origW <= 2400 &&
+    /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/i.test(rawDataUrl)
+  ) {
+    return {
+      dataUrl: rawDataUrl,
+      width: origW,
+      height: origH,
+      byteLength: rawDataUrl.length,
+      keptOriginal: true,
+    };
+  }
+
+  const probe = document.createElement('canvas');
+  probe.width = 2;
+  probe.height = 2;
+  const mime = probe.toDataURL('image/webp', 0.9).startsWith('data:image/webp')
+    ? 'image/webp'
+    : 'image/jpeg';
+
+  const attempts: Array<{ widthCap: number; quality: number }> = [
+    { widthCap: maxWidth, quality: 0.92 },
+    { widthCap: maxWidth, quality: 0.86 },
+    { widthCap: Math.min(maxWidth, 1440), quality: 0.88 },
+    { widthCap: Math.min(maxWidth, 1280), quality: 0.88 },
+    { widthCap: Math.min(maxWidth, 1280), quality: 0.82 },
+    { widthCap: Math.min(maxWidth, 1080), quality: 0.8 },
+    { widthCap: Math.min(maxWidth, 960), quality: 0.76 },
+    { widthCap: Math.min(maxWidth, 800), quality: 0.72 },
+  ];
+
+  let lastResult: OptimizedImageResult | null = null;
+  let lastKey = '';
+
+  for (const attempt of attempts) {
+    const targetW = Math.max(1, Math.min(attempt.widthCap, origW));
+    const targetH = Math.max(1, Math.round((origH * targetW) / origW));
+    const key = `${targetW}_${attempt.quality}`;
+    if (key === lastKey) continue;
+    lastKey = key;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = targetW;
+    canvas.height = targetH;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) continue;
+
+    if (mime === 'image/jpeg') {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, targetW, targetH);
+    }
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, 0, 0, targetW, targetH);
+
+    const out = canvas.toDataURL(mime, attempt.quality);
+    lastResult = {
+      dataUrl: out,
+      width: targetW,
+      height: targetH,
+      byteLength: out.length,
+      keptOriginal: false,
+    };
+
+    if (out.length <= maxDataUrlLength) {
+      return lastResult;
+    }
+  }
+
+  if (lastResult && lastResult.byteLength <= 198000) {
+    return lastResult;
+  }
+
+  throw new Error('ছবিটির ফাইল সাইজ অনেক বড়। অনুগ্রহ করে ছোট সাইজের JPG বা WebP ছবি দিন অথবা ইমেজ লিংক ব্যবহার করুন।');
+}
