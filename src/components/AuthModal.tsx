@@ -34,6 +34,7 @@ export const AuthModal: React.FC = () => {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPwd, setShowPwd] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
+  const [duplicateEmailDetected, setDuplicateEmailDetected] = useState(false);
   const [resetSentMsg, setResetSentMsg] = useState<string | null>(null);
 
   useEffect(() => {
@@ -41,6 +42,7 @@ export const AuthModal: React.FC = () => {
       setMode('register');
       clearAuthError();
       setLocalError(null);
+      setDuplicateEmailDetected(false);
       setResetSentMsg(null);
     }
   }, [authPromptOpen, clearAuthError]);
@@ -52,6 +54,7 @@ export const AuthModal: React.FC = () => {
   const switchMode = (next: 'login' | 'register') => {
     setMode(next);
     setLocalError(null);
+    setDuplicateEmailDetected(false);
     setResetSentMsg(null);
     clearAuthError();
   };
@@ -97,8 +100,12 @@ export const AuthModal: React.FC = () => {
       }
       setPassword('');
       setConfirmPassword('');
+      setDuplicateEmailDetected(false);
     } catch (err) {
-      setLocalError(err instanceof Error ? err.message : 'সমস্যা হয়েছে, আবার চেষ্টা করুন।');
+      const code = (err as { code?: string })?.code || '';
+      const msg = err instanceof Error ? err.message : 'সমস্যা হয়েছে, আবার চেষ্টা করুন।';
+      setDuplicateEmailDetected(code === 'auth/email-already-in-use' || msg.includes('আগেই'));
+      setLocalError(msg);
     } finally {
       setBusy(false);
     }
@@ -260,6 +267,7 @@ export const AuthModal: React.FC = () => {
                   onChange={(e) => {
                     setEmail(e.target.value);
                     setLocalError(null);
+                    setDuplicateEmailDetected(false);
                     clearAuthError();
                   }}
                   placeholder="name@example.com"
@@ -338,9 +346,20 @@ export const AuthModal: React.FC = () => {
             )}
 
             {activeError && (
-              <div className="flex items-start gap-2 p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-[var(--red)] font-medium leading-relaxed">
-                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                <span>{activeError}</span>
+              <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-[var(--red)] font-medium leading-relaxed space-y-2.5">
+                <div className="flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{activeError}</span>
+                </div>
+                {mode === 'register' && (duplicateEmailDetected || activeError.includes('আগেই')) && (
+                  <button
+                    type="button"
+                    onClick={() => switchMode('login')}
+                    className="w-full py-2 px-3 rounded-lg bg-[var(--red)] text-white font-semibold text-xs cursor-pointer"
+                  >
+                    এই ইমেইল দিয়ে লগইন ট্যাবে যান →
+                  </button>
+                )}
               </div>
             )}
 

@@ -467,7 +467,7 @@ service cloud.firestore {
         && (
           isAdmin()
           || (
-            isVerifiedUser()
+            isSignedIn()
             && existing().active == true
             && (existing().lim == 0 || existing().used < existing().lim)
             && incoming().used == existing().used + 1
@@ -491,8 +491,7 @@ service cloud.firestore {
         && (
           isAdmin()
           || (
-            isVerifiedUser()
-            && incoming().userId == request.auth.uid
+            incoming().userId == request.auth.uid
             && (
               (incoming().gatewayType == 'manual' && incoming().status == 'pending')
               || (incoming().gatewayType == 'online' && incoming().status == 'paid' && ('paymentToken' in incoming()) && isStringBounded(incoming().paymentToken, 68, 256) && incoming().paymentToken.matches('^(LB|SSL)[A-Za-z0-9_\\-]+\\.[a-f0-9]{64}$'))
@@ -523,8 +522,7 @@ service cloud.firestore {
         && (
           isAdmin()
           || (
-            isVerifiedUser()
-            && incoming().userId == request.auth.uid
+            incoming().userId == request.auth.uid
             && incoming().status == 'active'
             && getAfter(/databases/$(database)/documents/orders/$(incoming().orderId)).data.status == 'paid'
             && getAfter(/databases/$(database)/documents/orders/$(incoming().orderId)).data.userId == request.auth.uid
@@ -543,8 +541,7 @@ service cloud.firestore {
         && (
           isAdmin()
           || (
-            isVerifiedUser()
-            && existing().userId == request.auth.uid
+            existing().userId == request.auth.uid
             && existing().status == 'active'
             && incoming().status == existing().status
             && incoming().diff(existing()).affectedKeys().hasOnly(['completedLessons', 'progressPct', 'updatedAt'])
@@ -567,8 +564,7 @@ service cloud.firestore {
         && (
           isAdmin()
           || (
-            isVerifiedUser()
-            && incoming().userId == request.auth.uid
+            incoming().userId == request.auth.uid
             && incoming().status == 'pending'
           )
         );
@@ -645,7 +641,7 @@ service cloud.firestore {
       allow get: if isValidId(logId) && isAdmin();
       allow list: if isAdmin();
       allow create: if isValidId(logId)
-        && isVerifiedUser()
+        && isSignedIn()
         && isValidAiChatLog(incoming())
         && incoming().id == logId
         && incoming().userId == request.auth.uid

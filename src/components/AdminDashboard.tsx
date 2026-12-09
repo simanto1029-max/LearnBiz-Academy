@@ -143,6 +143,7 @@ export const AdminDashboard: React.FC = () => {
     deleteProduct,
     toggleProductPublish,
     updateOrderStatus,
+    deleteOrder,
     createManualAdminEnrollment,
     saveCoupon,
     deleteCoupon,
@@ -171,6 +172,8 @@ export const AdminDashboard: React.FC = () => {
   const [prodStatus, setProdStatus] = useState('');
   const [orderQuery, setOrderQuery] = useState('');
   const [orderStatusFilter, setOrderStatusFilter] = useState('');
+  const [confirmDeleteOrderId, setConfirmDeleteOrderId] = useState<string | null>(null);
+  const [deletingOrderId, setDeletingOrderId] = useState<string | null>(null);
   const [studentQuery, setStudentQuery] = useState('');
   const [editing, setEditing] = useState<Product | null>(null);
   const [fileUploadPct, setFileUploadPct] = useState<number | null>(null);
@@ -2341,6 +2344,7 @@ export const AdminDashboard: React.FC = () => {
                       <th className="py-2.5 px-3">Amount</th>
                       <th className="py-2.5 px-3">Method / TrxID</th>
                       <th className="py-2.5 px-3">Status</th>
+                      <th className="py-2.5 px-3 text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--line)]">
@@ -2382,6 +2386,47 @@ export const AdminDashboard: React.FC = () => {
                               <option value="refunded">refunded</option>
                               <option value="failed">failed</option>
                             </select>
+                          </td>
+                          <td className="py-3 px-3 text-right whitespace-nowrap">
+                            {confirmDeleteOrderId === o.id ? (
+                              <div className="inline-flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  disabled={deletingOrderId === o.id}
+                                  onClick={async () => {
+                                    setDeletingOrderId(o.id);
+                                    try {
+                                      await deleteOrder(o);
+                                      setConfirmDeleteOrderId(null);
+                                    } finally {
+                                      setDeletingOrderId(null);
+                                    }
+                                  }}
+                                  className="px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+                                >
+                                  {deletingOrderId === o.id ? '...' : 'মুছুন'}
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={deletingOrderId === o.id}
+                                  onClick={() => setConfirmDeleteOrderId(null)}
+                                  className="px-2 py-1 rounded-lg border border-[var(--line)] text-xs font-semibold cursor-pointer"
+                                >
+                                  না
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                aria-label={`Delete order ${o.id}`}
+                                title="অর্ডার ডিলিট করুন"
+                                onClick={() => setConfirmDeleteOrderId(o.id)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[var(--line)] hover:border-red-500/60 hover:bg-red-500/10 text-xs font-semibold text-red-600 dark:text-red-400 cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                <span>Delete</span>
+                              </button>
+                            )}
                           </td>
                         </tr>
                       ))}

@@ -22,4 +22,4 @@
 9. **ID Poisoning**: Attacker writes `/orders/${'a'.repeat(200)}` or `/orders/bad$id`.
 10. **Review Auto-Approval**: Student creates `/reviews/{id}` with `{ status: "approved" }`.
 11. **Financial Data Leak**: Student lists `/expenses` or `/activityLogs`.
-12. **Unverified Email Spoof**: User with `email_verified: false` attempts to create an order or admin write.
+12. **Unverified Privilege Escalation**: User with `email_verified: false` attempts an admin write, role elevation, or manual order auto-approval (`status: "paid"`). (Authenticated `isSignedIn()` newly registered email/password checkout users may create their own `pending` manual order or server-HMAC-verified `paid` online order and activate their matching enrollment.)

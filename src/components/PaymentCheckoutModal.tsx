@@ -106,8 +106,11 @@ export const PaymentCheckoutModal: React.FC = () => {
           paymentToken: data.paymentToken,
           phone,
         });
-        setReceiptInfo({ tranId: data.tranId, amount: 0, method });
-        setStep('success');
+        const prodId = checkoutTarget.id;
+        setCheckoutTarget(null);
+        navigate(
+          `/thank-you?orderId=${encodeURIComponent(data.tranId)}&itemId=${encodeURIComponent(prodId)}&amount=0&method=${encodeURIComponent(method)}&mode=online`
+        );
         return;
       }
 
@@ -158,8 +161,11 @@ export const PaymentCheckoutModal: React.FC = () => {
         phone,
       });
 
-      setReceiptInfo({ tranId: data.tranId, amount: data.amount, method: data.method });
-      setStep('success');
+      const prodId = checkoutTarget.id;
+      setCheckoutTarget(null);
+      navigate(
+        `/thank-you?orderId=${encodeURIComponent(data.tranId)}&itemId=${encodeURIComponent(prodId)}&amount=${encodeURIComponent(String(data.amount))}&method=${encodeURIComponent(data.method)}&mode=online`
+      );
     } catch {
       showToast('পেমেন্ট সম্পন্ন করতে সমস্যা হয়েছে');
     } finally {
@@ -172,7 +178,7 @@ export const PaymentCheckoutModal: React.FC = () => {
     if (!manualTrxId.trim()) return;
     setLoading(true);
     try {
-      await submitManualEnrollment({
+      const orderId = await submitManualEnrollment({
         product: checkoutTarget,
         amount: finalAmount,
         couponCode: appliedCoupon,
@@ -180,8 +186,11 @@ export const PaymentCheckoutModal: React.FC = () => {
         trxId: manualTrxId,
         phone,
       });
-      setReceiptInfo({ tranId: manualTrxId.trim(), amount: finalAmount, method, manual: true });
-      setStep('success');
+      const prodId = checkoutTarget.id;
+      setCheckoutTarget(null);
+      navigate(
+        `/thank-you?orderId=${encodeURIComponent(orderId)}&itemId=${encodeURIComponent(prodId)}&amount=${encodeURIComponent(String(finalAmount))}&method=${encodeURIComponent(method)}&mode=manual`
+      );
     } finally {
       setLoading(false);
     }

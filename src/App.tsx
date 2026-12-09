@@ -7,6 +7,8 @@ import { Footer } from './components/Footer';
 import { HomePage } from './components/HomePage';
 import { CatalogPage } from './components/CatalogPage';
 import { ProductDetailPage } from './components/ProductDetailPage';
+import { CheckoutPage } from './components/CheckoutPage';
+import { ThankYouPage } from './components/ThankYouPage';
 import { StudentDashboard } from './components/StudentDashboard';
 import { AdminDashboard } from './components/AdminDashboard';
 import { PaymentCheckoutModal } from './components/PaymentCheckoutModal';
@@ -33,6 +35,11 @@ const AppShell: React.FC = () => {
     else if (route.name === 'detail') {
       const prod = products.find((p) => p.id === route.id);
       pageTitle = prod ? `${prod.title} — ${brandTitle}` : `প্রোগ্রাম বিস্তারিত — ${brandTitle}`;
+    } else if (route.name === 'checkout') {
+      const prod = products.find((p) => p.id === route.id);
+      pageTitle = prod ? `চেকআউট: ${prod.title} — ${brandTitle}` : `চেকআউট — ${brandTitle}`;
+    } else if (route.name === 'thankyou') {
+      pageTitle = `অর্ডার সম্পন্ন — ${brandTitle}`;
     } else if (route.name === 'legal') {
       const labels = {
         privacy: 'Privacy Policy',
@@ -74,11 +81,15 @@ const AppShell: React.FC = () => {
   const routeKey =
     route.name === 'detail'
       ? `detail-${route.id}`
-      : route.name === 'search'
-        ? `search-${route.cat}`
-        : route.name === 'legal'
-          ? `legal-${route.key}`
-          : route.name;
+      : route.name === 'checkout'
+        ? `checkout-${route.id}`
+        : route.name === 'thankyou'
+          ? `thankyou-${route.orderId}`
+          : route.name === 'search'
+            ? `search-${route.cat}`
+            : route.name === 'legal'
+              ? `legal-${route.key}`
+              : route.name;
 
   const renderPage = () => {
     switch (route.name) {
@@ -121,6 +132,18 @@ const AppShell: React.FC = () => {
         );
       case 'detail':
         return <ProductDetailPage id={route.id} />;
+      case 'checkout':
+        return <CheckoutPage id={route.id} />;
+      case 'thankyou':
+        return (
+          <ThankYouPage
+            orderId={route.orderId}
+            itemId={route.itemId}
+            amount={route.amount}
+            method={route.method}
+            manual={route.manual}
+          />
+        );
       case 'dashboard':
         return <StudentDashboard initialTab={route.tab} initialPlayId={route.playId} />;
       case 'admin':

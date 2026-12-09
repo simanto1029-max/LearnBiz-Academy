@@ -66,6 +66,8 @@ export type RouteView =
   | { name: 'shop' }
   | { name: 'search'; q: string; cat: string }
   | { name: 'detail'; id: string }
+  | { name: 'checkout'; id: string }
+  | { name: 'thankyou'; orderId: string; itemId: string; amount: number; method: string; manual: boolean }
   | { name: 'dashboard'; tab?: 'learning' | 'orders' | 'reviews' | 'profile'; playId?: string }
   | { name: 'admin' }
   | { name: 'legal'; key: 'privacy' | 'terms' | 'refund' };
@@ -101,7 +103,7 @@ interface AppContextValue {
   clearAuthError: () => void;
   loginWithGoogle: () => Promise<User | null>;
   loginWithEmail: (params: { email: string; password: string }) => Promise<User | null>;
-  registerWithEmail: (params: { name: string; email: string; password: string }) => Promise<User | null>;
+  registerWithEmail: (params: { name: string; email: string; password: string; phone?: string }) => Promise<User | null>;
   sendForgotPasswordEmail: (email: string) => Promise<void>;
   logout: () => Promise<void>;
   updateUserProfile: (params: { displayName: string; photoURL: string }) => Promise<void>;
@@ -122,6 +124,8 @@ interface AppContextValue {
     tranId: string;
     paymentToken: string;
     phone?: string;
+    authUser?: User;
+    customerName?: string;
   }) => Promise<void>;
   submitManualEnrollment: (params: {
     product: Product;
@@ -130,13 +134,16 @@ interface AppContextValue {
     method: string;
     trxId: string;
     phone?: string;
-  }) => Promise<void>;
+    authUser?: User;
+    customerName?: string;
+  }) => Promise<string>;
   // Admin actions
   seedDefaultDatabase: () => Promise<void>;
   saveProduct: (product: Product) => Promise<void>;
   deleteProduct: (id: string) => Promise<void>;
   toggleProductPublish: (product: Product) => Promise<void>;
   updateOrderStatus: (order: Order, newStatus: OrderStatus) => Promise<void>;
+  deleteOrder: (order: Order) => Promise<void>;
   createManualAdminEnrollment: (params: {
     product: Product;
     name: string;
@@ -203,7 +210,7 @@ function mapFirebaseAuthError(error: unknown, mode: 'google' | 'login' | 'regist
     return 'ইন্টারনেট সংযোগে সমস্যা হয়েছে। সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।';
   }
   if (code === 'auth/email-already-in-use') {
-    return 'এই ইমেইল দিয়ে আগেই অ্যাকাউন্ট খোলা আছে। অনুগ্রহ করে লগইন করুন বা Google ব্যবহার করুন।';
+    return 'এই ইমেইল দিয়ে আমাদের ওয়েবসাইটে আগেই একটি অ্যাকাউন্ট তৈরি করা আছে। অনুগ্রহ করে নতুন করে রেজিস্ট্রেশন না করে আপনার পাসওয়ার্ড দিয়ে লগইন করুন অথবা Google ব্যবহার করুন।';
   }
   if (code === 'auth/invalid-email') {
     return 'সঠিক ইমেইল অ্যাড্রেস লিখুন।';
@@ -298,10 +305,12 @@ function normalizeRouteInput(target: string): string {
   if (pathPart.startsWith('ebook/')) return `/ebook/${pathPart.slice(6)}${querySuffix}`;
   if (pathPart.startsWith('ebooks/')) return `/ebook/${pathPart.slice(7)}${querySuffix}`;
   if (pathPart.startsWith('product/')) return `/course/${pathPart.slice(8)}${querySuffix}`;
+  if (pathPart.startsWith('checkout/')) return `/checkout/${pathPart.slice(9)}${querySuffix}`;
+  if (pathPart === 'thank-you' || pathPart === 'thankyou') return `/thank-you${querySuffix}`;
   if (pathPart === 'privacy' || pathPart === 'privacy-policy') return '/privacy-policy';
   if (pathPart === 'terms' || pathPart === 'terms-of-service') return '/terms-of-service';
   if (pathPart === 'refund' || pathPart === 'refund-policy') return '/refund-policy';
-  if (['courses', 'ebooks', 'shop', 'search', 'dashboard', 'admin'].includes(pathPart)) {
+  if (['courses', 'ebooks', 'shop', 'search', 'dashboard', 'admin', 'checkout'].includes(pathPart)) {
     return `/${pathPart}${querySuffix}`;
   }
   return `/${pathPart}${querySuffix}`;
@@ -317,6 +326,17 @@ function parseRoutePathAndSearch(pathPartInput: string, searchInput: string): Ro
   if (pathPart.startsWith('ebook/')) return { name: 'detail', id: decodeURIComponent(pathPart.slice(6)) };
   if (pathPart.startsWith('ebooks/')) return { name: 'detail', id: decodeURIComponent(pathPart.slice(7)) };
   if (pathPart.startsWith('product/')) return { name: 'detail', id: decodeURIComponent(pathPart.slice(8)) };
+  if (pathPart.startsWith('checkout/')) return { name: 'checkout', id: decodeURIComponent(pathPart.slice(9)) };
+  if (pathPart === 'thank-you' || pathPart === 'thankyou') {
+    return {
+      name: 'thankyou',
+      orderId: params.get('orderId') || '',
+      itemId: params.get('itemId') || '',
+      amount: Number(params.get('amount') || 0),
+      method: params.get('method') || '',
+      manual: params.get('mode') === 'manual',
+    };
+  }
 
   if (pathPart === 'courses') return { name: 'courses' };
   if (pathPart === 'ebooks') return { name: 'ebooks' };
@@ -404,6 +424,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [authError, setAuthError] = useState<string | null>(null);
   const seededOnceRef = useRef(false);
   const pendingDisplayNameRef = useRef<string | null>(null);
+  const pendingPhoneRef = useRef<string | null>(null);
 
   const clearAuthError = useCallback(() => setAuthError(null), []);
 
@@ -598,17 +619,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           createdAtMs = tsToMs(data.createdAt);
         }
 
+        const pendingPhone = pendingPhoneRef.current;
         let phone = '';
         if (!privSnap.exists()) {
+          phone = (pendingPhone || '').slice(0, 40);
           await setDoc(privRef, {
             uid: fbUser.uid,
             email: fbUser.email || '',
-            phone: '',
+            phone,
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
           });
         } else {
-          phone = String(privSnap.data().phone || '');
+          phone = String(privSnap.data().phone || pendingPhone || '');
         }
 
         const savedData = userSnap.exists() ? userSnap.data() : null;
@@ -618,6 +641,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             ? savedData.displayName.trim()
             : fbUser.displayName || 'Student');
         pendingDisplayNameRef.current = null;
+        pendingPhoneRef.current = null;
         const savedPhotoURL = typeof savedData?.photoURL === 'string' ? savedData.photoURL : initialPhoto;
 
         setHasPasswordProvider(fbUser.providerData.some((p) => p.providerId === 'password'));
@@ -1068,10 +1092,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   const registerWithEmail = useCallback(
-    async ({ name, email, password }: { name: string; email: string; password: string }) => {
+    async ({ name, email, password, phone }: { name: string; email: string; password: string; phone?: string }) => {
       setAuthError(null);
       const cleanName = name.trim();
       const cleanEmail = email.trim().toLowerCase();
+      const cleanPhone = (phone || '').trim().slice(0, 40);
       if (cleanName.length < 2 || cleanName.length > 120) {
         const msg = 'অনুগ্রহ করে আপনার পূর্ণ নাম লিখুন।';
         setAuthError(msg);
@@ -1089,6 +1114,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
 
       pendingDisplayNameRef.current = cleanName;
+      pendingPhoneRef.current = cleanPhone || null;
       try {
         const cred = await createUserWithEmailAndPassword(auth, cleanEmail, password);
         try {
@@ -1104,21 +1130,44 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         } catch {
           // doc may have just been created with pendingDisplayNameRef
         }
+        if (cleanPhone) {
+          try {
+            await setDoc(
+              doc(db, 'users', cred.user.uid, 'private', 'profile'),
+              {
+                uid: cred.user.uid,
+                email: cleanEmail,
+                phone: cleanPhone,
+                createdAt: serverTimestamp(),
+                updatedAt: serverTimestamp(),
+              },
+              { merge: true }
+            );
+          } catch {
+            // private profile may be written by auth listener
+          }
+        }
         try {
           await sendEmailVerification(cred.user);
         } catch {
           // optional verification email
         }
-        setProfile((prev) => (prev ? { ...prev, displayName: cleanName } : prev));
+        setProfile((prev) =>
+          prev ? { ...prev, displayName: cleanName, phone: cleanPhone || prev.phone } : prev
+        );
         setAuthPromptOpen(false);
         showToast(`রেজিস্ট্রেশন সফল! স্বাগতম, ${cleanName}!`);
         return cred.user;
       } catch (error: unknown) {
         pendingDisplayNameRef.current = null;
+        pendingPhoneRef.current = null;
         console.error('Email Register error:', error);
+        const code = (error as { code?: string })?.code || '';
         const msg = mapFirebaseAuthError(error, 'register');
         setAuthError(msg);
-        throw new Error(msg);
+        const wrapped = new Error(msg) as Error & { code?: string };
+        wrapped.code = code;
+        throw wrapped;
       }
     },
     [showToast]
@@ -1437,21 +1486,31 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       tranId: string;
       paymentToken: string;
       phone?: string;
+      authUser?: User;
+      customerName?: string;
     }) => {
-      if (!user) throw new Error('Login required');
+      const activeUser = params.authUser || auth.currentUser || user;
+      if (!activeUser) throw new Error('Login required');
       const ready = await ensureProductExistsInFirestore(params.product);
       if (!ready) throw new Error('Catalog not synced');
 
       const orderId = params.tranId;
-      const enrollmentId = `${user.uid}_${params.product.id}`;
+      const enrollmentId = `${activeUser.uid}_${params.product.id}`;
       const batch = writeBatch(db);
+      const resolvedName = (
+        params.customerName ||
+        profile?.displayName ||
+        activeUser.displayName ||
+        'Student'
+      ).slice(0, 120);
+      const resolvedPhone = (params.phone || profile?.phone || '').slice(0, 40);
 
       batch.set(doc(db, 'orders', orderId), {
         id: orderId,
-        userId: user.uid,
-        userName: (profile?.displayName || user.displayName || 'Student').slice(0, 120),
-        userEmail: (user.email || '').toLowerCase(),
-        userPhone: (params.phone || profile?.phone || '').slice(0, 40),
+        userId: activeUser.uid,
+        userName: resolvedName,
+        userEmail: (activeUser.email || '').toLowerCase(),
+        userPhone: resolvedPhone,
         itemId: params.product.id,
         itemTitle: params.product.title.slice(0, 200),
         amount: Math.max(0, Math.round(params.amount)),
@@ -1468,7 +1527,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       batch.set(doc(db, 'enrollments', enrollmentId), {
         id: enrollmentId,
-        userId: user.uid,
+        userId: activeUser.uid,
         itemId: params.product.id,
         orderId,
         itemTitle: params.product.title.slice(0, 200),
@@ -1482,6 +1541,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       try {
         await batch.commit();
+        if (resolvedPhone && !profile?.phone) {
+          try {
+            await setDoc(
+              doc(db, 'users', activeUser.uid, 'private', 'profile'),
+              {
+                uid: activeUser.uid,
+                email: (activeUser.email || '').toLowerCase(),
+                phone: resolvedPhone,
+                createdAt: serverTimestamp(),
+                updatedAt: serverTimestamp(),
+              },
+              { merge: true }
+            );
+          } catch {
+            // optional phone backfill
+          }
+        }
         if (params.couponCode) {
           try {
             const cSnap = await getDoc(doc(db, 'coupons', params.couponCode));
@@ -1546,7 +1622,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               tranId,
               paymentToken: token,
             });
-            navigate(`/dashboard?play=${itemId}`);
+            navigate(
+              `/thank-you?orderId=${encodeURIComponent(tranId)}&itemId=${encodeURIComponent(itemId)}&amount=${encodeURIComponent(String(targetProd.price))}&method=SSLCommerz&mode=online`
+            );
           } else {
             showToast('পেমেন্ট টোকেন যাচাই করা যায়নি।');
           }
@@ -1565,18 +1643,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       method: string;
       trxId: string;
       phone?: string;
+      authUser?: User;
+      customerName?: string;
     }) => {
-      if (!user) throw new Error('Login required');
+      const activeUser = params.authUser || auth.currentUser || user;
+      if (!activeUser) throw new Error('Login required');
       const ready = await ensureProductExistsInFirestore(params.product);
       if (!ready) throw new Error('Catalog not synced');
       const orderId = `LB${Date.now().toString(36).toUpperCase()}`;
+      const resolvedName = (
+        params.customerName ||
+        profile?.displayName ||
+        activeUser.displayName ||
+        'Student'
+      ).slice(0, 120);
+      const resolvedPhone = (params.phone || profile?.phone || '').slice(0, 40);
       try {
         await setDoc(doc(db, 'orders', orderId), {
           id: orderId,
-          userId: user.uid,
-          userName: (profile?.displayName || user.displayName || 'Student').slice(0, 120),
-          userEmail: (user.email || '').toLowerCase(),
-          userPhone: (params.phone || profile?.phone || '').slice(0, 40),
+          userId: activeUser.uid,
+          userName: resolvedName,
+          userEmail: (activeUser.email || '').toLowerCase(),
+          userPhone: resolvedPhone,
           itemId: params.product.id,
           itemTitle: params.product.title.slice(0, 200),
           amount: Math.max(0, Math.round(params.amount)),
@@ -1590,7 +1678,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
+        if (resolvedPhone && !profile?.phone) {
+          try {
+            await setDoc(
+              doc(db, 'users', activeUser.uid, 'private', 'profile'),
+              {
+                uid: activeUser.uid,
+                email: (activeUser.email || '').toLowerCase(),
+                phone: resolvedPhone,
+                createdAt: serverTimestamp(),
+                updatedAt: serverTimestamp(),
+              },
+              { merge: true }
+            );
+          } catch {
+            // optional phone backfill
+          }
+        }
         showToast('এনরোলমেন্ট অনুরোধ পাঠানো হয়েছে! অ্যাডমিন যাচাই করলে অ্যাক্সেস চালু হবে।');
+        return orderId;
       } catch (error) {
         handleFirestoreError(error, OperationType.CREATE, `orders/${orderId}`);
       }
@@ -1706,6 +1812,31 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
     },
     [isAdmin, products, logActivity, showToast]
+  );
+
+  const deleteOrder = useCallback(
+    async (order: Order) => {
+      if (!isAdmin) return;
+      try {
+        const batch = writeBatch(db);
+        batch.delete(doc(db, 'orders', order.id));
+        const enrollmentId = `${order.userId}_${order.itemId}`;
+        try {
+          const enrSnap = await getDoc(doc(db, 'enrollments', enrollmentId));
+          if (enrSnap.exists() && enrSnap.data().orderId === order.id) {
+            batch.delete(doc(db, 'enrollments', enrollmentId));
+          }
+        } catch {
+          // proceed with order deletion
+        }
+        await batch.commit();
+        await logActivity(`Deleted order ${order.id} (${order.userEmail || order.userName})`);
+        showToast('অর্ডারটি ডিলিট করা হয়েছে');
+      } catch (error) {
+        handleFirestoreError(error, OperationType.DELETE, `orders/${order.id}`);
+      }
+    },
+    [isAdmin, logActivity, showToast]
   );
 
   const createManualAdminEnrollment = useCallback(
@@ -2033,7 +2164,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const recordAiChatLog = useCallback(
     async (params: { question: string; answer: string; recommendedIds: string[] }) => {
-      if (!user || !user.emailVerified) return;
+      if (!user) return;
       const id = `chat_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
       const cleanQ = params.question.trim().slice(0, 500);
       const cleanA = params.answer.trim().slice(0, 3000);
@@ -2139,6 +2270,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     deleteProduct,
     toggleProductPublish,
     updateOrderStatus,
+    deleteOrder,
     createManualAdminEnrollment,
     saveCoupon,
     deleteCoupon,

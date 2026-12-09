@@ -51,14 +51,11 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
   const {
     products,
     reviews,
-    user,
     navigate,
     formatPrice,
     getEnrolledCount,
     getUserEnrollment,
     getUserPendingOrder,
-    setCheckoutTarget,
-    setAuthPromptOpen,
     showToast,
   } = useApp();
 
@@ -233,12 +230,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
       }
       return;
     }
-    if (!user) {
-      setAuthPromptOpen(true);
-      showToast('ভর্তি হতে অনুগ্রহ করে লগইন করুন');
-      return;
-    }
-    setCheckoutTarget(product);
+    navigate(`/checkout/${product.id}`);
   };
 
   const handleScrollToReviews = () => {
