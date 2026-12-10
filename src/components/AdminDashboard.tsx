@@ -435,10 +435,10 @@ export const AdminDashboard: React.FC = () => {
         )}
       </div>
 
-      <div className="flex flex-col gap-1 flex-1 overflow-y-auto pr-0.5">
+      <div className="flex flex-col gap-0.5 flex-1 overflow-y-auto lb-scroll-clean pr-0.5">
         {navGroups.map((g) => (
           <React.Fragment key={g.group}>
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--mute)] px-3 pt-3.5 pb-1">
+            <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--mute)] px-2.5 pt-3 pb-1">
               {g.group}
             </div>
             {g.items.map((item) => {
@@ -460,9 +460,9 @@ export const AdminDashboard: React.FC = () => {
                       setAiPromptsText((aiConfig.suggestedPrompts || []).join('\n'));
                     }
                   }}
-                  className={`min-h-[42px] flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm whitespace-nowrap transition-colors cursor-pointer shrink-0 border ${
+                  className={`min-h-[38px] flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-[13.5px] whitespace-nowrap transition-colors cursor-pointer shrink-0 border ${
                     active
-                      ? 'bg-[var(--soft)] text-[var(--red)] border-[var(--red)]/25 font-semibold'
+                      ? 'bg-[var(--soft)] text-[var(--red)] border-[var(--red)]/20 font-semibold'
                       : 'border-transparent text-[var(--mute)] font-medium hover:bg-[var(--bg)] hover:text-[var(--ink)]'
                   }`}
                 >
@@ -470,7 +470,7 @@ export const AdminDashboard: React.FC = () => {
                   <span>{item.label}</span>
                   {item.badge ? (
                     <span
-                      className={`ml-auto px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums ${
+                      className={`ml-auto px-1.5 py-0.5 rounded-full text-[10.5px] font-bold tabular-nums leading-none ${
                         active
                           ? 'bg-[var(--red)] text-white'
                           : 'bg-[var(--bg)] border border-[var(--line)] text-[var(--ink)]'
@@ -486,7 +486,7 @@ export const AdminDashboard: React.FC = () => {
         ))}
       </div>
 
-      <div className="flex flex-col gap-1.5 pt-3 border-t border-[var(--line)] shrink-0">
+      <div className="flex flex-col gap-1 pt-2.5 border-t border-[var(--line)] shrink-0">
         <button
           type="button"
           onClick={() => {
@@ -525,7 +525,7 @@ export const AdminDashboard: React.FC = () => {
   );
 
   return (
-    <div className="min-h-screen grid grid-cols-1 lg:grid-cols-[260px_1fr] bg-[#f6f7f9] dark:bg-[var(--bg)] text-[var(--ink)]">
+    <div className="min-h-screen grid grid-cols-1 lg:grid-cols-[248px_1fr] bg-[#f6f7f9] dark:bg-[var(--bg)] text-[var(--ink)]">
       {/* Mobile Top Menu Bar (Theme-matched) */}
       <div className="lg:hidden sticky top-0 z-30 bg-[var(--card)]/95 backdrop-blur-md text-[var(--ink)] border-b border-[var(--line)] px-4 h-14 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -594,7 +594,7 @@ export const AdminDashboard: React.FC = () => {
               animate={{ x: 0 }}
               exit={{ x: '-100%' }}
               transition={{ duration: 0.25, ease: PREMIUM_EASE }}
-              className="fixed inset-y-0 left-0 z-50 w-[275px] max-w-[85vw] bg-[var(--card)] text-[var(--ink)] border-r border-[var(--line)] p-4 flex flex-col gap-3 shadow-2xl lg:hidden"
+              className="fixed inset-y-0 left-0 z-50 w-[268px] max-w-[85vw] bg-[var(--card)] text-[var(--ink)] border-r border-[var(--line)] p-3.5 flex flex-col gap-2.5 shadow-2xl lg:hidden"
             >
               {renderAdminSidebarInner(true)}
             </motion.aside>
@@ -603,14 +603,14 @@ export const AdminDashboard: React.FC = () => {
       </AnimatePresence>
 
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:flex-col bg-[var(--card)] text-[var(--ink)] border-r border-[var(--line)] p-4 lg:sticky lg:top-0 lg:h-screen overflow-y-auto gap-3">
+      <aside className="hidden lg:flex lg:flex-col bg-[var(--card)] text-[var(--ink)] border-r border-[var(--line)] p-3.5 lg:sticky lg:top-0 lg:h-screen overflow-y-auto lb-scroll-clean gap-2.5">
         {renderAdminSidebarInner(false)}
       </aside>
 
       {/* Main Content */}
       <div className="min-w-0 px-4 md:px-7 pb-16">
         {/* Sticky Admin Top Bar */}
-        <div className="sticky top-14 lg:top-0 z-20 bg-[#f6f7f9]/95 dark:bg-[var(--bg)]/95 backdrop-blur-md border-b border-[var(--line)] py-3.5 mb-6 flex flex-wrap items-center gap-3">
+        <div className="sticky top-14 lg:top-0 z-20 bg-[#f6f7f9] dark:bg-[var(--bg)] border-b border-[var(--line)] py-3 mb-5 flex flex-wrap items-center gap-3">
           <div className="relative flex-1 min-w-[220px] max-w-md">
             <Search className="w-4 h-4 text-[var(--mute)] absolute left-3.5 top-3" />
             <input

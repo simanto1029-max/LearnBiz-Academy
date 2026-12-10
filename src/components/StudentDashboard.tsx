@@ -646,10 +646,10 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
       prod.modules.length > 0 && prod.modules.every((_, idx) => Boolean(expandedModules[idx]));
 
     return (
-      <div className="space-y-5">
+      <div className="space-y-4">
         {/* Classroom Header */}
-        <div className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-4 sm:p-5 space-y-4">
-          <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="bg-[var(--card)] border border-[var(--line)] rounded-2xl px-4 py-3.5 sm:px-5 sm:py-4">
+          <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="min-w-0 flex-1">
               <button
                 type="button"
@@ -658,13 +658,13 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                   setShowPdfReader(false);
                   navigate('/dashboard');
                 }}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--red)] hover:underline cursor-pointer mb-2"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--red)] hover:underline cursor-pointer mb-1"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>কোর্স তালিকায় ফিরে যান</span>
               </button>
-              <h2 className="text-xl sm:text-2xl font-bold text-[var(--ink)]">{prod.title}</h2>
-              <div className="text-xs text-[var(--mute)] mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+              <h2 className="text-lg sm:text-xl font-bold text-[var(--ink)] leading-snug">{prod.title}</h2>
+              <div className="text-xs text-[var(--mute)] mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
                 <span>মেন্টর: {prod.who}</span>
                 <span>·</span>
                 <span>{prod.lang || 'বাংলা'}</span>
@@ -682,14 +682,14 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
             <div className="flex items-center gap-3 flex-wrap shrink-0">
               {(prod.type === 'course' || prod.type === 'master') && (
                 <div className="px-3.5 py-2 rounded-xl bg-[var(--bg)] border border-[var(--line)] min-w-[165px]">
-                  <div className="flex items-center justify-between gap-3 text-[11px] font-semibold text-[var(--mute)]">
+                  <div className="flex items-center justify-between gap-3 text-[11px] font-medium text-[var(--mute)]">
                     <span>কোর্স প্রোগ্রেস</span>
-                    <span className="text-[var(--ink)] tabular-nums">
+                    <span className="text-[var(--ink)] font-semibold tabular-nums">
                       {enr.completedLessons.length}/{totalCount}
                     </span>
                   </div>
                   <div className="mt-1 flex items-center gap-2.5">
-                    <div className="flex-1 h-2 rounded-full bg-[var(--card)] border border-[var(--line)] overflow-hidden">
+                    <div className="flex-1 h-1.5 rounded-full bg-[var(--card)] border border-[var(--line)] overflow-hidden">
                       <div
                         className={`h-full transition-all duration-300 ${
                           enr.progressPct >= 100 ? 'bg-emerald-500' : 'bg-[var(--red)]'
@@ -698,7 +698,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                       />
                     </div>
                     <span
-                      className={`font-display font-bold text-sm tabular-nums ${
+                      className={`font-display font-bold text-xs tabular-nums ${
                         enr.progressPct >= 100 ? 'text-emerald-600' : 'text-[var(--red)]'
                       }`}
                     >
@@ -711,7 +711,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                 <button
                   type="button"
                   onClick={() => setCertificateProd(prod)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap"
                 >
                   <Award className="w-4 h-4" />
                   <span>সার্টিফিকেট দেখুন</span>
@@ -722,7 +722,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
         </div>
 
         {/* Main Classroom Grid */}
-        <div className="grid grid-cols-1 xl:grid-cols-[1.55fr_1fr] gap-6 items-start">
+        <div className="grid grid-cols-1 xl:grid-cols-[1.55fr_1fr] gap-5 items-start">
           {/* Player / Reader Card */}
           <div className="bg-[var(--card)] border border-[var(--line)] rounded-2xl overflow-hidden">
             {prod.type === 'course' || prod.type === 'master' ? (
@@ -751,28 +751,32 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                 />
 
                 {activeLesson && (
-                  <div className="p-5 space-y-4 border-t border-[var(--line)]">
+                  <div className="p-4 sm:p-5 space-y-3.5 border-t border-[var(--line)]">
                     <div className="flex items-start justify-between flex-wrap gap-3">
-                      <div className="min-w-0">
-                        <div className="text-xs font-semibold text-[var(--red)] tabular-nums">
-                          লেসন {currentIdx + 1} / {totalCount}
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[11px] font-semibold text-[var(--mute)] tabular-nums flex flex-wrap items-center gap-1.5">
+                          <span className="text-[var(--red)]">লেসন {currentIdx + 1} / {totalCount}</span>
+                          <span>·</span>
+                          <span>{activeLesson.duration || 15} মিনিট</span>
+                          {(resolvedVideoUrl || activeLesson.hasVideo || activeLesson.videoUrl) && (
+                            <>
+                              <span>·</span>
+                              <span>HD সুরক্ষিত স্ট্রিম</span>
+                            </>
+                          )}
                         </div>
-                        <h3 className="font-bold text-lg text-[var(--ink)] mt-0.5">{activeLesson.title}</h3>
-                        <div className="text-xs text-[var(--mute)] tabular-nums mt-0.5">
-                          {activeLesson.duration || 15} মিনিট
-                          {resolvedVideoUrl || activeLesson.hasVideo || activeLesson.videoUrl
-                            ? ' · HD সুরক্ষিত স্ট্রিম'
-                            : ''}
-                        </div>
+                        <h3 className="font-bold text-base sm:text-lg text-[var(--ink)] mt-0.5 leading-snug">
+                          {activeLesson.title}
+                        </h3>
                       </div>
 
-                      <div className="flex items-center gap-2 flex-wrap">
+                      <div className="flex items-center gap-2 flex-wrap shrink-0">
                         {lessonResource.downloadUrl && (
                           <a
                             href={lessonResource.downloadUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[var(--line)] hover:border-[var(--red)] text-xs font-semibold text-[var(--ink)]"
+                            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[var(--line)] hover:border-[var(--red)] text-xs font-semibold text-[var(--ink)]"
                           >
                             <Download className="w-3.5 h-3.5 text-[var(--red)]" />
                             <span>লেসন PDF</span>
@@ -783,17 +787,17 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                           <button
                             type="button"
                             onClick={() => handleDownloadResource(prod)}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[var(--line)] hover:border-[var(--red)] text-xs font-semibold text-[var(--ink)] cursor-pointer"
+                            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[var(--line)] hover:border-[var(--red)] text-xs font-semibold text-[var(--ink)] cursor-pointer"
                           >
                             <FileText className="w-3.5 h-3.5 text-[var(--red)]" />
-                            <span>কোর্স রিসোর্স</span>
+                            <span>রিসোর্স</span>
                           </button>
                         )}
 
                         <button
                           type="button"
                           onClick={() => toggleLessonComplete(enr, activeLesson.id, totalCount)}
-                          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                          className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                             isCompleted
                               ? 'bg-emerald-600 text-white hover:bg-emerald-700'
                               : 'bg-[var(--red)] text-white hover:bg-[var(--red-d)]'
@@ -806,7 +810,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                     </div>
 
                     {activeLesson.summary && (
-                      <div className="p-4 rounded-xl bg-[var(--bg)] border border-[var(--line)] text-sm text-[var(--mute)] leading-relaxed">
+                      <div className="px-3.5 py-2.5 rounded-xl bg-[var(--bg)] border border-[var(--line)]/70 text-xs sm:text-sm text-[var(--mute)] leading-relaxed">
                         {activeLesson.summary}
                       </div>
                     )}
@@ -950,11 +954,11 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
           {/* Curriculum Accordion Playlist Sidebar */}
           {prod.modules.length > 0 && (
             <div className="bg-[var(--card)] border border-[var(--line)] rounded-2xl overflow-hidden flex flex-col max-h-[680px] xl:sticky xl:top-20">
-              <div className="px-4 sm:px-5 py-4 border-b border-[var(--line)] bg-[var(--card)] space-y-2.5 shrink-0">
+              <div className="px-4 py-3.5 border-b border-[var(--line)] bg-[var(--card)] space-y-2 shrink-0">
                 <div className="flex items-center justify-between gap-2">
                   <div>
-                    <h4 className="font-bold text-base text-[var(--ink)]">কোর্স কারিকুলাম</h4>
-                    <div className="text-xs text-[var(--mute)] tabular-nums mt-0.5">
+                    <h4 className="font-bold text-[15px] text-[var(--ink)]">কোর্স কারিকুলাম</h4>
+                    <div className="text-[11px] text-[var(--mute)] tabular-nums mt-0.5">
                       {prod.modules.length} মডিউল · {enr.completedLessons.length}/{totalCount} লেসন সম্পন্ন
                     </div>
                   </div>
@@ -967,7 +971,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                       });
                       setExpandedModules(nextState);
                     }}
-                    className="px-2.5 py-1.5 rounded-lg border border-[var(--line)] hover:border-[var(--red)] bg-[var(--bg)] text-[11px] font-semibold text-[var(--ink)] cursor-pointer transition-colors whitespace-nowrap shrink-0"
+                    className="px-2.5 py-1 rounded-lg border border-[var(--line)] hover:border-[var(--red)] bg-[var(--bg)] text-[11px] font-semibold text-[var(--ink)] cursor-pointer transition-colors whitespace-nowrap shrink-0"
                   >
                     {allModulesOpen ? 'সব ছোট করুন' : 'সব খুলুন'}
                   </button>
@@ -982,7 +986,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                 </div>
               </div>
 
-              <div className="p-3 sm:p-4 space-y-2.5 overflow-y-auto">
+              <div className="p-3 pb-6 space-y-2 overflow-y-auto lb-scroll-clean">
                 {prod.modules.map((mod, mIdx) => {
                   const isModOpen = Boolean(expandedModules[mIdx]);
                   const modDoneCount = mod.lessons.filter((l) => enr.completedLessons.includes(l.id)).length;
@@ -996,7 +1000,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                       key={mIdx}
                       className={`rounded-xl border transition-colors overflow-hidden ${
                         hasActiveLesson
-                          ? 'border-[var(--red)]/35 bg-[var(--card)]'
+                          ? 'border-[var(--red)]/30 bg-[var(--card)]'
                           : 'border-[var(--line)] bg-[var(--card)]'
                       }`}
                     >
@@ -1007,39 +1011,34 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                           setExpandedModules((prev) => ({ ...prev, [mIdx]: !prev[mIdx] }))
                         }
                         aria-expanded={isModOpen}
-                        className={`w-full px-3.5 py-3 flex items-center justify-between gap-2.5 text-left transition-colors cursor-pointer ${
-                          hasActiveLesson ? 'bg-[var(--soft)]/60' : 'bg-[var(--bg)]/70 hover:bg-[var(--bg)]'
+                        className={`w-full px-3 py-2.5 flex items-center justify-between gap-2.5 text-left transition-colors cursor-pointer ${
+                          hasActiveLesson ? 'bg-[var(--soft)]/45' : 'hover:bg-[var(--bg)]/80'
                         }`}
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
                           <span
-                            className={`w-7 h-7 rounded-lg text-xs font-bold grid place-items-center shrink-0 tabular-nums transition-colors ${
+                            className={`w-6 h-6 rounded-md text-[11px] font-bold grid place-items-center shrink-0 tabular-nums transition-colors ${
                               modAllDone
                                 ? 'bg-emerald-500 text-white'
                                 : hasActiveLesson
-                                  ? 'bg-[var(--red)] text-white'
-                                  : 'bg-[var(--card)] border border-[var(--line)] text-[var(--ink)]'
+                                  ? 'bg-[var(--soft)] text-[var(--red)] border border-[var(--red)]/25'
+                                  : 'bg-[var(--bg)] border border-[var(--line)] text-[var(--mute)]'
                             }`}
                           >
                             {modAllDone ? (
-                              <Check className="w-4 h-4 stroke-[2.75]" />
+                              <Check className="w-3.5 h-3.5 stroke-[2.75]" />
                             ) : (
                               String(mIdx + 1).padStart(2, '0')
                             )}
                           </span>
 
                           <div className="min-w-0">
-                            <div className="flex items-center gap-2 text-[11px] font-semibold">
-                              <span className="uppercase tracking-wider text-[var(--red)]">
-                                মডিউল {mIdx + 1}
-                              </span>
-                              <span className="text-[var(--mute)] tabular-nums">
-                                · {modDoneCount}/{modTotalCount} সম্পন্ন
-                                {modMinutes > 0 ? ` · ${modMinutes}m` : ''}
-                              </span>
-                            </div>
-                            <div className="text-[13.5px] font-bold text-[var(--ink)] leading-snug line-clamp-2 mt-0.5">
+                            <div className="text-[13px] font-semibold text-[var(--ink)] leading-snug line-clamp-2">
                               {mod.title}
+                            </div>
+                            <div className="text-[10.5px] text-[var(--mute)] tabular-nums mt-0.5 leading-none">
+                              {modDoneCount}/{modTotalCount} সম্পন্ন
+                              {modMinutes > 0 ? ` · ${modMinutes}m` : ''}
                             </div>
                           </div>
                         </div>
@@ -1053,7 +1052,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
 
                       {/* Indented Lessons inside Module */}
                       {isModOpen && (
-                        <div className="p-1.5 space-y-1 border-t border-[var(--line)] bg-[var(--card)]">
+                        <div className="p-1.5 space-y-0.5 border-t border-[var(--line)] bg-[var(--card)]">
                           {mod.lessons.map((lesson, lIdx) => {
                             const done = enr.completedLessons.includes(lesson.id);
                             const current = activeLesson?.id === lesson.id;
@@ -1063,7 +1062,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                                 key={lesson.id}
                                 type="button"
                                 onClick={() => setActiveLesson(lesson)}
-                                className={`w-full text-left px-3 py-2.5 rounded-lg flex items-center justify-between gap-2.5 text-[13px] transition-colors cursor-pointer group/lesson ${
+                                className={`w-full text-left px-2.5 py-2 rounded-lg flex items-center justify-between gap-2 text-[12.5px] transition-colors cursor-pointer group/lesson ${
                                   current
                                     ? 'bg-[var(--soft)] text-[var(--red)] font-semibold'
                                     : done
@@ -1076,30 +1075,30 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                                   {done ? (
                                     <span
                                       title="লেসন সম্পন্ন হয়েছে"
-                                      className="w-5 h-5 rounded-full bg-emerald-500 text-white grid place-items-center shrink-0 shadow-xs"
+                                      className="w-4.5 h-4.5 rounded-full bg-emerald-500 text-white grid place-items-center shrink-0"
                                     >
-                                      <Check className="w-3 h-3 stroke-[3]" />
+                                      <Check className="w-2.5 h-2.5 stroke-[3]" />
                                     </span>
                                   ) : current ? (
                                     <span
                                       title="এখন চলছে"
-                                      className="w-5 h-5 rounded-full bg-[var(--red)] text-white grid place-items-center shrink-0"
+                                      className="w-4.5 h-4.5 rounded-full bg-[var(--red)] text-white grid place-items-center shrink-0"
                                     >
-                                      <Play className="w-2.5 h-2.5 fill-white ml-0.5" />
+                                      <Play className="w-2 h-2 fill-white ml-0.5" />
                                     </span>
                                   ) : (
-                                    <span className="w-5 h-5 rounded-full border-2 border-slate-300 dark:border-neutral-600 group-hover/lesson:border-[var(--red)]/60 bg-[var(--bg)] shrink-0 transition-colors" />
+                                    <span className="w-4.5 h-4.5 rounded-full border-[1.75px] border-slate-300 dark:border-neutral-600 group-hover/lesson:border-[var(--red)]/60 bg-[var(--bg)] shrink-0 transition-colors" />
                                   )}
 
                                   <span className="min-w-0 flex items-baseline gap-1.5">
-                                    <span className="text-[11px] font-semibold text-[var(--mute)] tabular-nums shrink-0">
+                                    <span className="text-[10.5px] font-medium text-[var(--mute)] tabular-nums shrink-0">
                                       {lIdx + 1}.
                                     </span>
                                     <span className="truncate">{lesson.title}</span>
                                   </span>
                                 </span>
 
-                                <span className="flex items-center gap-1.5 text-xs text-[var(--mute)] tabular-nums shrink-0">
+                                <span className="flex items-center gap-1.5 text-[11px] text-[var(--mute)] tabular-nums shrink-0">
                                   {lesson.resourceUrl && (
                                     <FileText className="w-3 h-3 text-[var(--red)]/75" />
                                   )}
@@ -1124,7 +1123,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   const renderSidebarInner = (isDrawer = false) => (
     <>
       {/* Brand Row */}
-      <div className="flex items-center justify-between gap-2 pb-4 border-b border-[var(--line)] shrink-0">
+      <div className="flex items-center justify-between gap-2 pb-3.5 border-b border-[var(--line)] shrink-0">
         <a
           href="/"
           onClick={(e) => {
@@ -1132,9 +1131,9 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
             setMobileMenuOpen(false);
             navigate('/');
           }}
-          className="flex items-center gap-2.5 text-[var(--ink)] font-display font-bold text-lg px-1"
+          className="flex items-center gap-2.5 text-[var(--ink)] font-display font-bold text-base px-1"
         >
-          <span className="w-8 h-8 rounded-lg overflow-hidden bg-[var(--red)] ring-1 ring-black/5 dark:ring-white/15 shadow-sm shrink-0">
+          <span className="w-7 h-7 rounded-lg overflow-hidden bg-[var(--red)] ring-1 ring-black/5 dark:ring-white/15 shadow-xs shrink-0">
             <img
               src={site.logo || BRAND_LOGO_IMG}
               alt={brandBase}
@@ -1158,10 +1157,10 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
       </div>
 
       {/* Navigation Groups */}
-      <div className="flex flex-col gap-1 flex-1 overflow-y-auto pr-0.5">
+      <div className="flex flex-col gap-0.5 flex-1 overflow-y-auto lb-scroll-clean pr-0.5">
         {navGroups.map((g) => (
           <React.Fragment key={g.group}>
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--mute)] px-3 pt-3.5 pb-1">
+            <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--mute)] px-2.5 pt-3 pb-1">
               {g.group}
             </div>
             {g.items.map((item) => {
@@ -1177,9 +1176,9 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                     }
                     setMobileMenuOpen(false);
                   }}
-                  className={`min-h-[42px] flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm whitespace-nowrap transition-colors cursor-pointer shrink-0 border ${
+                  className={`min-h-[38px] flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-[13.5px] whitespace-nowrap transition-colors cursor-pointer shrink-0 border ${
                     active
-                      ? 'bg-[var(--soft)] text-[var(--red)] border-[var(--red)]/25 font-semibold'
+                      ? 'bg-[var(--soft)] text-[var(--red)] border-[var(--red)]/20 font-semibold'
                       : 'border-transparent text-[var(--mute)] font-medium hover:bg-[var(--bg)] hover:text-[var(--ink)]'
                   }`}
                 >
@@ -1187,7 +1186,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                   <span>{item.label}</span>
                   {item.badge ? (
                     <span
-                      className={`ml-auto px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums ${
+                      className={`ml-auto px-1.5 py-0.5 rounded-full text-[10.5px] font-bold tabular-nums leading-none ${
                         active
                           ? 'bg-[var(--red)] text-white'
                           : 'bg-[var(--bg)] border border-[var(--line)] text-[var(--ink)]'
@@ -1204,7 +1203,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
       </div>
 
       {/* Sidebar Footer Actions */}
-      <div className="flex flex-col gap-1.5 pt-3 border-t border-[var(--line)] shrink-0">
+      <div className="flex flex-col gap-1 pt-2.5 border-t border-[var(--line)] shrink-0">
         {isAdmin && (
           <button
             type="button"
@@ -1212,7 +1211,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
               setMobileMenuOpen(false);
               navigate('/admin');
             }}
-            className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-semibold text-[var(--ink)] bg-[var(--soft)]/80 hover:bg-[var(--soft)] border border-[var(--red)]/20 transition-colors cursor-pointer"
+            className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-[13px] font-semibold text-[var(--ink)] bg-[var(--soft)]/80 hover:bg-[var(--soft)] border border-[var(--red)]/20 transition-colors cursor-pointer"
           >
             <ShieldCheck className="w-4 h-4 text-[var(--red)]" />
             <span>Admin Panel</span>
@@ -1224,7 +1223,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
             setMobileMenuOpen(false);
             navigate('/');
           }}
-          className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium text-[var(--mute)] hover:bg-[var(--bg)] hover:text-[var(--ink)] transition-colors cursor-pointer"
+          className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-[13px] font-medium text-[var(--mute)] hover:bg-[var(--bg)] hover:text-[var(--ink)] transition-colors cursor-pointer"
         >
           <ExternalLink className="w-4 h-4" />
           <span>ওয়েবসাইটে ফিরুন</span>
@@ -1235,7 +1234,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
             setMobileMenuOpen(false);
             logout();
           }}
-          className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium text-[var(--mute)] hover:bg-[var(--bg)] hover:text-[var(--red)] transition-colors cursor-pointer"
+          className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-[13px] font-medium text-[var(--mute)] hover:bg-[var(--bg)] hover:text-[var(--red)] transition-colors cursor-pointer"
         >
           <LogOut className="w-4 h-4" />
           <span>Logout</span>
@@ -1245,7 +1244,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   );
 
   return (
-    <div className="min-h-screen grid grid-cols-1 lg:grid-cols-[260px_1fr] bg-[#f6f7f9] dark:bg-[var(--bg)] text-[var(--ink)]">
+    <div className="min-h-screen grid grid-cols-1 lg:grid-cols-[248px_1fr] bg-[#f6f7f9] dark:bg-[var(--bg)] text-[var(--ink)]">
       {/* Mobile Top Menu Bar (Theme-matched) */}
       <div className="lg:hidden sticky top-0 z-30 bg-[var(--card)]/95 backdrop-blur-md text-[var(--ink)] border-b border-[var(--line)] px-4 h-14 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -1331,7 +1330,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
               animate={{ x: 0 }}
               exit={{ x: '-100%' }}
               transition={{ duration: 0.25, ease: PREMIUM_EASE }}
-              className="fixed inset-y-0 left-0 z-50 w-[275px] max-w-[85vw] bg-[var(--card)] text-[var(--ink)] border-r border-[var(--line)] p-4 flex flex-col gap-3 shadow-2xl lg:hidden"
+              className="fixed inset-y-0 left-0 z-50 w-[268px] max-w-[85vw] bg-[var(--card)] text-[var(--ink)] border-r border-[var(--line)] p-3.5 flex flex-col gap-2.5 shadow-2xl lg:hidden"
             >
               {renderSidebarInner(true)}
             </motion.aside>
@@ -1340,14 +1339,14 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
       </AnimatePresence>
 
       {/* Desktop Left SaaS Sidebar */}
-      <aside className="hidden lg:flex lg:flex-col bg-[var(--card)] text-[var(--ink)] border-r border-[var(--line)] p-4 lg:sticky lg:top-0 lg:h-screen overflow-y-auto gap-3">
+      <aside className="hidden lg:flex lg:flex-col bg-[var(--card)] text-[var(--ink)] border-r border-[var(--line)] p-3.5 lg:sticky lg:top-0 lg:h-screen overflow-y-auto lb-scroll-clean gap-2.5">
         {renderSidebarInner(false)}
       </aside>
 
       {/* Main Workspace */}
       <div className="min-w-0 px-4 md:px-7 pb-16">
         {/* Sticky Top Workspace Bar */}
-        <div className="sticky top-14 lg:top-0 z-20 bg-[#f6f7f9]/95 dark:bg-[var(--bg)]/95 backdrop-blur-md border-b border-[var(--line)] py-3.5 mb-6 flex flex-wrap items-center gap-3">
+        <div className="sticky top-14 lg:top-0 z-20 bg-[#f6f7f9] dark:bg-[var(--bg)] border-b border-[var(--line)] py-3 mb-5 flex flex-wrap items-center gap-3">
           <div className="relative flex-1 min-w-[200px] max-w-md">
             <Search className="w-4 h-4 text-[var(--mute)] absolute left-3.5 top-3" />
             <input

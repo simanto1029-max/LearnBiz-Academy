@@ -209,6 +209,7 @@ export const AiChatWidget: React.FC = () => {
   const brandLogo = site.logo || BRAND_LOGO_IMG;
   const brandTitle = aiConfig.botName || site.sn || 'LearnBiz Academy';
   const poweredByLabel = site.sn || 'LearnBiz Academy';
+  const isWorkspaceRoute = route.name === 'dashboard';
 
   return (
     <div className="fixed right-4 sm:right-6 bottom-4 sm:bottom-6 z-40 flex flex-col items-end gap-3.5 pointer-events-none">
@@ -434,9 +435,9 @@ export const AiChatWidget: React.FC = () => {
         )}
       </AnimatePresence>
 
-      {/* Closed Callout Card Above Button */}
+      {/* Closed Callout Card Above Button (Public pages only — keep dashboard/classroom unobstructed) */}
       <AnimatePresence>
-        {!open && (
+        {!open && !isWorkspaceRoute && (
           <motion.button
             type="button"
             initial={{ opacity: 0, y: 8, scale: 0.95 }}
@@ -460,7 +461,9 @@ export const AiChatWidget: React.FC = () => {
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-label={open ? 'AI চ্যাট বন্ধ করুন' : 'Hey, need help?'}
-        className={`pointer-events-auto relative w-14 h-14 rounded-full overflow-hidden grid place-items-center transition-transform hover:scale-[1.05] active:scale-[0.96] cursor-pointer shadow-[0_12px_28px_-8px_rgba(15,23,42,0.28)] ${
+        className={`pointer-events-auto relative ${
+          isWorkspaceRoute && !open ? 'w-11 h-11' : 'w-14 h-14'
+        } rounded-full overflow-hidden grid place-items-center transition-transform hover:scale-[1.05] active:scale-[0.96] cursor-pointer shadow-[0_12px_28px_-8px_rgba(15,23,42,0.28)] ${
           open
             ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900'
             : 'bg-white dark:bg-[#07070a] ring-2 ring-slate-200 dark:ring-white/20'

@@ -296,3 +296,27 @@ a {
 .lb-hero-float-delay {
   animation: lbHeroFloat 6s ease-in-out 1.4s infinite;
 }
+
+.lb-scroll-clean {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(100, 116, 139, 0.28) transparent;
+}
+
+.lb-scroll-clean::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.lb-scroll-clean::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.lb-scroll-clean::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.26);
+  border-radius: 9999px;
+}
+
+.lb-scroll-clean::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.45);
+}
+

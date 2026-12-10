@@ -548,16 +548,18 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
 
   const wmPos = WATERMARK_POSITIONS[wmIndex];
 
-  const renderDynamicWatermark = () => (
+  const renderDynamicWatermark = (showBrandPill = true) => (
     <div className="pointer-events-none select-none absolute inset-0 z-20 overflow-hidden">
-      {/* Moving LearnBiz Academy Brand Watermark */}
-      <div
-        className="absolute transition-all duration-1000 ease-in-out px-3 py-1 rounded-lg bg-black/45 border border-white/15 backdrop-blur-[2px] text-white/80 text-[11px] sm:text-xs font-semibold tracking-wide shadow-sm flex items-center gap-2 whitespace-nowrap"
-        style={{ top: wmPos.top, left: wmPos.left }}
-      >
-        <span className="w-1.5 h-1.5 rounded-full bg-[var(--red)] shrink-0" />
-        <span>LearnBiz Academy</span>
-      </div>
+      {/* Moving LearnBiz Academy Brand Watermark (only while video is actively visible) */}
+      {showBrandPill && (
+        <div
+          className="absolute transition-all duration-1000 ease-in-out px-3 py-1 rounded-lg bg-black/45 border border-white/15 backdrop-blur-[2px] text-white/80 text-[11px] sm:text-xs font-semibold tracking-wide shadow-sm flex items-center gap-2 whitespace-nowrap"
+          style={{ top: wmPos.top, left: wmPos.left }}
+        >
+          <span className="w-1.5 h-1.5 rounded-full bg-[var(--red)] shrink-0" />
+          <span>LearnBiz Academy</span>
+        </div>
+      )}
 
       {securityWarning && (
         <div className="absolute top-3 left-1/2 -translate-x-1/2 px-3.5 py-1.5 rounded-xl bg-rose-950/95 border border-rose-500/40 text-rose-100 text-[11px] font-semibold shadow-lg text-center max-w-[90%]">
@@ -856,8 +858,8 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
           </div>
         )}
 
-        {/* Dynamic Student Name + Student ID Watermark */}
-        {renderDynamicWatermark()}
+        {/* Dynamic Brand Watermark (shown once stream curtain lifts) */}
+        {renderDynamicWatermark(!showCurtain)}
 
         {/* Custom LearnBiz Control Bar */}
         {renderCustomControlBar(false)}
@@ -963,7 +965,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         />
 
         {(!hasStarted || !isPlaying) && renderOpaqueCinemaCurtain()}
-        {renderDynamicWatermark()}
+        {renderDynamicWatermark(hasStarted && isPlaying)}
         {renderCustomControlBar(true)}
       </div>
     );
