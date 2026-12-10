@@ -469,26 +469,17 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     }
   };
 
-  const watermarkName = (studentName || '').trim() || 'LearnBiz Student';
-  const watermarkId = (studentId || '').trim() || 'LB-PROTECTED';
   const wmPos = WATERMARK_POSITIONS[wmIndex];
 
   const renderDynamicWatermark = () => (
     <div className="pointer-events-none select-none absolute inset-0 z-20 overflow-hidden">
-      {/* Moving Student Name + Student ID Watermark */}
+      {/* Moving LearnBiz Academy Brand Watermark */}
       <div
         className="absolute transition-all duration-1000 ease-in-out px-3 py-1 rounded-lg bg-black/45 border border-white/15 backdrop-blur-[2px] text-white/80 text-[11px] sm:text-xs font-semibold tracking-wide shadow-sm flex items-center gap-2 whitespace-nowrap"
         style={{ top: wmPos.top, left: wmPos.left }}
       >
         <span className="w-1.5 h-1.5 rounded-full bg-[var(--red)] shrink-0" />
-        <span>{watermarkName}</span>
-        <span className="opacity-50">·</span>
-        <span className="font-mono-num text-[10px] sm:text-[11px] opacity-90">{watermarkId}</span>
-      </div>
-
-      {/* Subtle Secondary Diagonal / Corner Guard Stamp */}
-      <div className="absolute top-3 right-3 px-2 py-0.5 rounded bg-black/35 text-white/55 text-[10px] font-mono-num tracking-wider">
-        {watermarkId}
+        <span>LearnBiz Academy</span>
       </div>
     </div>
   );
@@ -721,7 +712,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
             <span>
               {isPlaying && hasStarted
                 ? 'নিরাপদ ভিডিও স্ট্রিম চালু হচ্ছে...'
-                : `LearnBiz Protected Stream · ${watermarkId}`}
+                : 'LearnBiz Academy · Protected Stream'}
             </span>
           </div>
         </div>
