@@ -5,9 +5,9 @@ import {
   ArrowRight,
   Award,
   BookOpen,
+  Check,
   CheckCircle2,
   ChevronDown,
-  Circle,
   Clock,
   Download,
   ExternalLink,
@@ -22,6 +22,7 @@ import {
   MessageSquare,
   Moon,
   Phone,
+  Play,
   PlayCircle,
   Receipt,
   Search,
@@ -88,6 +89,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
     site,
     formatPrice,
     toggleLessonComplete,
+    markLessonCompleted,
     submitReview,
     navigate,
     loginWithGoogle,
@@ -123,6 +125,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   const [loadingCloudKey, setLoadingCloudKey] = useState<string | null>(null);
   const [headerImgBroken, setHeaderImgBroken] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [expandedModules, setExpandedModules] = useState<Record<number, boolean>>({ 0: true });
 
   // Review composer state
   const [reviewItemId, setReviewItemId] = useState('');
@@ -255,6 +258,33 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
     if (allLessons.length > 0 && (!activeLesson || !allLessons.some((l) => l.id === activeLesson.id))) {
       const nextUnfinished = allLessons.find((l) => !activePair.enr.completedLessons.includes(l.id)) || allLessons[0];
       setActiveLesson(nextUnfinished);
+    }
+  }, [activePair, activeLesson]);
+
+  // Reset accordion expansion when switching courses: keep active module open, collapse the rest
+  useEffect(() => {
+    if (!activePair) return;
+    const targetLesson =
+      activeLesson ||
+      activePair.prod.modules.flatMap((m) => m.lessons).find((l) => !activePair.enr.completedLessons.includes(l.id)) ||
+      activePair.prod.modules[0]?.lessons[0];
+    const activeModIdx = targetLesson
+      ? activePair.prod.modules.findIndex((m) => m.lessons.some((l) => l.id === targetLesson.id))
+      : 0;
+    const initialMap: Record<number, boolean> = {};
+    activePair.prod.modules.forEach((_, idx) => {
+      initialMap[idx] = idx === (activeModIdx >= 0 ? activeModIdx : 0);
+    });
+    setExpandedModules(initialMap);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activePair?.prod.id]);
+
+  // Auto-open the module containing activeLesson when stepping via Next/Prev lesson buttons
+  useEffect(() => {
+    if (!activePair || !activeLesson) return;
+    const modIdx = activePair.prod.modules.findIndex((m) => m.lessons.some((l) => l.id === activeLesson.id));
+    if (modIdx >= 0) {
+      setExpandedModules((prev) => (prev[modIdx] ? prev : { ...prev, [modIdx]: true }));
     }
   }, [activePair, activeLesson]);
 
@@ -612,48 +642,82 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
         authorizedLessonVideo.studentName) ||
       'Student';
 
+    const allModulesOpen =
+      prod.modules.length > 0 && prod.modules.every((_, idx) => Boolean(expandedModules[idx]));
+
     return (
       <div className="space-y-5">
         {/* Classroom Header */}
-        <div className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
-          <div className="min-w-0">
-            <button
-              type="button"
-              onClick={() => {
-                setActiveCourseId(null);
-                setShowPdfReader(false);
-                navigate('/dashboard');
-              }}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--red)] hover:underline cursor-pointer mb-1.5"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>কোর্স তালিকায় ফিরে যান</span>
-            </button>
-            <h2 className="text-xl sm:text-2xl font-bold text-[var(--ink)] truncate">{prod.title}</h2>
-            <div className="text-xs text-[var(--mute)] mt-0.5">
-              মেন্টর: {prod.who} · {prod.lang || 'বাংলা'}
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3 flex-wrap">
-            {(prod.type === 'course' || prod.type === 'master') && (
-              <div className="text-left sm:text-right">
-                <div className="text-[11px] uppercase tracking-wider text-[var(--mute)]">কোর্স প্রোগ্রেস</div>
-                <div className="font-display font-bold text-lg text-[var(--red)] tabular-nums">
-                  {enr.progressPct}% ({enr.completedLessons.length}/{totalCount})
-                </div>
-              </div>
-            )}
-            {enr.progressPct >= 100 && (
+        <div className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-4 sm:p-5 space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="min-w-0 flex-1">
               <button
                 type="button"
-                onClick={() => setCertificateProd(prod)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer transition-colors"
+                onClick={() => {
+                  setActiveCourseId(null);
+                  setShowPdfReader(false);
+                  navigate('/dashboard');
+                }}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--red)] hover:underline cursor-pointer mb-2"
               >
-                <Award className="w-4 h-4" />
-                <span>সার্টিফিকেট দেখুন</span>
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>কোর্স তালিকায় ফিরে যান</span>
               </button>
-            )}
+              <h2 className="text-xl sm:text-2xl font-bold text-[var(--ink)]">{prod.title}</h2>
+              <div className="text-xs text-[var(--mute)] mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span>মেন্টর: {prod.who}</span>
+                <span>·</span>
+                <span>{prod.lang || 'বাংলা'}</span>
+                {(prod.type === 'course' || prod.type === 'master') && totalCount > 0 && (
+                  <>
+                    <span>·</span>
+                    <span className="tabular-nums">
+                      {prod.modules.length} মডিউল · {totalCount} লেসন
+                    </span>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3 flex-wrap shrink-0">
+              {(prod.type === 'course' || prod.type === 'master') && (
+                <div className="px-3.5 py-2 rounded-xl bg-[var(--bg)] border border-[var(--line)] min-w-[165px]">
+                  <div className="flex items-center justify-between gap-3 text-[11px] font-semibold text-[var(--mute)]">
+                    <span>কোর্স প্রোগ্রেস</span>
+                    <span className="text-[var(--ink)] tabular-nums">
+                      {enr.completedLessons.length}/{totalCount}
+                    </span>
+                  </div>
+                  <div className="mt-1 flex items-center gap-2.5">
+                    <div className="flex-1 h-2 rounded-full bg-[var(--card)] border border-[var(--line)] overflow-hidden">
+                      <div
+                        className={`h-full transition-all duration-300 ${
+                          enr.progressPct >= 100 ? 'bg-emerald-500' : 'bg-[var(--red)]'
+                        }`}
+                        style={{ width: `${enr.progressPct}%` }}
+                      />
+                    </div>
+                    <span
+                      className={`font-display font-bold text-sm tabular-nums ${
+                        enr.progressPct >= 100 ? 'text-emerald-600' : 'text-[var(--red)]'
+                      }`}
+                    >
+                      {enr.progressPct}%
+                    </span>
+                  </div>
+                </div>
+              )}
+              {enr.progressPct >= 100 && (
+                <button
+                  type="button"
+                  onClick={() => setCertificateProd(prod)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap"
+                >
+                  <Award className="w-4 h-4" />
+                  <span>সার্টিফিকেট দেখুন</span>
+                </button>
+              )}
+            </div>
           </div>
         </div>
 
@@ -679,13 +743,18 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                   studentId={studentCode}
                   onRequireLogin={() => setAuthPromptOpen(true)}
                   onRequirePurchase={() => navigate(`/checkout/${prod.id}`)}
+                  onVideoCompleted={() => {
+                    if (activeLesson && !enr.completedLessons.includes(activeLesson.id)) {
+                      markLessonCompleted(enr, activeLesson.id, totalCount);
+                    }
+                  }}
                 />
 
                 {activeLesson && (
                   <div className="p-5 space-y-4 border-t border-[var(--line)]">
                     <div className="flex items-start justify-between flex-wrap gap-3">
                       <div className="min-w-0">
-                        <div className="text-xs font-semibold text-[var(--red)]">
+                        <div className="text-xs font-semibold text-[var(--red)] tabular-nums">
                           লেসন {currentIdx + 1} / {totalCount}
                         </div>
                         <h3 className="font-bold text-lg text-[var(--ink)] mt-0.5">{activeLesson.title}</h3>
@@ -724,7 +793,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                         <button
                           type="button"
                           onClick={() => toggleLessonComplete(enr, activeLesson.id, totalCount)}
-                          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
+                          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                             isCompleted
                               ? 'bg-emerald-600 text-white hover:bg-emerald-700'
                               : 'bg-[var(--red)] text-white hover:bg-[var(--red-d)]'
@@ -878,49 +947,173 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
             )}
           </div>
 
-          {/* Curriculum Playlist Sidebar */}
+          {/* Curriculum Accordion Playlist Sidebar */}
           {prod.modules.length > 0 && (
-            <div className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-4 sm:p-5 space-y-4 max-h-[640px] overflow-y-auto xl:sticky xl:top-20">
-              <div className="flex items-center justify-between border-b border-[var(--line)] pb-3">
-                <h4 className="font-bold text-base text-[var(--ink)]">কোর্স লেসন তালিকা</h4>
-                <span className="text-xs text-[var(--mute)] tabular-nums">
-                  {enr.completedLessons.length}/{totalCount} সম্পন্ন
-                </span>
+            <div className="bg-[var(--card)] border border-[var(--line)] rounded-2xl overflow-hidden flex flex-col max-h-[680px] xl:sticky xl:top-20">
+              <div className="px-4 sm:px-5 py-4 border-b border-[var(--line)] bg-[var(--card)] space-y-2.5 shrink-0">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h4 className="font-bold text-base text-[var(--ink)]">কোর্স কারিকুলাম</h4>
+                    <div className="text-xs text-[var(--mute)] tabular-nums mt-0.5">
+                      {prod.modules.length} মডিউল · {enr.completedLessons.length}/{totalCount} লেসন সম্পন্ন
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const nextState: Record<number, boolean> = {};
+                      prod.modules.forEach((_, idx) => {
+                        nextState[idx] = !allModulesOpen;
+                      });
+                      setExpandedModules(nextState);
+                    }}
+                    className="px-2.5 py-1.5 rounded-lg border border-[var(--line)] hover:border-[var(--red)] bg-[var(--bg)] text-[11px] font-semibold text-[var(--ink)] cursor-pointer transition-colors whitespace-nowrap shrink-0"
+                  >
+                    {allModulesOpen ? 'সব ছোট করুন' : 'সব খুলুন'}
+                  </button>
+                </div>
+                <div className="w-full h-1.5 rounded-full bg-[var(--bg)] overflow-hidden">
+                  <div
+                    className={`h-full transition-all duration-300 ${
+                      enr.progressPct >= 100 ? 'bg-emerald-500' : 'bg-[var(--red)]'
+                    }`}
+                    style={{ width: `${enr.progressPct}%` }}
+                  />
+                </div>
               </div>
 
-              {prod.modules.map((mod, mIdx) => (
-                <div key={mIdx} className="space-y-1.5">
-                  <div className="text-xs font-bold uppercase tracking-wider text-[var(--mute)] px-1 pt-1">
-                    {mod.title}
-                  </div>
-                  {mod.lessons.map((lesson) => {
-                    const done = enr.completedLessons.includes(lesson.id);
-                    const current = activeLesson?.id === lesson.id;
-                    return (
+              <div className="p-3 sm:p-4 space-y-2.5 overflow-y-auto">
+                {prod.modules.map((mod, mIdx) => {
+                  const isModOpen = Boolean(expandedModules[mIdx]);
+                  const modDoneCount = mod.lessons.filter((l) => enr.completedLessons.includes(l.id)).length;
+                  const modTotalCount = mod.lessons.length;
+                  const modMinutes = mod.lessons.reduce((sum, l) => sum + (Number(l.duration) || 0), 0);
+                  const modAllDone = modTotalCount > 0 && modDoneCount === modTotalCount;
+                  const hasActiveLesson = Boolean(activeLesson && mod.lessons.some((l) => l.id === activeLesson.id));
+
+                  return (
+                    <div
+                      key={mIdx}
+                      className={`rounded-xl border transition-colors overflow-hidden ${
+                        hasActiveLesson
+                          ? 'border-[var(--red)]/35 bg-[var(--card)]'
+                          : 'border-[var(--line)] bg-[var(--card)]'
+                      }`}
+                    >
+                      {/* Collapsible Module Header */}
                       <button
-                        key={lesson.id}
                         type="button"
-                        onClick={() => setActiveLesson(lesson)}
-                        className={`w-full text-left px-3 py-2.5 rounded-xl flex items-center justify-between gap-2 text-sm transition-colors cursor-pointer ${
-                          current
-                            ? 'bg-[var(--soft)] text-[var(--red)] font-semibold'
-                            : 'hover:bg-[var(--bg)] text-[var(--ink)]'
+                        onClick={() =>
+                          setExpandedModules((prev) => ({ ...prev, [mIdx]: !prev[mIdx] }))
+                        }
+                        aria-expanded={isModOpen}
+                        className={`w-full px-3.5 py-3 flex items-center justify-between gap-2.5 text-left transition-colors cursor-pointer ${
+                          hasActiveLesson ? 'bg-[var(--soft)]/60' : 'bg-[var(--bg)]/70 hover:bg-[var(--bg)]'
                         }`}
                       >
-                        <span className="flex items-center gap-2.5 min-w-0">
-                          {done ? (
-                            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                          ) : (
-                            <Circle className="w-4 h-4 text-[var(--mute)] shrink-0" />
-                          )}
-                          <span className="truncate">{lesson.title}</span>
-                        </span>
-                        <span className="text-xs text-[var(--mute)] tabular-nums shrink-0">{lesson.duration}m</span>
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span
+                            className={`w-7 h-7 rounded-lg text-xs font-bold grid place-items-center shrink-0 tabular-nums transition-colors ${
+                              modAllDone
+                                ? 'bg-emerald-500 text-white'
+                                : hasActiveLesson
+                                  ? 'bg-[var(--red)] text-white'
+                                  : 'bg-[var(--card)] border border-[var(--line)] text-[var(--ink)]'
+                            }`}
+                          >
+                            {modAllDone ? (
+                              <Check className="w-4 h-4 stroke-[2.75]" />
+                            ) : (
+                              String(mIdx + 1).padStart(2, '0')
+                            )}
+                          </span>
+
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 text-[11px] font-semibold">
+                              <span className="uppercase tracking-wider text-[var(--red)]">
+                                মডিউল {mIdx + 1}
+                              </span>
+                              <span className="text-[var(--mute)] tabular-nums">
+                                · {modDoneCount}/{modTotalCount} সম্পন্ন
+                                {modMinutes > 0 ? ` · ${modMinutes}m` : ''}
+                              </span>
+                            </div>
+                            <div className="text-[13.5px] font-bold text-[var(--ink)] leading-snug line-clamp-2 mt-0.5">
+                              {mod.title}
+                            </div>
+                          </div>
+                        </div>
+
+                        <ChevronDown
+                          className={`w-4 h-4 text-[var(--mute)] shrink-0 transition-transform duration-200 ${
+                            isModOpen ? 'rotate-180 text-[var(--red)]' : ''
+                          }`}
+                        />
                       </button>
-                    );
-                  })}
-                </div>
-              ))}
+
+                      {/* Indented Lessons inside Module */}
+                      {isModOpen && (
+                        <div className="p-1.5 space-y-1 border-t border-[var(--line)] bg-[var(--card)]">
+                          {mod.lessons.map((lesson, lIdx) => {
+                            const done = enr.completedLessons.includes(lesson.id);
+                            const current = activeLesson?.id === lesson.id;
+
+                            return (
+                              <button
+                                key={lesson.id}
+                                type="button"
+                                onClick={() => setActiveLesson(lesson)}
+                                className={`w-full text-left px-3 py-2.5 rounded-lg flex items-center justify-between gap-2.5 text-[13px] transition-colors cursor-pointer group/lesson ${
+                                  current
+                                    ? 'bg-[var(--soft)] text-[var(--red)] font-semibold'
+                                    : done
+                                      ? 'hover:bg-emerald-50/70 dark:hover:bg-emerald-950/20 text-[var(--ink)]'
+                                      : 'hover:bg-[var(--bg)] text-[var(--ink)]'
+                                }`}
+                              >
+                                <span className="flex items-center gap-2.5 min-w-0">
+                                  {/* Filled emerald circle when video watched/completed, Play ring when active, empty circle when pending */}
+                                  {done ? (
+                                    <span
+                                      title="লেসন সম্পন্ন হয়েছে"
+                                      className="w-5 h-5 rounded-full bg-emerald-500 text-white grid place-items-center shrink-0 shadow-xs"
+                                    >
+                                      <Check className="w-3 h-3 stroke-[3]" />
+                                    </span>
+                                  ) : current ? (
+                                    <span
+                                      title="এখন চলছে"
+                                      className="w-5 h-5 rounded-full bg-[var(--red)] text-white grid place-items-center shrink-0"
+                                    >
+                                      <Play className="w-2.5 h-2.5 fill-white ml-0.5" />
+                                    </span>
+                                  ) : (
+                                    <span className="w-5 h-5 rounded-full border-2 border-slate-300 dark:border-neutral-600 group-hover/lesson:border-[var(--red)]/60 bg-[var(--bg)] shrink-0 transition-colors" />
+                                  )}
+
+                                  <span className="min-w-0 flex items-baseline gap-1.5">
+                                    <span className="text-[11px] font-semibold text-[var(--mute)] tabular-nums shrink-0">
+                                      {lIdx + 1}.
+                                    </span>
+                                    <span className="truncate">{lesson.title}</span>
+                                  </span>
+                                </span>
+
+                                <span className="flex items-center gap-1.5 text-xs text-[var(--mute)] tabular-nums shrink-0">
+                                  {lesson.resourceUrl && (
+                                    <FileText className="w-3 h-3 text-[var(--red)]/75" />
+                                  )}
+                                  <span>{lesson.duration}m</span>
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           )}
         </div>
@@ -931,7 +1124,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   const renderSidebarInner = (isDrawer = false) => (
     <>
       {/* Brand Row */}
-      <div className="flex items-center justify-between gap-2 pb-4 border-b border-white/10 shrink-0">
+      <div className="flex items-center justify-between gap-2 pb-4 border-b border-[var(--line)] shrink-0">
         <a
           href="/"
           onClick={(e) => {
@@ -939,9 +1132,9 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
             setMobileMenuOpen(false);
             navigate('/');
           }}
-          className="flex items-center gap-2.5 text-white font-display font-bold text-lg px-1"
+          className="flex items-center gap-2.5 text-[var(--ink)] font-display font-bold text-lg px-1"
         >
-          <span className="w-8 h-8 rounded-lg overflow-hidden bg-[#ff3b00] ring-1 ring-white/15 shadow-[0_6px_14px_-4px_rgba(255,59,0,0.45)] shrink-0">
+          <span className="w-8 h-8 rounded-lg overflow-hidden bg-[var(--red)] ring-1 ring-black/5 dark:ring-white/15 shadow-sm shrink-0">
             <img
               src={site.logo || BRAND_LOGO_IMG}
               alt={brandBase}
@@ -957,18 +1150,18 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
             type="button"
             onClick={() => setMobileMenuOpen(false)}
             aria-label="Close menu"
-            className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/15 text-white grid place-items-center cursor-pointer"
+            className="w-8 h-8 rounded-lg bg-[var(--bg)] hover:bg-[var(--soft)] border border-[var(--line)] text-[var(--ink)] grid place-items-center cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         )}
       </div>
 
-      {/* Navigation Groups (Vertical PC-Style Menu for both Desktop & Mobile Drawer) */}
+      {/* Navigation Groups */}
       <div className="flex flex-col gap-1 flex-1 overflow-y-auto pr-0.5">
         {navGroups.map((g) => (
           <React.Fragment key={g.group}>
-            <div className="text-[11px] uppercase tracking-wider text-neutral-500 px-3 pt-3 pb-1">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--mute)] px-3 pt-3.5 pb-1">
               {g.group}
             </div>
             {g.items.map((item) => {
@@ -984,16 +1177,22 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                     }
                     setMobileMenuOpen(false);
                   }}
-                  className={`min-h-[42px] flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
+                  className={`min-h-[42px] flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm whitespace-nowrap transition-colors cursor-pointer shrink-0 border ${
                     active
-                      ? 'bg-gradient-to-r from-[var(--red)] to-[#ff5c1a] text-white'
-                      : 'text-[#b8b3af] hover:bg-[#1b1b21] hover:text-white'
+                      ? 'bg-[var(--soft)] text-[var(--red)] border-[var(--red)]/25 font-semibold'
+                      : 'border-transparent text-[var(--mute)] font-medium hover:bg-[var(--bg)] hover:text-[var(--ink)]'
                   }`}
                 >
-                  {item.icon}
+                  <span className={active ? 'text-[var(--red)]' : ''}>{item.icon}</span>
                   <span>{item.label}</span>
                   {item.badge ? (
-                    <span className="ml-auto px-2 py-0.5 rounded-full bg-white text-[#101014] text-[11px] font-bold tabular-nums">
+                    <span
+                      className={`ml-auto px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums ${
+                        active
+                          ? 'bg-[var(--red)] text-white'
+                          : 'bg-[var(--bg)] border border-[var(--line)] text-[var(--ink)]'
+                      }`}
+                    >
                       {item.badge}
                     </span>
                   ) : null}
@@ -1005,7 +1204,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
       </div>
 
       {/* Sidebar Footer Actions */}
-      <div className="flex flex-col gap-1.5 pt-3 border-t border-white/10 shrink-0">
+      <div className="flex flex-col gap-1.5 pt-3 border-t border-[var(--line)] shrink-0">
         {isAdmin && (
           <button
             type="button"
@@ -1013,7 +1212,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
               setMobileMenuOpen(false);
               navigate('/admin');
             }}
-            className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium text-[#f5b09a] bg-white/5 hover:bg-white/10 transition-colors cursor-pointer"
+            className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-semibold text-[var(--ink)] bg-[var(--soft)]/80 hover:bg-[var(--soft)] border border-[var(--red)]/20 transition-colors cursor-pointer"
           >
             <ShieldCheck className="w-4 h-4 text-[var(--red)]" />
             <span>Admin Panel</span>
@@ -1025,7 +1224,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
             setMobileMenuOpen(false);
             navigate('/');
           }}
-          className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium text-[#b8b3af] hover:bg-[#1b1b21] hover:text-white transition-colors cursor-pointer"
+          className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium text-[var(--mute)] hover:bg-[var(--bg)] hover:text-[var(--ink)] transition-colors cursor-pointer"
         >
           <ExternalLink className="w-4 h-4" />
           <span>ওয়েবসাইটে ফিরুন</span>
@@ -1036,7 +1235,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
             setMobileMenuOpen(false);
             logout();
           }}
-          className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium text-[#b8b3af] hover:bg-[#1b1b21] hover:text-white transition-colors cursor-pointer"
+          className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium text-[var(--mute)] hover:bg-[var(--bg)] hover:text-[var(--red)] transition-colors cursor-pointer"
         >
           <LogOut className="w-4 h-4" />
           <span>Logout</span>
@@ -1047,14 +1246,14 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
 
   return (
     <div className="min-h-screen grid grid-cols-1 lg:grid-cols-[260px_1fr] bg-[#f6f7f9] dark:bg-[var(--bg)] text-[var(--ink)]">
-      {/* Mobile Top Menu Bar (PC Sidebar Menu Trigger on Phone) */}
-      <div className="lg:hidden sticky top-0 z-30 bg-[#101014] text-white border-b border-white/10 px-4 h-14 flex items-center justify-between gap-3">
+      {/* Mobile Top Menu Bar (Theme-matched) */}
+      <div className="lg:hidden sticky top-0 z-30 bg-[var(--card)]/95 backdrop-blur-md text-[var(--ink)] border-b border-[var(--line)] px-4 h-14 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
             onClick={() => setMobileMenuOpen(true)}
             aria-label="Open dashboard menu"
-            className="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/15 text-white grid place-items-center cursor-pointer shrink-0"
+            className="w-9 h-9 rounded-xl bg-[var(--bg)] hover:bg-[var(--soft)] border border-[var(--line)] text-[var(--ink)] grid place-items-center cursor-pointer shrink-0"
           >
             <Menu className="w-5 h-5" />
           </button>
@@ -1065,9 +1264,9 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
               e.preventDefault();
               navigate('/');
             }}
-            className="flex items-center gap-2 font-display font-bold text-base truncate"
+            className="flex items-center gap-2 font-display font-bold text-base truncate text-[var(--ink)]"
           >
-            <span className="w-7 h-7 rounded-lg overflow-hidden bg-[#ff3b00] ring-1 ring-white/15 shrink-0">
+            <span className="w-7 h-7 rounded-lg overflow-hidden bg-[var(--red)] ring-1 ring-black/5 dark:ring-white/15 shrink-0">
               <img
                 src={site.logo || BRAND_LOGO_IMG}
                 alt={brandBase}
@@ -1084,7 +1283,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
             <button
               type="button"
               onClick={() => navigate('/admin')}
-              className="px-2.5 py-1.5 rounded-lg bg-white/10 text-[#f5b09a] text-xs font-semibold cursor-pointer"
+              className="px-2.5 py-1.5 rounded-lg bg-[var(--soft)] text-[var(--red)] border border-[var(--red)]/20 text-xs font-semibold cursor-pointer"
             >
               Admin
             </button>
@@ -1096,7 +1295,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
               setTab('profile');
             }}
             aria-label="Profile"
-            className="w-8 h-8 rounded-full overflow-hidden border border-white/20 shrink-0 cursor-pointer"
+            className="w-8 h-8 rounded-full overflow-hidden border border-[var(--line)] shrink-0 cursor-pointer"
           >
             {headerPhotoUrl && !headerImgBroken ? (
               <img
@@ -1115,7 +1314,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
         </div>
       </div>
 
-      {/* Mobile Slide-Over Dark Sidebar Drawer */}
+      {/* Mobile Slide-Over Theme Sidebar Drawer */}
       <AnimatePresence>
         {mobileMenuOpen && (
           <>
@@ -1125,14 +1324,14 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
               exit={{ opacity: 0 }}
               transition={{ duration: 0.2 }}
               onClick={() => setMobileMenuOpen(false)}
-              className="fixed inset-0 z-40 bg-black/60 backdrop-blur-xs lg:hidden"
+              className="fixed inset-0 z-40 bg-black/50 backdrop-blur-xs lg:hidden"
             />
             <motion.aside
               initial={{ x: '-100%' }}
               animate={{ x: 0 }}
               exit={{ x: '-100%' }}
               transition={{ duration: 0.25, ease: PREMIUM_EASE }}
-              className="fixed inset-y-0 left-0 z-50 w-[275px] max-w-[85vw] bg-[#101014] text-[#c9c5c1] p-4 flex flex-col gap-3 shadow-2xl lg:hidden"
+              className="fixed inset-y-0 left-0 z-50 w-[275px] max-w-[85vw] bg-[var(--card)] text-[var(--ink)] border-r border-[var(--line)] p-4 flex flex-col gap-3 shadow-2xl lg:hidden"
             >
               {renderSidebarInner(true)}
             </motion.aside>
@@ -1141,7 +1340,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
       </AnimatePresence>
 
       {/* Desktop Left SaaS Sidebar */}
-      <aside className="hidden lg:flex lg:flex-col bg-[#101014] text-[#c9c5c1] p-4 lg:sticky lg:top-0 lg:h-screen overflow-y-auto gap-3">
+      <aside className="hidden lg:flex lg:flex-col bg-[var(--card)] text-[var(--ink)] border-r border-[var(--line)] p-4 lg:sticky lg:top-0 lg:h-screen overflow-y-auto gap-3">
         {renderSidebarInner(false)}
       </aside>
 
@@ -1246,36 +1445,50 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                   label: 'এনরোল করা প্রোগ্রাম',
                   val: myEnrollments.length,
                   sub: `${videoCoursePairs.length} কোর্স · ${digitalResourcePairs.length} রিসোর্স`,
+                  icon: <BookOpen className="w-4 h-4 text-[var(--red)]" />,
                 },
                 {
                   label: 'সম্পন্ন লেসন',
                   val: `${totalCompletedLessons}/${totalCourseLessons || 0}`,
                   sub: 'সব কোর্স মিলিয়ে',
+                  icon: <CheckCircle2 className="w-4 h-4 text-emerald-600" />,
                 },
                 {
                   label: 'গড় কমপ্লিশন',
                   val: `${avgProgress}%`,
                   sub: videoCoursePairs.length ? `${videoCoursePairs.length}টি অ্যাক্টিভ কোর্স` : 'কোনো কোর্স নেই',
+                  icon: <PlayCircle className="w-4 h-4 text-[var(--red)]" />,
                 },
                 {
                   label: 'অর্জিত সার্টিফিকেট',
                   val: completedCourses.length,
                   sub: pendingCount > 0 ? `${pendingCount}টি অর্ডার যাচাইাধীন` : `${myOrders.filter((o) => o.status === 'paid').length}টি পেইড অর্ডার`,
+                  icon: <Award className="w-4 h-4 text-amber-500" />,
                 },
               ].map((k) => (
-                <div key={k.label} className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-4 sm:p-5">
-                  <div className="text-xs text-[var(--mute)]">{k.label}</div>
-                  <div className="font-display font-bold text-2xl sm:text-3xl text-[var(--ink)] mt-1 tabular-nums">
-                    {k.val}
+                <div
+                  key={k.label}
+                  className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-medium text-[var(--mute)]">{k.label}</span>
+                    <span className="w-8 h-8 rounded-lg bg-[var(--bg)] border border-[var(--line)] grid place-items-center shrink-0">
+                      {k.icon}
+                    </span>
                   </div>
-                  <div className="text-xs text-[var(--mute)] mt-1">{k.sub}</div>
+                  <div>
+                    <div className="font-display font-bold text-2xl sm:text-3xl text-[var(--ink)] tabular-nums">
+                      {k.val}
+                    </div>
+                    <div className="text-xs text-[var(--mute)] mt-1">{k.sub}</div>
+                  </div>
                 </div>
               ))}
             </div>
 
             {/* Continue Learning Banner OR Empty Onboarding */}
             {continuePair ? (
-              <div className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-5 sm:p-6 grid grid-cols-1 md:grid-cols-[240px_1fr] gap-5 items-center">
+              <div className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-5 sm:p-6 grid grid-cols-1 md:grid-cols-[260px_1fr] gap-5 items-center">
                 <div className="aspect-video rounded-xl overflow-hidden bg-neutral-900 border border-[var(--line)]">
                   <img
                     src={continuePair.prod.img}
@@ -1287,16 +1500,20 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                 <div className="space-y-3 min-w-0">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <span className="text-xs font-bold uppercase tracking-wider text-[var(--red)]">
-                      {continuePair.enr.progressPct >= 100 ? 'কোর্স সম্পন্ন' : 'শেখা চালিয়ে যান'}
+                      {continuePair.enr.progressPct >= 100 ? 'কোর্স সম্পন্ন হয়েছে' : 'শেখা চালিয়ে যান'}
                     </span>
                     <span className="text-xs font-semibold text-[var(--mute)] tabular-nums">
-                      {continuePair.enr.progressPct}% সম্পন্ন
+                      {continuePair.enr.completedLessons.length}/
+                      {continuePair.prod.modules.reduce((acc, m) => acc + m.lessons.length, 0)} লেসন ·{' '}
+                      {continuePair.enr.progressPct}%
                     </span>
                   </div>
                   <h2 className="text-xl font-bold text-[var(--ink)] truncate">{continuePair.prod.title}</h2>
                   <div className="w-full h-2 rounded-full bg-[var(--bg)] border border-[var(--line)] overflow-hidden">
                     <div
-                      className="h-full bg-[var(--red)] transition-all"
+                      className={`h-full transition-all duration-300 ${
+                        continuePair.enr.progressPct >= 100 ? 'bg-emerald-500' : 'bg-[var(--red)]'
+                      }`}
                       style={{ width: `${continuePair.enr.progressPct}%` }}
                     />
                   </div>
@@ -1536,12 +1753,13 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                   {filteredCoursePairs.map(({ enr, prod }) => {
                     const isCourse = prod.type === 'course' || prod.type === 'master';
                     const totalLessons = prod.modules.reduce((acc, m) => acc + m.lessons.length, 0);
+                    const isDoneCourse = isCourse && enr.progressPct >= 100;
                     return (
                       <div
                         key={enr.id}
-                        className="bg-[var(--card)] border border-[var(--line)] rounded-2xl overflow-hidden flex flex-col"
+                        className="bg-[var(--card)] border border-[var(--line)] hover:border-[var(--red)]/40 rounded-2xl overflow-hidden flex flex-col transition-colors"
                       >
-                        <div className="aspect-video bg-neutral-900 overflow-hidden">
+                        <div className="aspect-video bg-neutral-900 overflow-hidden relative">
                           <img
                             src={prod.img}
                             alt={prod.title}
@@ -1550,14 +1768,35 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                           />
                         </div>
                         <div className="p-5 flex-1 flex flex-col gap-3">
-                          <div className="text-xs font-semibold text-emerald-600 tabular-nums">
-                            Active Access · {isCourse ? `${enr.progressPct}% সম্পন্ন (${enr.completedLessons.length}/${totalLessons})` : 'ডাউনলোড প্রস্তুত'}
+                          <div className="flex items-center justify-between gap-2 text-xs font-semibold tabular-nums">
+                            <span className={isDoneCourse ? 'text-emerald-600' : 'text-[var(--red)]'}>
+                              {isCourse
+                                ? isDoneCourse
+                                  ? 'কোর্স সম্পন্ন'
+                                  : 'চলমান কোর্স'
+                                : 'ডিজিটাল রিসোর্স'}
+                            </span>
+                            <span className="text-[var(--mute)]">
+                              {isCourse
+                                ? `${prod.modules.length} মডিউল · ${enr.completedLessons.length}/${totalLessons} লেসন`
+                                : 'ডাউনলোড প্রস্তুত'}
+                            </span>
                           </div>
-                          <h3 className="font-bold text-lg text-[var(--ink)]">{prod.title}</h3>
+                          <h3 className="font-bold text-lg text-[var(--ink)] leading-snug">{prod.title}</h3>
 
                           {isCourse && (
-                            <div className="w-full h-2 bg-[var(--bg)] rounded-full overflow-hidden border border-[var(--line)]">
-                              <div className="h-full bg-[var(--red)] transition-all" style={{ width: `${enr.progressPct}%` }} />
+                            <div className="space-y-1.5">
+                              <div className="w-full h-2 bg-[var(--bg)] rounded-full overflow-hidden border border-[var(--line)]">
+                                <div
+                                  className={`h-full transition-all duration-300 ${
+                                    isDoneCourse ? 'bg-emerald-500' : 'bg-[var(--red)]'
+                                  }`}
+                                  style={{ width: `${enr.progressPct}%` }}
+                                />
+                              </div>
+                              <div className="text-[11px] font-semibold text-[var(--mute)] text-right tabular-nums">
+                                {enr.progressPct}% সম্পন্ন
+                              </div>
                             </div>
                           )}
 
@@ -1568,7 +1807,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                                 setActiveCourseId(prod.id);
                                 if (!isCourse) setShowPdfReader(true);
                               }}
-                              className="flex-1 py-2.5 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white text-sm font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                              className="flex-1 py-2.5 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white text-sm font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                             >
                               {isCourse ? <PlayCircle className="w-4 h-4" /> : <Download className="w-4 h-4" />}
                               <span>{isCourse ? 'ক্লাস শুরু করুন' : 'পড়ুন ও ডাউনলোড'}</span>
@@ -1576,7 +1815,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                             <button
                               type="button"
                               onClick={() => navigate(prod.type === 'ebook' ? `/ebook/${prod.id}` : `/course/${prod.id}`)}
-                              className="px-3.5 py-2.5 rounded-xl border border-[var(--line)] hover:border-[var(--red)] text-sm font-medium text-[var(--ink)] cursor-pointer"
+                              className="px-3.5 py-2.5 rounded-xl border border-[var(--line)] hover:border-[var(--red)] text-sm font-medium text-[var(--ink)] cursor-pointer transition-colors"
                             >
                               বিবরণ
                             </button>

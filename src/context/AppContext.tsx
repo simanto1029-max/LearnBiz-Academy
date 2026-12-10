@@ -114,6 +114,7 @@ interface AppContextValue {
   getUserEnrollment: (itemId: string) => Enrollment | undefined;
   getUserPendingOrder: (itemId: string) => Order | undefined;
   toggleLessonComplete: (enrollment: Enrollment, lessonId: string, totalLessons: number) => Promise<void>;
+  markLessonCompleted: (enrollment: Enrollment, lessonId: string, totalLessons: number) => Promise<void>;
   submitReview: (itemId: string, rating: number, text: string) => Promise<void>;
   validateCoupon: (code: string, itemId: string) => Promise<{ valid: boolean; coupon?: Coupon; message: string }>;
   completeOnlineEnrollment: (params: {
@@ -1394,6 +1395,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [showToast]
   );
 
+  const markLessonCompleted = useCallback(
+    async (enrollment: Enrollment, lessonId: string, totalLessons: number) => {
+      if (enrollment.completedLessons.includes(lessonId)) return;
+      const nextLessons = [...enrollment.completedLessons, lessonId];
+      const progressPct = totalLessons > 0 ? Math.min(100, Math.round((nextLessons.length / totalLessons) * 100)) : 100;
+
+      try {
+        await updateDoc(doc(db, 'enrollments', enrollment.id), {
+          completedLessons: nextLessons,
+          progressPct,
+          updatedAt: serverTimestamp(),
+        });
+        showToast('ভিডিও দেখা শেষ হয়েছে! লেসন সম্পন্ন হিসেবে চিহ্নিত হয়েছে।');
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, `enrollments/${enrollment.id}`);
+      }
+    },
+    [showToast]
+  );
+
   const submitReview = useCallback(
     async (itemId: string, rating: number, text: string) => {
       if (!user) {
@@ -2329,6 +2350,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     getUserEnrollment,
     getUserPendingOrder,
     toggleLessonComplete,
+    markLessonCompleted,
     submitReview,
     validateCoupon,
     completeOnlineEnrollment,

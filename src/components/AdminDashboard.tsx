@@ -402,7 +402,7 @@ export const AdminDashboard: React.FC = () => {
 
   const renderAdminSidebarInner = (isDrawer = false) => (
     <>
-      <div className="flex items-center justify-between gap-2 pb-4 border-b border-white/10 shrink-0">
+      <div className="flex items-center justify-between gap-2 pb-4 border-b border-[var(--line)] shrink-0">
         <a
           href="/"
           onClick={(e) => {
@@ -410,9 +410,9 @@ export const AdminDashboard: React.FC = () => {
             setMobileMenuOpen(false);
             navigate('/');
           }}
-          className="flex items-center gap-2.5 text-white font-display font-bold text-lg px-1"
+          className="flex items-center gap-2.5 text-[var(--ink)] font-display font-bold text-lg px-1"
         >
-          <span className="w-8 h-8 rounded-lg overflow-hidden bg-[#ff3b00] ring-1 ring-white/15 shadow-[0_6px_14px_-4px_rgba(255,59,0,0.45)] shrink-0">
+          <span className="w-8 h-8 rounded-lg overflow-hidden bg-[var(--red)] ring-1 ring-black/5 dark:ring-white/15 shadow-sm shrink-0">
             <img
               src={site.logo || BRAND_LOGO_IMG}
               alt={site.sn}
@@ -428,7 +428,7 @@ export const AdminDashboard: React.FC = () => {
             type="button"
             onClick={() => setMobileMenuOpen(false)}
             aria-label="Close admin menu"
-            className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/15 text-white grid place-items-center cursor-pointer"
+            className="w-8 h-8 rounded-lg bg-[var(--bg)] hover:bg-[var(--soft)] border border-[var(--line)] text-[var(--ink)] grid place-items-center cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -438,7 +438,7 @@ export const AdminDashboard: React.FC = () => {
       <div className="flex flex-col gap-1 flex-1 overflow-y-auto pr-0.5">
         {navGroups.map((g) => (
           <React.Fragment key={g.group}>
-            <div className="text-[11px] uppercase tracking-wider text-neutral-500 px-3 pt-3 pb-1">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--mute)] px-3 pt-3.5 pb-1">
               {g.group}
             </div>
             {g.items.map((item) => {
@@ -460,16 +460,22 @@ export const AdminDashboard: React.FC = () => {
                       setAiPromptsText((aiConfig.suggestedPrompts || []).join('\n'));
                     }
                   }}
-                  className={`min-h-[42px] flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
+                  className={`min-h-[42px] flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm whitespace-nowrap transition-colors cursor-pointer shrink-0 border ${
                     active
-                      ? 'bg-gradient-to-r from-[var(--red)] to-[#ff5c1a] text-white'
-                      : 'text-[#b8b3af] hover:bg-[#1b1b21] hover:text-white'
+                      ? 'bg-[var(--soft)] text-[var(--red)] border-[var(--red)]/25 font-semibold'
+                      : 'border-transparent text-[var(--mute)] font-medium hover:bg-[var(--bg)] hover:text-[var(--ink)]'
                   }`}
                 >
-                  {item.icon}
+                  <span className={active ? 'text-[var(--red)]' : ''}>{item.icon}</span>
                   <span>{item.label}</span>
                   {item.badge ? (
-                    <span className="ml-auto px-2 py-0.5 rounded-full bg-white text-[#101014] text-[11px] font-bold tabular-nums">
+                    <span
+                      className={`ml-auto px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums ${
+                        active
+                          ? 'bg-[var(--red)] text-white'
+                          : 'bg-[var(--bg)] border border-[var(--line)] text-[var(--ink)]'
+                      }`}
+                    >
                       {item.badge}
                     </span>
                   ) : null}
@@ -480,14 +486,14 @@ export const AdminDashboard: React.FC = () => {
         ))}
       </div>
 
-      <div className="flex flex-col gap-1.5 pt-3 border-t border-white/10 shrink-0">
+      <div className="flex flex-col gap-1.5 pt-3 border-t border-[var(--line)] shrink-0">
         <button
           type="button"
           onClick={() => {
             setMobileMenuOpen(false);
             navigate('/dashboard');
           }}
-          className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium text-[#b8b3af] hover:bg-[#1b1b21] hover:text-white transition-colors cursor-pointer"
+          className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-semibold text-[var(--ink)] bg-[var(--soft)]/80 hover:bg-[var(--soft)] border border-[var(--red)]/20 transition-colors cursor-pointer"
         >
           <GraduationCap className="w-4 h-4 text-[var(--red)]" />
           <span>Student Dashboard</span>
@@ -498,7 +504,7 @@ export const AdminDashboard: React.FC = () => {
             setMobileMenuOpen(false);
             navigate('/');
           }}
-          className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium text-[#b8b3af] hover:bg-[#1b1b21] hover:text-white transition-colors cursor-pointer"
+          className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium text-[var(--mute)] hover:bg-[var(--bg)] hover:text-[var(--ink)] transition-colors cursor-pointer"
         >
           <ExternalLink className="w-4 h-4" />
           <span>ওয়েবসাইটে ফিরুন</span>
@@ -509,7 +515,7 @@ export const AdminDashboard: React.FC = () => {
             setMobileMenuOpen(false);
             logout();
           }}
-          className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium text-[#b8b3af] hover:bg-[#1b1b21] hover:text-white transition-colors cursor-pointer"
+          className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium text-[var(--mute)] hover:bg-[var(--bg)] hover:text-[var(--red)] transition-colors cursor-pointer"
         >
           <LogOut className="w-4 h-4" />
           <span>Logout</span>
@@ -520,14 +526,14 @@ export const AdminDashboard: React.FC = () => {
 
   return (
     <div className="min-h-screen grid grid-cols-1 lg:grid-cols-[260px_1fr] bg-[#f6f7f9] dark:bg-[var(--bg)] text-[var(--ink)]">
-      {/* Mobile Top Menu Bar (Matches PC Sidebar Navigation on Phone) */}
-      <div className="lg:hidden sticky top-0 z-30 bg-[#101014] text-white border-b border-white/10 px-4 h-14 flex items-center justify-between gap-3">
+      {/* Mobile Top Menu Bar (Theme-matched) */}
+      <div className="lg:hidden sticky top-0 z-30 bg-[var(--card)]/95 backdrop-blur-md text-[var(--ink)] border-b border-[var(--line)] px-4 h-14 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
             onClick={() => setMobileMenuOpen(true)}
             aria-label="Open admin menu"
-            className="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/15 text-white grid place-items-center cursor-pointer shrink-0"
+            className="w-9 h-9 rounded-xl bg-[var(--bg)] hover:bg-[var(--soft)] border border-[var(--line)] text-[var(--ink)] grid place-items-center cursor-pointer shrink-0"
           >
             <Menu className="w-5 h-5" />
           </button>
@@ -538,9 +544,9 @@ export const AdminDashboard: React.FC = () => {
               e.preventDefault();
               navigate('/');
             }}
-            className="flex items-center gap-2 font-display font-bold text-base truncate"
+            className="flex items-center gap-2 font-display font-bold text-base truncate text-[var(--ink)]"
           >
-            <span className="w-7 h-7 rounded-lg overflow-hidden bg-[#ff3b00] ring-1 ring-white/15 shrink-0">
+            <span className="w-7 h-7 rounded-lg overflow-hidden bg-[var(--red)] ring-1 ring-black/5 dark:ring-white/15 shrink-0">
               <img
                 src={site.logo || BRAND_LOGO_IMG}
                 alt={site.sn}
@@ -556,7 +562,7 @@ export const AdminDashboard: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate('/dashboard')}
-            className="px-2.5 py-1.5 rounded-lg bg-white/10 text-white text-xs font-semibold cursor-pointer"
+            className="px-2.5 py-1.5 rounded-lg bg-[var(--bg)] hover:bg-[var(--soft)] border border-[var(--line)] text-[var(--ink)] text-xs font-semibold cursor-pointer"
           >
             Student
           </button>
@@ -571,7 +577,7 @@ export const AdminDashboard: React.FC = () => {
         </div>
       </div>
 
-      {/* Mobile Slide-Over Dark Sidebar Drawer */}
+      {/* Mobile Slide-Over Theme Sidebar Drawer */}
       <AnimatePresence>
         {mobileMenuOpen && (
           <>
@@ -581,14 +587,14 @@ export const AdminDashboard: React.FC = () => {
               exit={{ opacity: 0 }}
               transition={{ duration: 0.2 }}
               onClick={() => setMobileMenuOpen(false)}
-              className="fixed inset-0 z-40 bg-black/60 backdrop-blur-xs lg:hidden"
+              className="fixed inset-0 z-40 bg-black/50 backdrop-blur-xs lg:hidden"
             />
             <motion.aside
               initial={{ x: '-100%' }}
               animate={{ x: 0 }}
               exit={{ x: '-100%' }}
               transition={{ duration: 0.25, ease: PREMIUM_EASE }}
-              className="fixed inset-y-0 left-0 z-50 w-[275px] max-w-[85vw] bg-[#101014] text-[#c9c5c1] p-4 flex flex-col gap-3 shadow-2xl lg:hidden"
+              className="fixed inset-y-0 left-0 z-50 w-[275px] max-w-[85vw] bg-[var(--card)] text-[var(--ink)] border-r border-[var(--line)] p-4 flex flex-col gap-3 shadow-2xl lg:hidden"
             >
               {renderAdminSidebarInner(true)}
             </motion.aside>
@@ -597,7 +603,7 @@ export const AdminDashboard: React.FC = () => {
       </AnimatePresence>
 
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:flex-col bg-[#101014] text-[#c9c5c1] p-4 lg:sticky lg:top-0 lg:h-screen overflow-y-auto gap-3">
+      <aside className="hidden lg:flex lg:flex-col bg-[var(--card)] text-[var(--ink)] border-r border-[var(--line)] p-4 lg:sticky lg:top-0 lg:h-screen overflow-y-auto gap-3">
         {renderAdminSidebarInner(false)}
       </aside>
 

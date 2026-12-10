@@ -31,6 +31,7 @@ interface VideoPlayerProps {
   studentId?: string;
   onRequireLogin?: () => void;
   onRequirePurchase?: () => void;
+  onVideoCompleted?: () => void;
 }
 
 interface YTPlayerInstance {
@@ -160,11 +161,14 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   studentId,
   onRequireLogin,
   onRequirePurchase,
+  onVideoCompleted,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const ytMountRef = useRef<HTMLDivElement | null>(null);
   const ytPlayerRef = useRef<YTPlayerInstance | null>(null);
   const htmlVideoRef = useRef<HTMLVideoElement | null>(null);
+  const onVideoCompletedRef = useRef(onVideoCompleted);
+  const completionFiredKeyRef = useRef<string | null>(null);
 
   const [wmIndex, setWmIndex] = useState(0);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -186,6 +190,22 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     () => (accessAllowed ? parseVideoSource(videoUrl) : { kind: 'none' as const, src: '' }),
     [accessAllowed, videoUrl]
   );
+
+  const sourceKey = `${parsed.kind}:${parsed.videoId || parsed.src || title}`;
+
+  useEffect(() => {
+    onVideoCompletedRef.current = onVideoCompleted;
+  }, [onVideoCompleted]);
+
+  useEffect(() => {
+    completionFiredKeyRef.current = null;
+  }, [sourceKey]);
+
+  const fireVideoCompletedOnce = useCallback(() => {
+    if (completionFiredKeyRef.current === sourceKey) return;
+    completionFiredKeyRef.current = sourceKey;
+    onVideoCompletedRef.current?.();
+  }, [sourceKey]);
 
   // Move dynamic watermark smoothly every 6 seconds to prevent screen-crop sharing
   useEffect(() => {
@@ -365,6 +385,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
               } else if (state === 0) {
                 setIsPlaying(false);
                 setHasStarted(false);
+                fireVideoCompletedOnce();
               }
             },
             onError: (ev) => {
@@ -395,7 +416,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         ytPlayerRef.current = null;
       }
     };
-  }, [accessAllowed, parsed.kind, parsed.videoId, duration]);
+  }, [accessAllowed, parsed.kind, parsed.videoId, duration, fireVideoCompletedOnce]);
 
   // Poll YouTube player timestamp smoothly while playing
   useEffect(() => {
@@ -406,10 +427,15 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
       const cur = p.getCurrentTime?.() || 0;
       const dur = p.getDuration?.() || 0;
       setCurrentTime(cur);
-      if (dur > 0) setTotalTime(dur);
+      if (dur > 0) {
+        setTotalTime(dur);
+        if ((dur >= 10 && cur / dur >= 0.9) || (dur < 10 && cur >= dur - 0.5)) {
+          fireVideoCompletedOnce();
+        }
+      }
     }, 300);
     return () => window.clearInterval(id);
-  }, [parsed.kind, ytReady, isPlaying]);
+  }, [parsed.kind, ytReady, isPlaying, fireVideoCompletedOnce]);
 
   const togglePlayPause = useCallback(() => {
     if (parsed.kind === 'youtube') {
@@ -901,7 +927,14 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
             if (Number.isFinite(dur) && dur > 0) setTotalTime(dur);
           }}
           onTimeUpdate={(e) => {
-            setCurrentTime(e.currentTarget.currentTime || 0);
+            const cur = e.currentTarget.currentTime || 0;
+            const dur = e.currentTarget.duration || 0;
+            setCurrentTime(cur);
+            if (Number.isFinite(dur) && dur > 0) {
+              if ((dur >= 10 && cur / dur >= 0.9) || (dur < 10 && cur >= dur - 0.5)) {
+                fireVideoCompletedOnce();
+              }
+            }
           }}
           onPlay={() => {
             setIsPlaying(true);
@@ -911,6 +944,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
           onEnded={() => {
             setIsPlaying(false);
             setHasStarted(false);
+            fireVideoCompletedOnce();
           }}
           onContextMenu={(e) => e.preventDefault()}
           className="w-full h-full object-contain bg-black pointer-events-none"
