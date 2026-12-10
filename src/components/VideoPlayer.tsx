@@ -224,13 +224,13 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     return () => document.removeEventListener('fullscreenchange', onFsChange);
   }, []);
 
-  // Hold opaque curtain during YouTube's startup transition so YT overlays clear with zero top shadow needed
+  // Brief curtain while YouTube player transitions out of buffering spinner on initial start
   useEffect(() => {
     if (!isPlaying || !hasStarted) {
       setYtVisualReady(false);
       return;
     }
-    const timer = window.setTimeout(() => setYtVisualReady(true), 1800);
+    const timer = window.setTimeout(() => setYtVisualReady(true), 500);
     return () => window.clearTimeout(timer);
   }, [isPlaying, hasStarted]);
 
@@ -814,24 +814,27 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         onKeyDown={handleGuardKeyDown}
         onContextMenu={(e) => e.preventDefault()}
         onDragStart={(e) => e.preventDefault()}
-        className="aspect-video w-full bg-[#0b0b0f] relative overflow-hidden select-none group focus:outline-none"
+        className={`aspect-video w-full bg-[#0b0b0f] relative overflow-hidden select-none group focus:outline-none ${
+          isFullscreen ? 'flex items-center justify-center' : ''
+        }`}
       >
-        {/* Hidden via opacity-0 until startup overlays clear so YouTube logo/title/copy-link never flash */}
+        {/* Exact 16:9 stage clips top/bottom YouTube chrome (avatar, title, channel name, YT logo) cleanly with zero video crop or black shadow */}
         <div
-          ref={ytMountRef}
-          className={`w-full h-full pointer-events-none transition-opacity duration-300 ${
-            ytVisualReady && isPlaying && hasStarted ? 'opacity-100' : 'opacity-0'
-          }`}
-          aria-hidden="true"
-        />
-
-        {/* Bottom-Right Corner Shield covering YouTube wordmark cleanly without shadows */}
-        {isPlaying && hasStarted && ytVisualReady && (
-          <div className="pointer-events-none absolute bottom-1.5 right-1.5 z-[14] px-3 min-w-[162px] h-9 rounded-lg bg-[#0b0b0f] border border-white/10 flex items-center justify-center gap-1.5 text-[11px] font-semibold text-white/85 tracking-wide">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-            <span>LearnBiz Stream</span>
-          </div>
-        )}
+          className={
+            isFullscreen
+              ? 'relative overflow-hidden aspect-video w-[min(100vw,calc(100vh*16/9))] h-[min(100vh,calc(100vw*9/16))] shrink-0'
+              : 'relative w-full h-full overflow-hidden'
+          }
+        >
+          <div
+            ref={ytMountRef}
+            style={{ top: '-28%', height: '156%' }}
+            className={`absolute inset-x-0 pointer-events-none transition-opacity duration-200 ${
+              ytVisualReady && isPlaying && hasStarted ? 'opacity-100' : 'opacity-0'
+            }`}
+            aria-hidden="true"
+          />
+        </div>
 
         {/* Transparent Click & Right-Click Shield blocking YT Watch/Share/Copy Link */}
         <div
@@ -841,7 +844,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
           className="absolute inset-0 z-10 cursor-pointer"
         />
 
-        {/* 100% Opaque Poster Curtain hiding YouTube's pre-play / startup / paused / ended screens */}
+        {/* 100% Opaque Poster Curtain hiding YouTube's pre-play / paused / ended screens */}
         {showCurtain && renderOpaqueCinemaCurtain()}
 
         {/* Embed Error Fallback */}
