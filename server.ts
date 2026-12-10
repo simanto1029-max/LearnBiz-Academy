@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { handleAiChatRequest } from './api/ai-chat';
+import { handleVideoAuthorizeRequest } from './api/video/authorize';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -309,6 +310,29 @@ async function startServer() {
       return;
     }
     res.json({ verified: true });
+  });
+
+  // Protected course video playback authorization
+  app.post('/api/video/authorize', async (req, res) => {
+    await handleVideoAuthorizeRequest(
+      {
+        method: req.method,
+        body: req.body as Record<string, unknown>,
+        headers: req.headers as Record<string, string | string[] | undefined>,
+      },
+      {
+        status: (code: number) => {
+          res.status(code);
+          return {
+            status: (c: number) => res.status(c) as never,
+            json: (payload: unknown) => res.json(payload),
+            setHeader: (name: string, value: string) => res.setHeader(name, value),
+          };
+        },
+        json: (payload: unknown) => res.json(payload),
+        setHeader: (name: string, value: string) => res.setHeader(name, value),
+      }
+    );
   });
 
   // Live website AI Course & Support Agent endpoint

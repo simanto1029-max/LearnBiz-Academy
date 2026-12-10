@@ -6,6 +6,7 @@ export type VideoEmbedKind = 'youtube' | 'vimeo' | 'gdrive' | 'video' | 'iframe'
 export interface ParsedVideoSource {
   kind: VideoEmbedKind;
   src: string;
+  videoId?: string;
 }
 
 export const FIRESTORE_FILE_PREFIX = 'firestore-file://';
@@ -245,27 +246,81 @@ export function extractGoogleDriveId(url: string): string | null {
   return null;
 }
 
-export function parseVideoSource(rawUrl?: string): ParsedVideoSource {
+export function extractYouTubeVideoId(rawUrl?: string): string | null {
   const url = (rawUrl || '').trim();
+  if (!url) return null;
+  if (/^[a-zA-Z0-9_-]{11}$/.test(url)) return url;
+
+  const patterns = [
+    /(?:youtube\.com|youtube-nocookie\.com)\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/|v\/)([a-zA-Z0-9_-]{11})/,
+    /youtu\.be\/([a-zA-Z0-9_-]{11})/,
+  ];
+  for (const re of patterns) {
+    const match = url.match(re);
+    if (match?.[1]) return match[1];
+  }
+  return null;
+}
+
+export function extractIframeSrc(rawInput?: string): string {
+  const clean = (rawInput || '').trim();
+  if (!clean) return '';
+  const iframeSrcMatch = clean.match(/<iframe[^>]+src=["'](https:\/\/[^"']+)["']/i);
+  if (iframeSrcMatch?.[1]) return iframeSrcMatch[1].trim();
+  return clean;
+}
+
+export function isPrivateStreamHost(rawUrl?: string): boolean {
+  const url = extractIframeSrc(rawUrl);
+  if (!url) return false;
+  return (
+    /iframe\.mediadelivery\.net\/embed\//i.test(url) ||
+    /cloudflarestream\.com\//i.test(url) ||
+    /videodelivery\.net\//i.test(url) ||
+    /player\.vimeo\.com\/video\//i.test(url) ||
+    /vimeo\.com\/\d+/i.test(url) ||
+    /\.b-cdn\.net\//i.test(url) ||
+    /\.r2\.dev\//i.test(url) ||
+    /\.(mp4|webm|ogg|m4v|mov)(\?.*)?$/i.test(url)
+  );
+}
+
+export function normalizeStoredVideoSource(rawUrl?: string): string {
+  const clean = extractIframeSrc(rawUrl);
+  if (!clean) return '';
+  const ytId = extractYouTubeVideoId(clean);
+  // Store pure Unlisted YouTube ID in vault so direct watch URLs are not stored or exposed
+  if (ytId) return ytId;
+  return clean;
+}
+
+export function formatStudentWatermarkId(uid?: string | null): string {
+  const clean = (uid || '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+  if (!clean) return 'LB-GUEST';
+  return `LB-${clean.slice(0, 8)}`;
+}
+
+export function parseVideoSource(rawUrl?: string): ParsedVideoSource {
+  const url = extractIframeSrc(rawUrl);
   if (!url) return { kind: 'none', src: '' };
 
-  // YouTube
-  const ytMatch = url.match(
-    /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{6,})/
-  );
-  if (ytMatch?.[1]) {
+  // YouTube (Full URL or Unlisted 11-char ID)
+  const ytId = extractYouTubeVideoId(url);
+  if (ytId) {
     return {
       kind: 'youtube',
-      src: `https://www.youtube-nocookie.com/embed/${ytMatch[1]}?rel=0&modestbranding=1`,
+      videoId: ytId,
+      src: `https://www.youtube-nocookie.com/embed/${ytId}?controls=0&disablekb=1&fs=0&modestbranding=1&rel=0&iv_load_policy=3&playsinline=1`,
     };
   }
 
-  // Vimeo
+  // Vimeo (Domain-locked / Private Embed)
   const vimeoMatch = url.match(/vimeo\.com\/(?:video\/)?(\d+)/);
   if (vimeoMatch?.[1]) {
     return {
       kind: 'vimeo',
-      src: `https://player.vimeo.com/video/${vimeoMatch[1]}`,
+      videoId: vimeoMatch[1],
+      src: `https://player.vimeo.com/video/${vimeoMatch[1]}?dnt=1&title=0&byline=0&portrait=0&badge=0`,
     };
   }
 
@@ -274,17 +329,18 @@ export function parseVideoSource(rawUrl?: string): ParsedVideoSource {
   if (driveId) {
     return {
       kind: 'gdrive',
+      videoId: driveId,
       src: `https://drive.google.com/file/d/${driveId}/preview`,
     };
   }
 
-  // Direct HTML5 video
-  if (/\.(mp4|webm|ogg|m4v)(\?.*)?$/i.test(url) || url.startsWith('data:video/')) {
+  // Direct HTML5 video (Cloudflare R2, Bunny CDN MP4, S3 Signed URL)
+  if (/\.(mp4|webm|ogg|m4v|mov)(\?.*)?$/i.test(url) || url.startsWith('data:video/')) {
     return { kind: 'video', src: url };
   }
 
-  // Generic embeddable HTTPS URL
-  if (/^https?:\/\//i.test(url)) {
+  // Bunny Stream / Cloudflare Stream / Generic HTTPS embed
+  if (/^https:\/\//i.test(url) || /^http:\/\//i.test(url)) {
     return { kind: 'iframe', src: url };
   }
 

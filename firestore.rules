@@ -269,6 +269,17 @@ service cloud.firestore {
         && d.createdAt is timestamp;
     }
 
+    function isValidCourseVideoVault(d) {
+      return d.keys().hasAll(['productId', 'isFree', 'lessons', 'updatedBy', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['productId', 'isFree', 'lessons', 'updatedBy', 'createdAt', 'updatedAt'])
+        && isValidId(d.productId)
+        && d.isFree is bool
+        && d.lessons is map && d.lessons.size() <= 300
+        && isValidId(d.updatedBy)
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
     function isValidAiConfig(d) {
       return d.keys().hasAll(['enabled', 'botName', 'welcomeMsg', 'updatedAt'])
         && d.keys().hasOnly(['enabled', 'botName', 'welcomeMsg', 'systemRules', 'suggestedPrompts', 'updatedAt'])
@@ -448,6 +459,38 @@ service cloud.firestore {
         allow update: if false;
         allow delete: if isValidId(fileId) && isValidId(chunkId) && isAdmin();
       }
+    }
+
+    // Protected Course Video Vault (Unlisted YouTube IDs / private video sources)
+    match /courseVideos/{productId} {
+      allow get: if isValidId(productId) && (
+        isAdmin()
+        || (
+          resource != null && (
+            existing().isFree == true
+            || (
+              isSignedIn()
+              && exists(/databases/$(database)/documents/enrollments/$(request.auth.uid + '_' + productId))
+              && get(/databases/$(database)/documents/enrollments/$(request.auth.uid + '_' + productId)).data.status == 'active'
+            )
+          )
+        )
+      );
+      allow list: if isAdmin();
+      allow create: if isValidId(productId)
+        && isAdmin()
+        && isValidCourseVideoVault(incoming())
+        && incoming().productId == productId
+        && incoming().updatedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(productId)
+        && isAdmin()
+        && isValidCourseVideoVault(incoming())
+        && incoming().productId == existing().productId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(productId) && isAdmin();
     }
 
     // Coupons

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowDown,
   ArrowLeft,
@@ -18,6 +18,7 @@ import {
   Link2,
   PlayCircle,
   Plus,
+  ShieldCheck,
   Trash2,
   Upload,
   Video,
@@ -25,8 +26,10 @@ import {
 import { useApp } from '../context/AppContext';
 import { CourseLesson, CourseModule, Product, ProductType } from '../types';
 import {
+  extractYouTubeVideoId,
   formatFileSizeLabel,
   isFirestoreFileUrl,
+  isPrivateStreamHost,
   MAX_DIGITAL_FILE_BYTES,
   optimizeImageUpload,
   uploadFirestoreDigitalFile,
@@ -101,7 +104,7 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
   onSave,
   onCancel,
 }) => {
-  const { user, site, formatPrice, navigate, showToast } = useApp();
+  const { user, site, formatPrice, navigate, showToast, fetchCourseVideoMap } = useApp();
 
   const [draft, setDraft] = useState<Product>(() => ({
     ...initialProduct,
@@ -142,6 +145,28 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
   const [thumbMeta, setThumbMeta] = useState<string>('');
   const [fileUploadPct, setFileUploadPct] = useState<number | null>(null);
   const [fileUploadError, setFileUploadError] = useState('');
+
+  useEffect(() => {
+    if (!isExisting) return;
+    let cancelled = false;
+    fetchCourseVideoMap(initialProduct.id, true).then((vaultMap) => {
+      if (cancelled || !vaultMap || Object.keys(vaultMap).length === 0) return;
+      setDraft((prev) => ({
+        ...prev,
+        modules: prev.modules.map((mod) => ({
+          ...mod,
+          lessons: mod.lessons.map((lesson) => {
+            if (lesson.videoUrl?.trim()) return lesson;
+            const storedUrl = vaultMap[lesson.id];
+            return storedUrl ? { ...lesson, videoUrl: storedUrl, hasVideo: true } : lesson;
+          }),
+        })),
+      }));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isExisting, initialProduct.id, fetchCourseVideoMap]);
 
   const handleThumbnailFile = async (file: File) => {
     if (!file.type.startsWith('image/')) {
@@ -286,7 +311,7 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
           <div>
             <h3 className="font-bold text-sm sm:text-base text-[var(--ink)]">Modules &amp; Lessons</h3>
             <p className="text-xs text-[var(--mute)] tabular-nums">
-              {draft.modules.length} modules · {totalLessons} lessons · {totalMinutes} min
+              {draft.modules.length} modules · {totalLessons} lessons · {totalMinutes} min · YouTube Unlisted Protected
             </p>
           </div>
         </div>
@@ -433,7 +458,9 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
                         const extraKey = `${mIdx}_${lIdx}`;
                         const hasExtra = Boolean(lesson.resourceUrl?.trim() || lesson.summary?.trim());
                         const showExtra = Boolean(expandedExtras[extraKey] || hasExtra);
-                        const hasVideo = Boolean(lesson.videoUrl?.trim());
+                        const hasVideo = Boolean(lesson.videoUrl?.trim() || lesson.hasVideo);
+                        const ytId = extractYouTubeVideoId(lesson.videoUrl);
+                        const isPrivate = !ytId && isPrivateStreamHost(lesson.videoUrl);
 
                         return (
                           <div
@@ -518,7 +545,7 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
                               </div>
                             </div>
 
-                            {/* Row 2: Clean Video Link + Notes/PDF Toggle */}
+                            {/* Row 2: Clean Video Link + Unlisted Protection Tag + Notes/PDF Toggle */}
                             <div className="pl-0 sm:pl-7 flex flex-wrap sm:flex-nowrap items-center gap-2">
                               <div className="relative flex-1 min-w-[200px]">
                                 <Video
@@ -529,10 +556,23 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
                                 <input
                                   value={lesson.videoUrl || ''}
                                   onChange={(e) => updateLesson(mIdx, lIdx, { videoUrl: e.target.value })}
-                                  placeholder="Video link (YouTube, Vimeo, Drive, MP4)"
+                                  placeholder="Bunny Stream / Cloudflare Stream / Vimeo Private / YouTube Unlisted বা MP4"
                                   className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--bg)] text-xs focus:outline-none focus:border-[var(--red)]"
                                 />
                               </div>
+
+                              {ytId && (
+                                <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-500/30 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 shrink-0">
+                                  <ShieldCheck className="w-3 h-3" />
+                                  <span>Unlisted Shield</span>
+                                </span>
+                              )}
+                              {isPrivate && (
+                                <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-sky-50 dark:bg-sky-950/50 border border-sky-500/30 text-[11px] font-semibold text-sky-700 dark:text-sky-300 shrink-0">
+                                  <ShieldCheck className="w-3 h-3" />
+                                  <span>Private Stream</span>
+                                </span>
+                              )}
 
                               <button
                                 type="button"

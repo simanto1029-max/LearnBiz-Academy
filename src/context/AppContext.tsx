@@ -33,7 +33,7 @@ import {
   Timestamp,
 } from 'firebase/firestore';
 import { auth, db, googleProvider, handleFirestoreError, OperationType, testConnection } from '../firebase';
-import { syncFirestoreFileAccess } from '../utils/media';
+import { syncFirestoreFileAccess, normalizeStoredVideoSource } from '../utils/media';
 import {
   BOOTSTRAP_ADMIN_EMAIL,
   DEFAULT_AI_CONFIG,
@@ -174,6 +174,7 @@ interface AppContextValue {
   setCheckoutTarget: (p: Product | null) => void;
   authPromptOpen: boolean;
   setAuthPromptOpen: (v: boolean) => void;
+  fetchCourseVideoMap: (productId: string, forceRefresh?: boolean) => Promise<Record<string, string>>;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -425,6 +426,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const seededOnceRef = useRef(false);
   const pendingDisplayNameRef = useRef<string | null>(null);
   const pendingPhoneRef = useRef<string | null>(null);
+  const courseVideoCacheRef = useRef<Map<string, Record<string, string>>>(new Map());
 
   const clearAuthError = useCallback(() => setAuthError(null), []);
 
@@ -537,6 +539,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (fbUser) => {
       setUser(fbUser);
+      courseVideoCacheRef.current.clear();
       if (!fbUser) {
         try {
           localStorage.removeItem(AUTH_HINT_KEY);
@@ -1704,28 +1707,91 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [user, profile, ensureProductExistsInFirestore, showToast]
   );
 
+  const fetchCourseVideoMap = useCallback(
+    async (productId: string, forceRefresh = false): Promise<Record<string, string>> => {
+      const cleanId = (productId || '').trim();
+      if (!cleanId) return {};
+      if (!forceRefresh && courseVideoCacheRef.current.has(cleanId)) {
+        return courseVideoCacheRef.current.get(cleanId) || {};
+      }
+      try {
+        const snap = await getDoc(doc(db, 'courseVideos', cleanId));
+        if (snap.exists()) {
+          const data = snap.data() as { lessons?: Record<string, string> };
+          const lessonsMap =
+            data.lessons && typeof data.lessons === 'object' ? { ...data.lessons } : {};
+          courseVideoCacheRef.current.set(cleanId, lessonsMap);
+          return lessonsMap;
+        }
+      } catch {
+        // Permission denied when student is not signed in or has no active enrollment
+      }
+      return {};
+    },
+    []
+  );
+
   // Admin methods
   const saveProduct = useCallback(
     async (product: Product) => {
-      if (!isAdmin) return;
+      if (!isAdmin || !user) return;
       try {
+        const isFreeProduct = Number(product.price || 0) <= 0;
+        const videoLessonsMap: Record<string, string> = {};
+
+        const sanitizedModules = (product.modules || []).map((mod) => ({
+          ...mod,
+          lessons: mod.lessons.map((lesson) => {
+            const normalizedUrl = normalizeStoredVideoSource(lesson.videoUrl);
+            if (normalizedUrl) {
+              videoLessonsMap[lesson.id] = normalizedUrl;
+            }
+            const hasVideo = Boolean(normalizedUrl || lesson.hasVideo);
+            // Strip paid locked lesson links from public /products catalog; keep preview/free playable
+            const keepPublicPreviewUrl = Boolean(lesson.preview || isFreeProduct);
+            return {
+              ...lesson,
+              hasVideo,
+              videoUrl: keepPublicPreviewUrl ? normalizedUrl : '',
+            };
+          }),
+        }));
+
+        const publicProductPayload: Product = {
+          ...product,
+          modules: sanitizedModules,
+          oldPrice: product.oldPrice ?? null,
+          offerEnd: product.offerEnd ?? null,
+        };
+
         const ref = doc(db, 'products', product.id);
         const snap = await getDoc(ref);
         await setDoc(ref, {
-          ...product,
-          oldPrice: product.oldPrice ?? null,
-          offerEnd: product.offerEnd ?? null,
+          ...publicProductPayload,
           createdAt: snap.exists() ? snap.data().createdAt : serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
-        await syncFirestoreFileAccess(product.fileUrl, product.id, Number(product.price || 0) <= 0);
+
+        const vaultRef = doc(db, 'courseVideos', product.id);
+        const vaultSnap = await getDoc(vaultRef);
+        await setDoc(vaultRef, {
+          productId: product.id,
+          isFree: isFreeProduct,
+          lessons: videoLessonsMap,
+          updatedBy: user.uid,
+          createdAt: vaultSnap.exists() ? vaultSnap.data().createdAt : serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        courseVideoCacheRef.current.set(product.id, videoLessonsMap);
+
+        await syncFirestoreFileAccess(product.fileUrl, product.id, isFreeProduct);
         await logActivity(`${snap.exists() ? 'Updated' : 'Created'} product: ${product.title}`);
         showToast('প্রোডাক্ট সেভ হয়েছে');
       } catch (error) {
         handleFirestoreError(error, OperationType.WRITE, `products/${product.id}`);
       }
     },
-    [isAdmin, logActivity, showToast]
+    [isAdmin, user, logActivity, showToast]
   );
 
   const deleteProduct = useCallback(
@@ -1733,6 +1799,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (!isAdmin) return;
       try {
         await deleteDoc(doc(db, 'products', id));
+        await deleteDoc(doc(db, 'courseVideos', id)).catch(() => {});
+        courseVideoCacheRef.current.delete(id);
         await logActivity(`Deleted product #${id}`);
         showToast('প্রোডাক্ট মুছে ফেলা হয়েছে');
       } catch (error) {
@@ -2291,6 +2359,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setCheckoutTarget,
     authPromptOpen,
     setAuthPromptOpen,
+    fetchCourseVideoMap,
   };
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

@@ -38,6 +38,7 @@ import { useApp } from '../context/AppContext';
 import { BRAND_LOGO_IMG } from '../data/defaults';
 import { CourseLesson, Enrollment, Order, Product } from '../types';
 import {
+  formatStudentWatermarkId,
   getDigitalFileUrls,
   isFirestoreFileUrl,
   resolveFirestoreFileObjectUrl,
@@ -93,6 +94,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
     setAuthPromptOpen,
     logout,
     showToast,
+    fetchCourseVideoMap,
   } = useApp();
 
   const [tab, setTab] = useState<StudentWorkspaceTab>(() =>
@@ -100,6 +102,14 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   );
   const [activeCourseId, setActiveCourseId] = useState<string | null>(initialPlayId || null);
   const [activeLesson, setActiveLesson] = useState<CourseLesson | null>(null);
+  const [vaultVideoMap, setVaultVideoMap] = useState<Record<string, string>>({});
+  const [loadingCourseVideos, setLoadingCourseVideos] = useState(false);
+  const [authorizedLessonVideo, setAuthorizedLessonVideo] = useState<{
+    lessonId: string;
+    videoSource: string;
+    studentName?: string;
+    studentId?: string;
+  } | null>(null);
   const [courseFilter, setCourseFilter] = useState<'all' | 'active' | 'completed'>('all');
   const [orderFilter, setOrderFilter] = useState<'all' | 'paid' | 'pending' | 'other'>('all');
   const [globalSearch, setGlobalSearch] = useState('');
@@ -230,6 +240,11 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
     return { enr, prod };
   }, [activeCourseId, myEnrollments, products]);
 
+  const unpurchasedPlayProd = useMemo(() => {
+    if (!activeCourseId || activePair) return null;
+    return products.find((p) => p.id === activeCourseId) || null;
+  }, [activeCourseId, activePair, products]);
+
   // Select next unfinished lesson automatically when opening a course
   useEffect(() => {
     if (!activePair) {
@@ -242,6 +257,76 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
       setActiveLesson(nextUnfinished);
     }
   }, [activePair, activeLesson]);
+
+  // Load protected YouTube Unlisted video vault once login & active enrollment are verified
+  useEffect(() => {
+    if (!user || !activePair || activePair.enr.status !== 'active') {
+      setVaultVideoMap({});
+      setLoadingCourseVideos(false);
+      return;
+    }
+    let cancelled = false;
+    setLoadingCourseVideos(true);
+    fetchCourseVideoMap(activePair.prod.id)
+      .then((map) => {
+        if (!cancelled) setVaultVideoMap(map || {});
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingCourseVideos(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user, activePair, fetchCourseVideoMap]);
+
+  // Verify playback authorization on backend endpoint for active lesson
+  useEffect(() => {
+    if (!user || !activePair || activePair.enr.status !== 'active' || !activeLesson) {
+      setAuthorizedLessonVideo(null);
+      return;
+    }
+    let cancelled = false;
+    const targetCourseId = activePair.prod.id;
+    const targetLessonId = activeLesson.id;
+
+    user
+      .getIdToken()
+      .then((token) =>
+        fetch('/api/video/authorize', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ productId: targetCourseId, lessonId: targetLessonId }),
+        })
+      )
+      .then(async (res) => {
+        if (!res.ok) return null;
+        return (await res.json()) as {
+          authorized?: boolean;
+          videoSource?: string;
+          studentName?: string;
+          studentId?: string;
+        };
+      })
+      .then((data) => {
+        if (cancelled || !data?.authorized) return;
+        setAuthorizedLessonVideo({
+          lessonId: targetLessonId,
+          videoSource: data.videoSource || '',
+          studentName: data.studentName,
+          studentId: data.studentId,
+        });
+      })
+      .catch(() => {
+        // Firestore rule-verified courseVideos vault remains active
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user, activePair, activeLesson]);
 
   // Instant workspace search across enrolled courses, lessons & orders
   const searchResults = useMemo(() => {
@@ -508,6 +593,25 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
     const digitalUrls = getDigitalFileUrls(prod.fileUrl);
     const lessonResource = getDigitalFileUrls(activeLesson?.resourceUrl);
 
+    const serverVideo =
+      activeLesson && authorizedLessonVideo?.lessonId === activeLesson.id
+        ? authorizedLessonVideo.videoSource
+        : '';
+    const resolvedVideoUrl = activeLesson
+      ? serverVideo || vaultVideoMap[activeLesson.id] || activeLesson.videoUrl || ''
+      : '';
+    const studentCode =
+      (activeLesson &&
+        authorizedLessonVideo?.lessonId === activeLesson.id &&
+        authorizedLessonVideo.studentId) ||
+      formatStudentWatermarkId(user?.uid);
+    const studentWatermarkName =
+      headerDisplayName ||
+      (activeLesson &&
+        authorizedLessonVideo?.lessonId === activeLesson.id &&
+        authorizedLessonVideo.studentName) ||
+      'Student';
+
     return (
       <div className="space-y-5">
         {/* Classroom Header */}
@@ -560,12 +664,21 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
             {prod.type === 'course' || prod.type === 'master' ? (
               <>
                 <VideoPlayer
-                  videoUrl={activeLesson?.videoUrl}
+                  videoUrl={resolvedVideoUrl}
+                  posterUrl={prod.img}
                   title={activeLesson?.title || prod.title}
                   summary={activeLesson?.summary || prod.desc}
                   duration={activeLesson?.duration}
                   courseTitle={prod.title}
                   progressPct={enr.progressPct}
+                  requireAuth
+                  isAuthenticated={Boolean(user)}
+                  hasAccess={Boolean(user && enr.status === 'active')}
+                  loadingVideo={loadingCourseVideos && !resolvedVideoUrl}
+                  studentName={studentWatermarkName}
+                  studentId={studentCode}
+                  onRequireLogin={() => setAuthPromptOpen(true)}
+                  onRequirePurchase={() => navigate(`/checkout/${prod.id}`)}
                 />
 
                 {activeLesson && (
@@ -578,7 +691,9 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                         <h3 className="font-bold text-lg text-[var(--ink)] mt-0.5">{activeLesson.title}</h3>
                         <div className="text-xs text-[var(--mute)] tabular-nums mt-0.5">
                           {activeLesson.duration || 15} মিনিট
-                          {activeLesson.videoUrl ? ' · HD রেকর্ডেড ভিডিও' : ''}
+                          {resolvedVideoUrl || activeLesson.hasVideo || activeLesson.videoUrl
+                            ? ' · HD সুরক্ষিত স্ট্রিম'
+                            : ''}
                         </div>
                       </div>
 
@@ -1352,6 +1467,34 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
         {tab === 'courses' && (
           activePair ? (
             renderClassroomPlayer(activePair.enr, activePair.prod)
+          ) : unpurchasedPlayProd ? (
+            <div className="space-y-4">
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveCourseId(null);
+                  navigate('/dashboard');
+                }}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--red)] hover:underline cursor-pointer"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>আমার কোর্স তালিকায় ফিরুন</span>
+              </button>
+              <div className="bg-[var(--card)] border border-[var(--line)] rounded-2xl overflow-hidden">
+                <VideoPlayer
+                  posterUrl={unpurchasedPlayProd.img}
+                  title={unpurchasedPlayProd.title}
+                  courseTitle={unpurchasedPlayProd.title}
+                  requireAuth
+                  isAuthenticated={Boolean(user)}
+                  hasAccess={false}
+                  studentName={headerDisplayName}
+                  studentId={formatStudentWatermarkId(user?.uid)}
+                  onRequireLogin={() => setAuthPromptOpen(true)}
+                  onRequirePurchase={() => navigate(`/checkout/${unpurchasedPlayProd.id}`)}
+                />
+              </div>
+            </div>
           ) : (
             <div className="space-y-6">
               <div className="flex flex-wrap items-center gap-2">

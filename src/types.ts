@@ -10,6 +10,7 @@ export interface CourseLesson {
   summary?: string;
   videoTitle?: string;
   videoUrl?: string;
+  hasVideo?: boolean;
   resourceUrl?: string;
 }
 
@@ -59,6 +60,15 @@ export interface Product {
   offerEnd?: number | null;
   published: boolean;
   baseEnrolled: number;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface CourseVideoVault {
+  productId: string;
+  isFree: boolean;
+  lessons: Record<string, string>;
+  updatedBy: string;
   createdAt?: unknown;
   updatedAt?: unknown;
 }

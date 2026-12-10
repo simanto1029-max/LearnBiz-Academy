@@ -102,6 +102,20 @@
       },
       "required": ["index", "data", "createdAt"]
     },
+    "CourseVideoVault": {
+      "title": "CourseVideoVault",
+      "description": "Access-controlled map of Unlisted YouTube and protected lesson video sources keyed by productId.",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "isFree": { "type": "boolean" },
+        "lessons": { "type": "object" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["productId", "isFree", "lessons", "updatedBy", "createdAt", "updatedAt"]
+    },
     "Coupon": {
       "title": "Coupon",
       "description": "Discount coupon code configured by admins.",
@@ -309,6 +323,10 @@
     "/productFiles/{fileId}/chunks/{chunkId}": {
       "schema": { "$ref": "#/entities/ProductFileChunk" },
       "description": "Immutable binary chunks for digital product files."
+    },
+    "/courseVideos/{productId}": {
+      "schema": { "$ref": "#/entities/CourseVideoVault" },
+      "description": "Protected lesson video source vault readable only by verified enrolled students and admins."
     },
     "/coupons/{couponCode}": {
       "schema": { "$ref": "#/entities/Coupon" },

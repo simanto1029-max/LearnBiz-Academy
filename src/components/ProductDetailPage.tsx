@@ -25,6 +25,7 @@ import {
 import { useApp } from '../context/AppContext';
 import { CourseLesson } from '../types';
 import {
+  formatStudentWatermarkId,
   getDigitalFileUrls,
   isFirestoreFileUrl,
   resolveFirestoreFileObjectUrl,
@@ -49,6 +50,8 @@ function formatDuration(mins: number): string {
 
 export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
   const {
+    user,
+    profile,
     products,
     reviews,
     navigate,
@@ -56,6 +59,8 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
     getEnrolledCount,
     getUserEnrollment,
     getUserPendingOrder,
+    fetchCourseVideoMap,
+    setAuthPromptOpen,
     showToast,
   } = useApp();
 
@@ -75,6 +80,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
   } | null>(null);
   const [loadingCloudFile, setLoadingCloudFile] = useState(false);
   const [downloadingFile, setDownloadingFile] = useState(false);
+  const [freeVideoMap, setFreeVideoMap] = useState<Record<string, string>>({});
 
   useEffect(() => {
     setImgError(false);
@@ -88,6 +94,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
     setResolvedCloudFile(null);
     setLoadingCloudFile(false);
     setDownloadingFile(false);
+    setFreeVideoMap({});
   }, [id]);
 
   // Compute item-specific approved review stats
@@ -132,6 +139,17 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
       cancelled = true;
     };
   }, [product, freeResourceOpen, isCloudStoredFile, productFileUrl, resolvedCloudFile, showToast]);
+
+  useEffect(() => {
+    if (!product || (!freeCourseOpen && !previewLesson) || product.price > 0) return;
+    let cancelled = false;
+    fetchCourseVideoMap(product.id).then((map) => {
+      if (!cancelled) setFreeVideoMap(map || {});
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [product, freeCourseOpen, previewLesson, fetchCourseVideoMap]);
 
   if (!product) {
     return (
@@ -779,11 +797,18 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
               <h3 className="text-lg sm:text-xl font-bold text-[var(--ink)] pr-8">{previewLesson.title}</h3>
               <div className="rounded-xl overflow-hidden border border-[var(--line)]">
                 <VideoPlayer
-                  videoUrl={previewLesson.videoUrl}
+                  videoUrl={freeVideoMap[previewLesson.id] || previewLesson.videoUrl}
+                  posterUrl={product.img}
                   title={previewLesson.title}
                   summary={previewLesson.summary}
                   duration={previewLesson.duration}
                   courseTitle={product.title}
+                  requireAuth={false}
+                  isAuthenticated={Boolean(user)}
+                  hasAccess={true}
+                  studentName={profile?.displayName || user?.displayName || 'Preview Viewer'}
+                  studentId={user ? formatStudentWatermarkId(user.uid) : 'PREVIEW'}
+                  onRequireLogin={() => setAuthPromptOpen(true)}
                 />
               </div>
               <div className="flex flex-wrap justify-end gap-2.5 sm:gap-3">
@@ -986,11 +1011,18 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
                     <>
                       <div className="rounded-xl overflow-hidden border border-[var(--line)]">
                         <VideoPlayer
-                          videoUrl={activeFreeLesson.videoUrl}
+                          videoUrl={freeVideoMap[activeFreeLesson.id] || activeFreeLesson.videoUrl}
+                          posterUrl={product.img}
                           title={activeFreeLesson.title}
                           summary={activeFreeLesson.summary}
                           duration={activeFreeLesson.duration}
                           courseTitle={product.title}
+                          requireAuth={false}
+                          isAuthenticated={Boolean(user)}
+                          hasAccess={true}
+                          studentName={profile?.displayName || user?.displayName || 'Free Learner'}
+                          studentId={user ? formatStudentWatermarkId(user.uid) : 'FREE-ACCESS'}
+                          onRequireLogin={() => setAuthPromptOpen(true)}
                         />
                       </div>
                       <div className="space-y-1.5">
