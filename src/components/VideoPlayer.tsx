@@ -218,13 +218,13 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     };
   }, []);
 
-  // Only reveal YouTube surface once playback actually starts so initial/paused YT overlays never flicker
+  // Hold opaque curtain during YouTube's ~1.2s startup animation so YT logo, copy-link, and center icon never flash
   useEffect(() => {
     if (!isPlaying || !hasStarted) {
       setYtVisualReady(false);
       return;
     }
-    const timer = window.setTimeout(() => setYtVisualReady(true), 180);
+    const timer = window.setTimeout(() => setYtVisualReady(true), 1250);
     return () => window.clearTimeout(timer);
   }, [isPlaying, hasStarted]);
 
@@ -567,7 +567,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
       <div
         onClick={(e) => e.stopPropagation()}
         onContextMenu={(e) => e.preventDefault()}
-        className={`absolute inset-x-0 bottom-0 z-30 bg-gradient-to-t from-black/95 via-black/80 to-transparent px-3 sm:px-4 pt-6 pb-2.5 text-white transition-opacity duration-200 ${
+        className={`absolute inset-x-0 bottom-0 z-30 bg-gradient-to-t from-[#0b0b0f] from-65% via-[#0b0b0f]/95 to-transparent px-3 sm:px-4 pt-8 pb-2.5 text-white transition-opacity duration-200 ${
           !isPlaying || !hasStarted ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100'
         }`}
       >
@@ -706,15 +706,23 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
             togglePlayPause();
           }}
           aria-label={isPlaying ? 'Pause video' : 'Play video'}
-          className="w-16 h-16 rounded-full bg-[var(--red)] hover:bg-[var(--red-d)] text-white grid place-items-center shadow-2xl transition-transform hover:scale-105 cursor-pointer"
+          className="w-16 h-16 rounded-full bg-[var(--red)] hover:bg-[var(--red-d)] text-white grid place-items-center shadow-2xl transition-transform hover:scale-105 cursor-pointer relative"
         >
-          <Play className="w-7 h-7 fill-white ml-0.5" />
+          {isPlaying && hasStarted ? (
+            <div className="w-7 h-7 rounded-full border-2 border-white/30 border-t-white animate-spin" />
+          ) : (
+            <Play className="w-7 h-7 fill-white ml-0.5" />
+          )}
         </button>
         <div className="mt-3 max-w-md space-y-1">
           <div className="text-sm sm:text-base font-bold line-clamp-2">{title}</div>
           <div className="text-[11px] text-neutral-300 flex items-center justify-center gap-1.5">
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-            <span>LearnBiz Protected Stream · {watermarkId}</span>
+            <span>
+              {isPlaying && hasStarted
+                ? 'নিরাপদ ভিডিও স্ট্রিম চালু হচ্ছে...'
+                : `LearnBiz Protected Stream · ${watermarkId}`}
+            </span>
           </div>
         </div>
       </div>
@@ -723,6 +731,8 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
 
   // 4. Protected YouTube Unlisted Embedded Player (Zero Download, Zero Share, Zero Visible YouTube UI)
   if (parsed.kind === 'youtube' && parsed.videoId) {
+    const showCurtain = (!hasStarted || !isPlaying || !ytVisualReady) && !ytError;
+
     return (
       <div
         ref={containerRef}
@@ -732,26 +742,39 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         onDragStart={(e) => e.preventDefault()}
         className="aspect-video w-full bg-[#0b0b0f] relative overflow-hidden select-none group focus:outline-none"
       >
-        {/* Hidden via opacity-0 until active playback starts so YouTube overlays never show */}
+        {/* Hidden via opacity-0 until startup overlays clear so YouTube logo/title/copy-link never flash */}
         <div
           ref={ytMountRef}
-          className={`w-full h-full pointer-events-none transition-opacity duration-200 ${
+          className={`w-full h-full pointer-events-none transition-opacity duration-300 ${
             ytVisualReady && isPlaying && hasStarted ? 'opacity-100' : 'opacity-0'
           }`}
           aria-hidden="true"
         />
 
-        {/* Top Chrome Mask during transient YT fade-in after play/seek */}
+        {/* Solid Top Chrome Mask hiding YouTube title/avatar during fade-in after play/seek */}
         <div
-          className={`pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-[#0b0b0f] via-[#0b0b0f]/95 to-transparent z-[12] transition-opacity duration-500 ${
+          className={`pointer-events-none absolute inset-x-0 top-0 z-[12] transition-opacity duration-500 ${
             maskTopBrand || !isPlaying ? 'opacity-100' : 'opacity-0'
           }`}
-        />
+        >
+          <div className="h-20 bg-[#0b0b0f]" />
+          <div className="h-8 bg-gradient-to-b from-[#0b0b0f] to-transparent" />
+        </div>
 
-        {/* Bottom-Right Corner Mask covering YT corner logo when control bar auto-hides */}
-        {isPlaying && hasStarted && (
-          <div className="pointer-events-none absolute bottom-2 right-2 z-[14] px-2.5 py-1 rounded-md bg-[#0b0b0f]/95 border border-white/10 text-[10px] font-semibold text-white/80 tracking-wide">
-            LearnBiz HD
+        {/* Bottom-Left Mask hiding YT copy-link circle during startup/seek fade */}
+        {isPlaying && hasStarted && maskTopBrand && (
+          <div className="pointer-events-none absolute bottom-1.5 left-1.5 w-20 h-16 rounded-xl bg-gradient-to-tr from-[#0b0b0f] via-[#0b0b0f]/95 to-transparent z-[14]" />
+        )}
+
+        {/* Bottom-Right Shield completely covering YouTube corner wordmark when control bar auto-hides */}
+        {isPlaying && hasStarted && ytVisualReady && (
+          <div
+            className={`pointer-events-none absolute bottom-1.5 right-1.5 z-[14] px-3.5 rounded-xl bg-[#0b0b0f] border border-white/10 flex items-center justify-center gap-1.5 text-[11px] font-semibold text-white/85 tracking-wide transition-all ${
+              maskTopBrand ? 'min-w-[190px] h-14' : 'min-w-[172px] h-11'
+            }`}
+          >
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+            <span>LearnBiz Stream</span>
           </div>
         )}
 
@@ -763,8 +786,8 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
           className="absolute inset-0 z-10 cursor-pointer"
         />
 
-        {/* 100% Opaque Poster Curtain hiding YouTube's pre-play / paused / ended screens */}
-        {(!hasStarted || !isPlaying) && !ytError && renderOpaqueCinemaCurtain()}
+        {/* 100% Opaque Poster Curtain hiding YouTube's pre-play / startup / paused / ended screens */}
+        {showCurtain && renderOpaqueCinemaCurtain()}
 
         {/* Embed Error Fallback */}
         {ytError && (
