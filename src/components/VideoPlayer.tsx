@@ -180,6 +180,8 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   const [muted, setMuted] = useState(false);
   const [volume, setVolume] = useState(90);
   const [speedIdx, setSpeedIdx] = useState(1);
+  const [securityWarning, setSecurityWarning] = useState<string | null>(null);
+  const warningTimerRef = useRef<number | null>(null);
 
   const accessAllowed = !requireAuth || (isAuthenticated && hasAccess);
   const parsed = useMemo(
@@ -227,6 +229,76 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     const timer = window.setTimeout(() => setYtVisualReady(true), 1250);
     return () => window.clearTimeout(timer);
   }, [isPlaying, hasStarted]);
+
+  const pauseForSecurityNotice = useCallback((msg: string) => {
+    if (ytPlayerRef.current) {
+      try {
+        ytPlayerRef.current.pauseVideo();
+      } catch {
+        // ignore
+      }
+    }
+    if (htmlVideoRef.current && !htmlVideoRef.current.paused) {
+      htmlVideoRef.current.pause();
+    }
+    setIsPlaying(false);
+    setSecurityWarning(msg);
+    if (warningTimerRef.current) window.clearTimeout(warningTimerRef.current);
+    warningTimerRef.current = window.setTimeout(() => {
+      setSecurityWarning(null);
+    }, 4500);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (warningTimerRef.current) window.clearTimeout(warningTimerRef.current);
+    };
+  }, []);
+
+  // Deter Inspect / View-Source / Save shortcuts and pause playback if docked DevTools opens (top-level window only)
+  useEffect(() => {
+    if (!requireAuth || !accessAllowed || parsed.kind === 'none') return;
+
+    const onWindowKeyDown = (e: KeyboardEvent) => {
+      const key = e.key.toLowerCase();
+      const mod = e.ctrlKey || e.metaKey;
+      const isDevShortcut =
+        e.key === 'F12' ||
+        (mod && e.shiftKey && ['i', 'j', 'c', 'k'].includes(key)) ||
+        (mod && ['u', 's'].includes(key));
+
+      if (isDevShortcut) {
+        e.preventDefault();
+        e.stopPropagation();
+        pauseForSecurityNotice('সুরক্ষিত ভিডিও চলাকালীন Inspect বা Save শর্টকাট অনুমোদিত নয়।');
+      }
+    };
+
+    window.addEventListener('keydown', onWindowKeyDown, true);
+
+    let devToolsPoll: number | null = null;
+    if (window.self === window.top) {
+      const baseDpr = window.devicePixelRatio || 1;
+      const baseWidthGap = Math.max(0, window.outerWidth - window.innerWidth);
+      const baseHeightGap = Math.max(0, window.outerHeight - window.innerHeight);
+
+      devToolsPoll = window.setInterval(() => {
+        if (!isPlaying) return;
+        const currentDpr = window.devicePixelRatio || 1;
+        if (Math.abs(currentDpr - baseDpr) > 0.05) return;
+        const widthGap = window.outerWidth - window.innerWidth;
+        const heightGap = window.outerHeight - window.innerHeight;
+        if (widthGap - baseWidthGap > 210 || heightGap - baseHeightGap > 230) {
+          pauseForSecurityNotice('Developer Tools খোলা থাকায় সুরক্ষিত ভিডিও প্লেব্যাক সাময়িকভাবে পজ করা হয়েছে।');
+        }
+      }, 1500);
+    }
+
+    return () => {
+      window.removeEventListener('keydown', onWindowKeyDown, true);
+      if (devToolsPoll !== null) window.clearInterval(devToolsPoll);
+    };
+  }, [requireAuth, accessAllowed, parsed.kind, isPlaying, pauseForSecurityNotice]);
 
   // Initialize / update YouTube Unlisted IFrame API player cleanly
   useEffect(() => {
@@ -481,6 +553,12 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         <span className="w-1.5 h-1.5 rounded-full bg-[var(--red)] shrink-0" />
         <span>LearnBiz Academy</span>
       </div>
+
+      {securityWarning && (
+        <div className="absolute top-3 left-1/2 -translate-x-1/2 px-3.5 py-1.5 rounded-xl bg-rose-950/95 border border-rose-500/40 text-rose-100 text-[11px] font-semibold shadow-lg text-center max-w-[90%]">
+          {securityWarning}
+        </div>
+      )}
     </div>
   );
 
@@ -816,6 +894,17 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
           allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture"
           referrerPolicy="strict-origin-when-cross-origin"
         />
+        {/* Block Google Drive top-right Pop-out button so direct Drive tab doesn't open */}
+        {parsed.kind === 'gdrive' && (
+          <div
+            onClick={(e) => e.stopPropagation()}
+            onContextMenu={(e) => e.preventDefault()}
+            title="LearnBiz Protected Stream"
+            className="absolute top-2 right-2 w-14 h-12 rounded-lg bg-[#0b0b0f]/95 border border-white/10 z-[25] grid place-items-center text-white/75"
+          >
+            <ShieldCheck className="w-4 h-4 text-emerald-400" />
+          </div>
+        )}
         {renderDynamicWatermark()}
         <button
           type="button"
