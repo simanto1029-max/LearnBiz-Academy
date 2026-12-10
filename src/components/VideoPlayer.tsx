@@ -165,14 +165,12 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   const ytMountRef = useRef<HTMLDivElement | null>(null);
   const ytPlayerRef = useRef<YTPlayerInstance | null>(null);
   const htmlVideoRef = useRef<HTMLVideoElement | null>(null);
-  const hideChromeTimerRef = useRef<number | null>(null);
 
   const [wmIndex, setWmIndex] = useState(0);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [hasStarted, setHasStarted] = useState(false);
   const [ytVisualReady, setYtVisualReady] = useState(false);
-  const [maskTopBrand, setMaskTopBrand] = useState(false);
   const [ytReady, setYtReady] = useState(false);
   const [ytError, setYtError] = useState<string | null>(null);
   const [currentTime, setCurrentTime] = useState(0);
@@ -206,27 +204,13 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     return () => document.removeEventListener('fullscreenchange', onFsChange);
   }, []);
 
-  const triggerTopChromeMask = useCallback(() => {
-    setMaskTopBrand(true);
-    if (hideChromeTimerRef.current) window.clearTimeout(hideChromeTimerRef.current);
-    hideChromeTimerRef.current = window.setTimeout(() => {
-      setMaskTopBrand(false);
-    }, 4800);
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      if (hideChromeTimerRef.current) window.clearTimeout(hideChromeTimerRef.current);
-    };
-  }, []);
-
-  // Hold opaque curtain during YouTube's ~1.2s startup animation so YT logo, copy-link, and center icon never flash
+  // Hold opaque curtain during YouTube's startup transition so YT overlays clear with zero top shadow needed
   useEffect(() => {
     if (!isPlaying || !hasStarted) {
       setYtVisualReady(false);
       return;
     }
-    const timer = window.setTimeout(() => setYtVisualReady(true), 1250);
+    const timer = window.setTimeout(() => setYtVisualReady(true), 1800);
     return () => window.clearTimeout(timer);
   }, [isPlaying, hasStarted]);
 
@@ -309,7 +293,6 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     setTotalTime((duration || 0) * 60);
     setYtError(null);
     setYtReady(false);
-    setMaskTopBrand(false);
 
     if (!accessAllowed || parsed.kind !== 'youtube' || !parsed.videoId) {
       if (ytPlayerRef.current) {
@@ -375,7 +358,6 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
               if (state === 1) {
                 setIsPlaying(true);
                 setHasStarted(true);
-                triggerTopChromeMask();
                 const d = ev.target.getDuration?.() || 0;
                 if (d > 0) setTotalTime(d);
               } else if (state === 2) {
@@ -383,8 +365,6 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
               } else if (state === 0) {
                 setIsPlaying(false);
                 setHasStarted(false);
-              } else if (state === 3) {
-                triggerTopChromeMask();
               }
             },
             onError: (ev) => {
@@ -415,7 +395,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         ytPlayerRef.current = null;
       }
     };
-  }, [accessAllowed, parsed.kind, parsed.videoId, duration, triggerTopChromeMask]);
+  }, [accessAllowed, parsed.kind, parsed.videoId, duration]);
 
   // Poll YouTube player timestamp smoothly while playing
   useEffect(() => {
@@ -439,7 +419,6 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         p.pauseVideo();
       } else {
         setHasStarted(true);
-        triggerTopChromeMask();
         p.playVideo();
       }
     } else if (parsed.kind === 'video' && htmlVideoRef.current) {
@@ -450,7 +429,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         htmlVideoRef.current.pause();
       }
     }
-  }, [parsed.kind, ytReady, isPlaying, triggerTopChromeMask]);
+  }, [parsed.kind, ytReady, isPlaying]);
 
   const seekBy = useCallback(
     (deltaSec: number) => {
@@ -636,7 +615,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
       <div
         onClick={(e) => e.stopPropagation()}
         onContextMenu={(e) => e.preventDefault()}
-        className={`absolute inset-x-0 bottom-0 z-30 bg-gradient-to-t from-[#0b0b0f] from-65% via-[#0b0b0f]/95 to-transparent px-3 sm:px-4 pt-8 pb-2.5 text-white transition-opacity duration-200 ${
+        className={`absolute inset-x-0 bottom-0 z-30 bg-[#0b0b0f]/95 border-t border-white/10 px-3 sm:px-4 pt-2.5 pb-2.5 text-white transition-opacity duration-200 ${
           !isPlaying || !hasStarted ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100'
         }`}
       >
@@ -820,28 +799,9 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
           aria-hidden="true"
         />
 
-        {/* Solid Top Chrome Mask hiding YouTube title/avatar during fade-in after play/seek */}
-        <div
-          className={`pointer-events-none absolute inset-x-0 top-0 z-[12] transition-opacity duration-500 ${
-            maskTopBrand || !isPlaying ? 'opacity-100' : 'opacity-0'
-          }`}
-        >
-          <div className="h-20 bg-[#0b0b0f]" />
-          <div className="h-8 bg-gradient-to-b from-[#0b0b0f] to-transparent" />
-        </div>
-
-        {/* Bottom-Left Mask hiding YT copy-link circle during startup/seek fade */}
-        {isPlaying && hasStarted && maskTopBrand && (
-          <div className="pointer-events-none absolute bottom-1.5 left-1.5 w-20 h-16 rounded-xl bg-gradient-to-tr from-[#0b0b0f] via-[#0b0b0f]/95 to-transparent z-[14]" />
-        )}
-
-        {/* Bottom-Right Shield completely covering YouTube corner wordmark when control bar auto-hides */}
+        {/* Bottom-Right Corner Shield covering YouTube wordmark cleanly without shadows */}
         {isPlaying && hasStarted && ytVisualReady && (
-          <div
-            className={`pointer-events-none absolute bottom-1.5 right-1.5 z-[14] px-3.5 rounded-xl bg-[#0b0b0f] border border-white/10 flex items-center justify-center gap-1.5 text-[11px] font-semibold text-white/85 tracking-wide transition-all ${
-              maskTopBrand ? 'min-w-[190px] h-14' : 'min-w-[172px] h-11'
-            }`}
-          >
+          <div className="pointer-events-none absolute bottom-1.5 right-1.5 z-[14] px-3 min-w-[162px] h-9 rounded-lg bg-[#0b0b0f] border border-white/10 flex items-center justify-center gap-1.5 text-[11px] font-semibold text-white/85 tracking-wide">
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
             <span>LearnBiz Stream</span>
           </div>

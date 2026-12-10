@@ -22,6 +22,72 @@ const AppShell: React.FC = () => {
   const { route, toastMsg, products, site, backendReady } = useApp();
 
   React.useEffect(() => {
+    const isEditableTarget = (target: EventTarget | null) => {
+      if (!(target instanceof HTMLElement)) return false;
+      const tag = target.tagName;
+      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
+    };
+
+    const onContextMenu = (e: MouseEvent) => {
+      e.preventDefault();
+    };
+
+    const onSelectStart = (e: Event) => {
+      if (!isEditableTarget(e.target)) {
+        e.preventDefault();
+      }
+    };
+
+    const onCopyOrCut = (e: ClipboardEvent) => {
+      if (!isEditableTarget(e.target) && !isEditableTarget(document.activeElement)) {
+        e.preventDefault();
+      }
+    };
+
+    const onDragStart = (e: DragEvent) => {
+      e.preventDefault();
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      const key = e.key.toLowerCase();
+      const mod = e.ctrlKey || e.metaKey;
+      const inField = isEditableTarget(e.target) || isEditableTarget(document.activeElement);
+
+      const isInspectOrSave =
+        e.key === 'F12' ||
+        (mod && e.shiftKey && ['i', 'j', 'c', 'k'].includes(key)) ||
+        (mod && ['u', 's'].includes(key));
+
+      if (isInspectOrSave) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+
+      if (!inField && mod && ['c', 'x', 'a'].includes(key)) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+
+    document.addEventListener('contextmenu', onContextMenu, true);
+    document.addEventListener('selectstart', onSelectStart, true);
+    document.addEventListener('copy', onCopyOrCut, true);
+    document.addEventListener('cut', onCopyOrCut, true);
+    document.addEventListener('dragstart', onDragStart, true);
+    window.addEventListener('keydown', onKeyDown, true);
+
+    return () => {
+      document.removeEventListener('contextmenu', onContextMenu, true);
+      document.removeEventListener('selectstart', onSelectStart, true);
+      document.removeEventListener('copy', onCopyOrCut, true);
+      document.removeEventListener('cut', onCopyOrCut, true);
+      document.removeEventListener('dragstart', onDragStart, true);
+      window.removeEventListener('keydown', onKeyDown, true);
+    };
+  }, []);
+
+  React.useEffect(() => {
     const rawBrand = (site.sn || 'LearnBiz').trim();
     const brandTitle = rawBrand.toLowerCase().includes('academy') ? rawBrand : `${rawBrand} Academy`;
 
