@@ -29,7 +29,7 @@ export const PremiumFAQ: React.FC<PremiumFAQProps> = ({
             <HelpCircle className="w-3.5 h-3.5" />
             <span>Quick Answers</span>
           </div>
-          <h2 className="font-display text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight text-[var(--ink)]">
+          <h2 className="font-display text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight text-[#FF4C13]">
             FAQ
           </h2>
           <p className="text-sm md:text-base text-[var(--mute)]">{subtitle}</p>

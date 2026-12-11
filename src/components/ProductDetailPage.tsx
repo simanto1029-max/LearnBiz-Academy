@@ -48,6 +48,16 @@ function formatDuration(mins: number): string {
   return `${h ? `${h} ঘণ্টা ` : ''}${r ? `${r} মিনিট` : ''}`.trim();
 }
 
+function formatDurationEnglish(mins: number): string {
+  const m = Number(mins) || 0;
+  if (!m) return '';
+  const h = Math.floor(m / 60);
+  const r = m % 60;
+  const hPart = h ? `${h} ${h === 1 ? 'hr' : 'hrs'}` : '';
+  const mPart = r ? `${r} ${r === 1 ? 'min' : 'mins'}` : '';
+  return [hPart, mPart].filter(Boolean).join(' ');
+}
+
 export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
   const {
     user,
@@ -259,7 +269,9 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
   };
 
   const reviewValueText =
-    itemReviewCount > 0 ? `${itemRatingAvg} (${itemReviewCount}টি রিভিউ)` : '০টি রিভিউ (লিখুন)';
+    itemReviewCount > 0
+      ? `${itemRatingAvg} (${itemReviewCount} ${itemReviewCount === 1 ? 'Review' : 'Reviews'})`
+      : '0 Reviews (Write)';
 
   const specItems: {
     key: string;
@@ -271,37 +283,37 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
     ? [
         {
           key: 'format',
-          label: 'কোর্স ধরন',
-          value: product.type === 'master' ? 'মাস্টারক্লাস (রেকর্ডেড)' : 'রেকর্ডেড কোর্স',
+          label: 'Course Type',
+          value: product.type === 'master' ? 'Masterclass (Recorded)' : 'Recorded Course',
           icon: <Video className="w-4 h-4 text-[var(--red)]" />,
         },
         {
           key: 'lessons',
-          label: 'মোট ক্লাস',
-          value: `${totalLessons}টি লেসন`,
+          label: 'Total Classes',
+          value: `${totalLessons} ${totalLessons === 1 ? 'Lesson' : 'Lessons'}`,
           icon: <PlayCircle className="w-4 h-4 text-[var(--red)]" />,
         },
         {
           key: 'duration',
-          label: 'মোট সময়',
-          value: formatDuration(totalMinutes) || product.size || '—',
+          label: 'Class Duration',
+          value: formatDurationEnglish(totalMinutes) || product.size || '—',
           icon: <Clock className="w-4 h-4 text-[var(--red)]" />,
         },
         {
           key: 'enrolled',
-          label: 'ভর্তি হয়েছেন',
-          value: `${enrolledCount} জন`,
+          label: 'Enrolled',
+          value: `${enrolledCount} ${enrolledCount === 1 ? 'Student' : 'Students'}`,
           icon: <Users className="w-4 h-4 text-[var(--red)]" />,
         },
         {
           key: 'access',
-          label: 'অ্যাক্সেস',
-          value: 'লাইফটাইম',
+          label: 'Access',
+          value: 'Lifetime',
           icon: <InfinityIcon className="w-4 h-4 text-[var(--red)]" />,
         },
         {
           key: 'reviews',
-          label: 'রিভিউ',
+          label: 'Reviews',
           value: reviewValueText,
           icon: <Star className="w-4 h-4 text-amber-400 fill-amber-400" />,
           onClick: handleScrollToReviews,
@@ -310,31 +322,31 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
     : [
         {
           key: 'format',
-          label: 'ফরম্যাট',
+          label: 'Format',
           value: product.type === 'ebook' ? 'PDF / Web Read' : 'ZIP Archive',
           icon: <FileText className="w-4 h-4 text-[var(--red)]" />,
         },
         {
           key: 'size',
-          label: 'সাইজ',
-          value: product.size || 'ডিজিটাল ফাইল',
+          label: 'File Size',
+          value: product.size || 'Digital File',
           icon: <Download className="w-4 h-4 text-[var(--red)]" />,
         },
         {
           key: 'enrolled',
-          label: 'সংগ্রহ করেছেন',
-          value: `${enrolledCount} জন`,
+          label: 'Enrolled',
+          value: `${enrolledCount} ${enrolledCount === 1 ? 'Student' : 'Students'}`,
           icon: <Users className="w-4 h-4 text-[var(--red)]" />,
         },
         {
           key: 'access',
-          label: 'অ্যাক্সেস',
-          value: 'তাৎক্ষণিক ডাউনলোড',
+          label: 'Access',
+          value: 'Instant Download',
           icon: <InfinityIcon className="w-4 h-4 text-[var(--red)]" />,
         },
         {
           key: 'reviews',
-          label: 'রিভিউ',
+          label: 'Reviews',
           value: reviewValueText,
           icon: <Star className="w-4 h-4 text-amber-400 fill-amber-400" />,
           onClick: handleScrollToReviews,
@@ -394,7 +406,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
             {/* Clean Screenshot-Matched Course Curriculum (All Collapsed Initially, Centered Title Only) */}
             {product.modules.length > 0 && isSectionOn('cur') && (
               <div className="space-y-5">
-                <h2 className="text-2xl sm:text-3xl font-extrabold text-center text-[var(--ink)]">
+                <h2 className="text-2xl sm:text-3xl font-extrabold text-center text-[#FF4C13]">
                   কোর্স কারিকুলাম
                 </h2>
 
@@ -610,12 +622,12 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
                 )}
                 {isFree ? (
                   <span className="text-xs font-bold text-[var(--red)]">
-                    ১০০% ফ্রি অ্যাক্সেস
+                    100% Free Access
                   </span>
                 ) : (
                   discountPct > 0 && (
                     <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400">
-                      {discountPct}% ছাড়
+                      {discountPct}% OFF
                     </span>
                   )
                 )}
@@ -627,7 +639,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
                   onClick={handleEnrollClick}
                   className="lb-btn-shine mt-4 w-full py-3.5 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-base inline-flex items-center justify-center gap-2 cursor-pointer"
                 >
-                  <span>ড্যাশবোর্ডে শিখুন ({userEnrollment.progressPct}%)</span>
+                  <span>Continue Learning ({userEnrollment.progressPct}%)</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               ) : pendingOrder ? (
@@ -636,7 +648,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
                   onClick={() => navigate('/dashboard?tab=orders')}
                   className="lb-btn-shine mt-4 w-full py-3.5 px-5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-base inline-flex items-center justify-center gap-2 cursor-pointer"
                 >
-                  <span>পেমেন্ট যাচাই অপেক্ষমাণ</span>
+                  <span>Payment Verification Pending</span>
                 </button>
               ) : (
                 <button
@@ -644,7 +656,15 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
                   onClick={handleEnrollClick}
                   className="lb-btn-shine mt-4 w-full py-3.5 px-5 rounded-xl bg-gradient-to-r from-[var(--red)] to-[#ff5c1a] text-white font-bold text-base tracking-wide inline-flex items-center justify-center gap-2 shadow-[0_14px_28px_-10px_rgba(255,59,0,0.6)] cursor-pointer"
                 >
-                  <span>{isFree || !isCourse ? 'এখনই সংগ্রহ করুন' : 'এখনই ভর্তি হন (ENROLL)'}</span>
+                  <span>
+                    {isFree
+                      ? isCourse
+                        ? 'Start Free Course'
+                        : 'Get Free Access'
+                      : !isCourse
+                        ? 'Buy Now'
+                        : 'Enroll Now'}
+                  </span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               )}
@@ -653,8 +673,8 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
                 <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
                 <span>
                   {isFree
-                    ? 'সম্পূর্ণ ফ্রি — লগইন বা পেমেন্ট ছাড়াই সরাসরি অ্যাক্সেস'
-                    : 'নিরাপদ পেমেন্ট গেটওয়ে — সাথে সাথেই অ্যাক্সেস'}
+                    ? '100% Free — Instant Access Without Payment'
+                    : 'Secure Payment Gateway — Instant Access'}
                 </span>
               </div>
             </div>
@@ -664,7 +684,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
         {/* 4. Premium Product FAQ (Centered "FAQ" Heading Only) */}
         {faqItems.length > 0 && isSectionOn('faq') && (
           <Reveal className="min-w-0 lg:col-start-1 lg:row-start-3 space-y-5 pt-2">
-            <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-center text-[var(--ink)]">
+            <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-center text-[#FF4C13]">
               FAQ
             </h2>
 
