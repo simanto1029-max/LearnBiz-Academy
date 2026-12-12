@@ -90,8 +90,9 @@ service cloud.firestore {
       return d.keys().hasAll(['id', 'type', 'title', 'desc', 'price', 'published', 'createdAt', 'updatedAt'])
         && d.keys().hasOnly([
           'id', 'type', 'title', 'desc', 'price', 'oldPrice', 'badges', 'who', 'bio',
-          'level', 'size', 'lang', 'img', 'fileName', 'fileUrl', 'outcomes', 'modules',
-          'faq', 'sections', 'offerEnd', 'published', 'baseEnrolled', 'createdAt', 'updatedAt'
+          'level', 'size', 'lang', 'img', 'fileName', 'fileUrl', 'ebookDetails',
+          'digitalItems', 'outcomes', 'modules', 'faq', 'sections', 'offerEnd',
+          'published', 'baseEnrolled', 'createdAt', 'updatedAt'
         ])
         && isValidId(d.id)
         && d.type in ['course', 'master', 'ebook', 'template']
@@ -108,6 +109,8 @@ service cloud.firestore {
         && (!('img' in d) || isStringBounded(d.img, 0, 200000))
         && (!('fileName' in d) || isStringBounded(d.fileName, 0, 200))
         && (!('fileUrl' in d) || isStringBounded(d.fileUrl, 0, 200000))
+        && (!('ebookDetails' in d) || isStringBounded(d.ebookDetails, 0, 10000))
+        && (!('digitalItems' in d) || (d.digitalItems is list && d.digitalItems.size() <= 50 && (d.digitalItems.size() == 0 || d.digitalItems[0] is map)))
         && (!('outcomes' in d) || (d.outcomes is list && d.outcomes.size() <= 25 && (d.outcomes.size() == 0 || d.outcomes[0] is string)))
         && (!('modules' in d) || (d.modules is list && d.modules.size() <= 40 && (d.modules.size() == 0 || d.modules[0] is map)))
         && (!('faq' in d) || (d.faq is list && d.faq.size() <= 25 && (d.faq.size() == 0 || d.faq[0] is map)))

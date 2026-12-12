@@ -1757,30 +1757,49 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     async (product: Product) => {
       if (!isAdmin || !user) return;
       try {
+        const isVideoProduct = product.type === 'course' || product.type === 'master';
         const isFreeProduct = Number(product.price || 0) <= 0;
         const videoLessonsMap: Record<string, string> = {};
 
-        const sanitizedModules = (product.modules || []).map((mod) => ({
-          ...mod,
-          lessons: mod.lessons.map((lesson) => {
-            const normalizedUrl = normalizeStoredVideoSource(lesson.videoUrl);
-            if (normalizedUrl) {
-              videoLessonsMap[lesson.id] = normalizedUrl;
-            }
-            const hasVideo = Boolean(normalizedUrl || lesson.hasVideo);
-            // Strip paid locked lesson links from public /products catalog; keep preview/free playable
-            const keepPublicPreviewUrl = Boolean(lesson.preview || isFreeProduct);
-            return {
-              ...lesson,
-              hasVideo,
-              videoUrl: keepPublicPreviewUrl ? normalizedUrl : '',
-            };
-          }),
-        }));
+        const sanitizedModules = isVideoProduct
+          ? (product.modules || []).slice(0, 40).map((mod) => ({
+              ...mod,
+              lessons: mod.lessons.map((lesson) => {
+                const normalizedUrl = normalizeStoredVideoSource(lesson.videoUrl);
+                if (normalizedUrl) {
+                  videoLessonsMap[lesson.id] = normalizedUrl;
+                }
+                const hasVideo = Boolean(normalizedUrl || lesson.hasVideo);
+                // Strip paid locked lesson links from public /products catalog; keep preview/free playable
+                const keepPublicPreviewUrl = Boolean(lesson.preview || isFreeProduct);
+                return {
+                  ...lesson,
+                  hasVideo,
+                  videoUrl: keepPublicPreviewUrl ? normalizedUrl : '',
+                };
+              }),
+            }))
+          : [];
+
+        const sanitizedDigitalItems = (product.digitalItems || [])
+          .filter((item) => item.title && item.title.trim())
+          .slice(0, 50)
+          .map((item, idx) => ({
+            id: (item.id || `item_${idx + 1}`).trim().slice(0, 128),
+            title: item.title.trim().slice(0, 200),
+            description: (item.description || '').trim().slice(0, 1500),
+            meta: (item.meta || '').trim().slice(0, 60),
+          }));
 
         const publicProductPayload: Product = {
           ...product,
+          title: (product.title || '').trim().slice(0, 200),
+          desc: (product.desc || '').slice(0, 5000),
+          ebookDetails: (product.ebookDetails || '').trim().slice(0, 10000),
+          digitalItems: sanitizedDigitalItems,
           modules: sanitizedModules,
+          outcomes: (product.outcomes || []).slice(0, 25),
+          faq: (product.faq || []).slice(0, 25),
           oldPrice: product.oldPrice ?? null,
           offerEnd: product.offerEnd ?? null,
         };

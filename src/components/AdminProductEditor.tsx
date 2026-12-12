@@ -16,6 +16,7 @@ import {
   Image as ImageIcon,
   Layers,
   Link2,
+  Package,
   PlayCircle,
   Plus,
   ShieldCheck,
@@ -24,7 +25,7 @@ import {
   Video,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { CourseLesson, CourseModule, Product, ProductType } from '../types';
+import { CourseLesson, CourseModule, DigitalContentItem, Product, ProductType } from '../types';
 import {
   extractYouTubeVideoId,
   formatFileSizeLabel,
@@ -108,6 +109,10 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
 
   const [draft, setDraft] = useState<Product>(() => ({
     ...initialProduct,
+    ebookDetails: initialProduct.ebookDetails || '',
+    digitalItems: initialProduct.digitalItems
+      ? initialProduct.digitalItems.map((item) => ({ ...item }))
+      : [],
     sections: { ...initialProduct.sections },
     faq: initialProduct.faq ? initialProduct.faq.map((f) => ({ ...f })) : [],
     modules: initialProduct.modules
@@ -133,6 +138,8 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
   const [expandedExtras, setExpandedExtras] = useState<Record<string, boolean>>({});
   const [showBulkCur, setShowBulkCur] = useState(false);
   const [curText, setCurText] = useState(() => curriculumToText(initialProduct.modules || []));
+  const [showBulkDigital, setShowBulkDigital] = useState(false);
+  const [digitalBulkText, setDigitalBulkText] = useState('');
   const [showMoreDetails, setShowMoreDetails] = useState(false);
   const [showDigitalSection, setShowDigitalSection] = useState(
     initialProduct.type === 'ebook' || initialProduct.type === 'template' || Boolean(initialProduct.fileUrl)
@@ -271,6 +278,56 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
     setDraft({ ...draft, modules: next });
   };
 
+  const digitalItems = draft.digitalItems || [];
+
+  const addDigitalItem = () => {
+    const nextItem: DigitalContentItem = {
+      id: `item_${Date.now().toString(36)}_${digitalItems.length + 1}`,
+      title: '',
+      description: '',
+      meta: '',
+    };
+    setDraft({ ...draft, digitalItems: [...digitalItems, nextItem] });
+  };
+
+  const updateDigitalItem = (idx: number, patch: Partial<DigitalContentItem>) => {
+    const next = [...digitalItems];
+    next[idx] = { ...next[idx], ...patch };
+    setDraft({ ...draft, digitalItems: next });
+  };
+
+  const moveDigitalItem = (idx: number, dir: -1 | 1) => {
+    const target = idx + dir;
+    if (target < 0 || target >= digitalItems.length) return;
+    const next = [...digitalItems];
+    [next[idx], next[target]] = [next[target], next[idx]];
+    setDraft({ ...draft, digitalItems: next });
+  };
+
+  const applyBulkDigitalItems = () => {
+    const parsed: DigitalContentItem[] = [];
+    digitalBulkText.split('\n').forEach((rawLine, idx) => {
+      const line = rawLine.trim();
+      if (!line) return;
+      const parts = line.split('|').map((s) => s.trim());
+      if (!parts[0]) return;
+      parsed.push({
+        id: `item_${Date.now().toString(36)}_${idx}`,
+        title: parts[0].slice(0, 200),
+        meta: (parts[1] || '').slice(0, 60),
+        description: (parts[2] || '').slice(0, 1500),
+      });
+    });
+    if (parsed.length === 0) {
+      showToast('অন্তত একটি প্রোডাক্ট বা অধ্যায়ের নাম লিখুন');
+      return;
+    }
+    setDraft({ ...draft, digitalItems: [...digitalItems, ...parsed].slice(0, 50) });
+    setDigitalBulkText('');
+    setShowBulkDigital(false);
+    showToast(`${parsed.length}টি আইটেম যোগ করা হয়েছে`);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!draft.title.trim()) {
@@ -282,10 +339,22 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
       const next: Product = {
         ...draft,
         title: draft.title.trim(),
-        modules: draft.modules.map((m) => ({
-          ...m,
-          lessons: m.lessons.filter((l) => l.title.trim()),
-        })),
+        ebookDetails: (draft.ebookDetails || '').trim().slice(0, 10000),
+        digitalItems: (draft.digitalItems || [])
+          .filter((item) => item.title.trim())
+          .slice(0, 50)
+          .map((item, idx) => ({
+            id: item.id || `item_${idx + 1}`,
+            title: item.title.trim().slice(0, 200),
+            description: (item.description || '').trim().slice(0, 1500),
+            meta: (item.meta || '').trim().slice(0, 60),
+          })),
+        modules: isVideoFormat
+          ? draft.modules.map((m) => ({
+              ...m,
+              lessons: m.lessons.filter((l) => l.title.trim()),
+            }))
+          : [],
         faq: draft.faq.filter((f) => f.q.trim() && f.a.trim()),
         outcomes: outText
           .split('\n')
@@ -624,6 +693,196 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
     </section>
   );
 
+  const ebookContentBlock = (
+    <section className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-5 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-lg bg-[var(--soft)] text-[var(--red)] grid place-items-center shrink-0">
+            <BookOpen className="w-4 h-4" />
+          </div>
+          <div>
+            <h3 className="font-bold text-sm sm:text-base text-[var(--ink)]">
+              {draft.type === 'ebook' ? 'eBook / PDF Details & Included Contents' : 'Bundle Details & Included Products'}
+            </h3>
+            <p className="text-xs text-[var(--mute)] tabular-nums">
+              {digitalItems.length} {digitalItems.length === 1 ? 'item' : 'items'} added · Shown instead of course modules
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowBulkDigital((v) => !v)}
+            className="px-3 py-1.5 rounded-xl border border-[var(--line)] hover:border-[var(--red)] bg-[var(--bg)] text-xs font-semibold text-[var(--ink)] cursor-pointer transition-colors"
+          >
+            {showBulkDigital ? 'Close Bulk' : 'Bulk Add'}
+          </button>
+          <button
+            type="button"
+            onClick={addDigitalItem}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white text-xs font-bold cursor-pointer transition-colors"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Add Product / Chapter</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Rich PDF / Bundle Description */}
+      <label className="block text-xs font-semibold space-y-1.5">
+        <div className="flex items-center justify-between gap-2">
+          <span>Detailed PDF Description (এই PDF-এ কী কী থাকছে তার বিস্তারিত বিবরণ)</span>
+          <span className="text-[11px] font-normal text-[var(--mute)] tabular-nums">
+            {(draft.ebookDetails || '').length}/10000
+          </span>
+        </div>
+        <textarea
+          maxLength={10000}
+          value={draft.ebookDetails || ''}
+          onChange={(e) => setDraft({ ...draft, ebookDetails: e.target.value })}
+          placeholder="PDF বা ই-বুকের বিস্তারিত বর্ণনা লিখুন — কী কী টপিক কভার করা হয়েছে, কীভাবে গাইডটি কাজে লাগবে, অথবা বান্ডেলে কী কী ফাইল থাকছে..."
+          className="w-full min-h-[110px] px-3.5 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--bg)] text-sm text-[var(--ink)] placeholder:text-[var(--mute)]/70 focus:outline-none focus:border-[var(--red)] transition-colors"
+        />
+      </label>
+
+      {showBulkDigital && (
+        <div className="p-3.5 rounded-xl border border-[var(--line)] bg-[var(--bg)] space-y-2.5">
+          <div className="text-xs text-[var(--mute)]">
+            প্রতি লাইনে একটি আইটেম লিখুন: <code>Product or Chapter Name | Tag/Pages (optional) | Description</code>
+          </div>
+          <textarea
+            value={digitalBulkText}
+            onChange={(e) => setDigitalBulkText(e.target.value)}
+            placeholder={
+              'YouTube Thumbnail Psychology | 35 Pages PDF | High-CTR থাম্বনেইল কালার, ফন্ট ও লেআউট গাইড।\n50+ Editable PSD Pack | Bonus Bundle | রেডি-টু-ইউজ ফটোশপ ও ক্যানভা থাম্বনেইল টেমপ্লেট।'
+            }
+            className="w-full min-h-[110px] p-3 rounded-xl border border-[var(--line)] bg-[var(--card)] text-xs font-mono-num focus:outline-none focus:border-[var(--red)]"
+          />
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setShowBulkDigital(false)}
+              className="px-3 py-1.5 rounded-lg border border-[var(--line)] text-xs cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={applyBulkDigitalItems}
+              className="px-4 py-1.5 rounded-lg bg-[var(--red)] text-white text-xs font-bold cursor-pointer"
+            >
+              Add Items
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Included Products / Chapters List */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-semibold text-[var(--ink)]">
+            Included Products / Chapters (অনেকগুলো প্রোডাক্ট বা অধ্যায় থাকলে প্রতিটির নাম ও বিবরণ যোগ করুন)
+          </span>
+        </div>
+
+        {digitalItems.length === 0 ? (
+          <div className="p-6 rounded-xl border border-dashed border-[var(--line)] text-center space-y-2.5 bg-[var(--bg)]/50">
+            <Package className="w-6 h-6 text-[var(--mute)] mx-auto" />
+            <div className="text-xs text-[var(--mute)]">
+              PDF-এ একাধিক অধ্যায় বা একাধিক প্রোডাক্ট থাকলে নিচের বাটনে ক্লিক করে প্রতিটির নাম ও বিবরণ যোগ করুন।
+            </div>
+            <button
+              type="button"
+              onClick={addDigitalItem}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--red)] text-white text-xs font-bold cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Add First Product / Chapter</span>
+            </button>
+          </div>
+        ) : (
+          <div className="space-y-2.5">
+            {digitalItems.map((item, idx) => (
+              <div
+                key={item.id || idx}
+                className="p-3.5 rounded-xl border border-[var(--line)] bg-[var(--bg)]/70 space-y-2.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-2 text-xs font-bold text-[var(--ink)]">
+                    <span className="w-6 h-6 rounded-md bg-[var(--soft)] text-[var(--red)] grid place-items-center text-[11px] tabular-nums">
+                      {String(idx + 1).padStart(2, '0')}
+                    </span>
+                    <span>Item #{idx + 1}</span>
+                  </span>
+
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => moveDigitalItem(idx, -1)}
+                      disabled={idx === 0}
+                      aria-label="Move item up"
+                      className="p-1.5 rounded-lg border border-[var(--line)] bg-[var(--card)] text-[var(--mute)] hover:text-[var(--ink)] disabled:opacity-30 cursor-pointer"
+                    >
+                      <ArrowUp className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => moveDigitalItem(idx, 1)}
+                      disabled={idx === digitalItems.length - 1}
+                      aria-label="Move item down"
+                      className="p-1.5 rounded-lg border border-[var(--line)] bg-[var(--card)] text-[var(--mute)] hover:text-[var(--ink)] disabled:opacity-30 cursor-pointer"
+                    >
+                      <ArrowDown className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDraft({
+                          ...draft,
+                          digitalItems: digitalItems.filter((_, i) => i !== idx),
+                        })
+                      }
+                      aria-label="Delete item"
+                      className="p-1.5 rounded-lg border border-[var(--line)] bg-[var(--card)] text-[var(--red)] cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-[1fr_170px] gap-2.5">
+                  <input
+                    maxLength={200}
+                    value={item.title}
+                    onChange={(e) => updateDigitalItem(idx, { title: e.target.value })}
+                    placeholder="Product / Chapter Name (e.g. Viral Thumbnail PSD Pack)"
+                    className="w-full px-3 py-2 rounded-lg border border-[var(--line)] bg-[var(--card)] text-xs sm:text-sm font-semibold focus:outline-none focus:border-[var(--red)]"
+                  />
+                  <input
+                    maxLength={60}
+                    value={item.meta || ''}
+                    onChange={(e) => updateDigitalItem(idx, { meta: e.target.value })}
+                    placeholder="Tag / Pages (e.g. 40 Pages)"
+                    className="w-full px-3 py-2 rounded-lg border border-[var(--line)] bg-[var(--card)] text-xs focus:outline-none focus:border-[var(--red)]"
+                  />
+                </div>
+
+                <textarea
+                  maxLength={1500}
+                  value={item.description}
+                  onChange={(e) => updateDigitalItem(idx, { description: e.target.value })}
+                  placeholder="এই প্রোডাক্ট বা অধ্যায়ে কী কী রয়েছে তার সংক্ষিপ্ত বিবরণ লিখুন..."
+                  className="w-full min-h-[64px] px-3 py-2 rounded-lg border border-[var(--line)] bg-[var(--card)] text-xs sm:text-sm focus:outline-none focus:border-[var(--red)]"
+                />
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+
   const digitalFileBlock = (
     <section className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-5 space-y-4">
       <div className="flex items-center justify-between gap-2">
@@ -880,7 +1139,11 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
               <textarea
                 value={draft.desc}
                 onChange={(e) => setDraft({ ...draft, desc: e.target.value })}
-                placeholder="শিক্ষার্থীরা এই প্রোগ্রাম থেকে কী শিখবে..."
+                placeholder={
+                  isVideoFormat
+                    ? 'শিক্ষার্থীরা এই প্রোগ্রাম থেকে কী শিখবে...'
+                    : 'এই PDF বা ডিজিটাল প্রোডাক্টটির সংক্ষিপ্ত পরিচিতি...'
+                }
                 className="w-full min-h-[76px] px-3.5 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--bg)] text-sm focus:outline-none focus:border-[var(--red)] transition-colors"
               />
             </label>
@@ -897,11 +1160,11 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
               </label>
 
               <label className="text-xs font-semibold space-y-1.5">
-                <span>Duration / Pages</span>
+                <span>{isVideoFormat ? 'Duration / Pages' : 'Pages / File Size'}</span>
                 <input
                   value={draft.size}
                   onChange={(e) => setDraft({ ...draft, size: e.target.value })}
-                  placeholder="১২+ ঘণ্টা ভিডিও বা ১৪৮ পৃষ্ঠা PDF"
+                  placeholder={isVideoFormat ? '১২+ ঘণ্টা ভিডিও' : '১৪৮ পৃষ্ঠা PDF বা 2.5 MB'}
                   className={inputCls}
                 />
               </label>
@@ -915,7 +1178,11 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
                 className="text-xs font-semibold text-[var(--mute)] hover:text-[var(--ink)] inline-flex items-center gap-1 cursor-pointer"
               >
                 {showMoreDetails ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
-                <span>More Options (Badges, Level, Language, Outcomes)</span>
+                <span>
+                  {isVideoFormat
+                    ? 'More Options (Badges, Level, Language, Outcomes)'
+                    : 'More Options (Badges, Level, Language, Key Highlights)'}
+                </span>
               </button>
 
               {showMoreDetails && (
@@ -951,11 +1218,15 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
                   </div>
 
                   <label className="block text-xs font-semibold space-y-1.5">
-                    <span>What Students Will Learn (one per line)</span>
+                    <span>
+                      {isVideoFormat
+                        ? 'What Students Will Learn (one per line)'
+                        : 'Key Highlights / What Is Included (one per line)'}
+                    </span>
                     <textarea
                       value={outText}
                       onChange={(e) => setOutText(e.target.value)}
-                      placeholder="প্রতি লাইনে একটি করে আউটকাম লিখুন..."
+                      placeholder="প্রতি লাইনে একটি করে পয়েন্ট লিখুন..."
                       className="w-full min-h-[76px] px-3.5 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--bg)] text-sm focus:outline-none focus:border-[var(--red)] transition-colors"
                     />
                   </label>
@@ -964,8 +1235,15 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
             </div>
           </section>
 
-          {/* 2. Prioritized Order: Modules for Video Courses, File Upload for eBook/Template */}
-          {isVideoFormat ? curriculumBlock : digitalFileBlock}
+          {/* 2. Prioritized Order: Modules for Video Courses, Dedicated eBook/PDF Details + File Upload for eBook/Template */}
+          {isVideoFormat ? (
+            curriculumBlock
+          ) : (
+            <div className="space-y-5">
+              {ebookContentBlock}
+              {digitalFileBlock}
+            </div>
+          )}
 
           {/* 3. Pricing */}
           <section className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-5 space-y-4">

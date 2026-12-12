@@ -642,6 +642,10 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
         authorizedLessonVideo.studentName) ||
       'Student';
 
+    const isVideoProd = prod.type === 'course' || prod.type === 'master';
+    const digitalItems = (prod.digitalItems || []).filter((item) => item.title?.trim());
+    const hasSidebar =
+      (isVideoProd && prod.modules.length > 0) || (!isVideoProd && digitalItems.length > 0);
     const allModulesOpen =
       prod.modules.length > 0 && prod.modules.every((_, idx) => Boolean(expandedModules[idx]));
 
@@ -722,10 +726,14 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
         </div>
 
         {/* Main Classroom Grid */}
-        <div className="grid grid-cols-1 xl:grid-cols-[1.55fr_1fr] gap-5 items-start">
+        <div
+          className={`grid grid-cols-1 gap-5 items-start ${
+            hasSidebar ? 'xl:grid-cols-[1.55fr_1fr]' : ''
+          }`}
+        >
           {/* Player / Reader Card */}
           <div className="bg-[var(--card)] border border-[var(--line)] rounded-2xl overflow-hidden">
-            {prod.type === 'course' || prod.type === 'master' ? (
+            {isVideoProd ? (
               <>
                 <VideoPlayer
                   videoUrl={resolvedVideoUrl}
@@ -848,12 +856,21 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                   </div>
                   <div className="min-w-0">
                     <h3 className="text-xl font-bold text-[var(--ink)]">{prod.title}</h3>
-                    <p className="text-sm text-[var(--mute)] mt-1">{prod.desc}</p>
+                    {prod.desc && <p className="text-sm text-[var(--mute)] mt-1">{prod.desc}</p>}
                     {prod.fileName && (
                       <div className="text-xs font-mono-num text-[var(--red)] mt-1.5">{prod.fileName}</div>
                     )}
                   </div>
                 </div>
+
+                {prod.ebookDetails?.trim() && (
+                  <div className="p-4 rounded-xl bg-[var(--bg)] border border-[var(--line)] space-y-1.5">
+                    <div className="font-semibold text-sm text-[var(--ink)]">বিস্তারিত বিবরণ:</div>
+                    <p className="text-sm text-[var(--mute)] leading-relaxed whitespace-pre-line">
+                      {prod.ebookDetails}
+                    </p>
+                  </div>
+                )}
 
                 {prod.outcomes.length > 0 && (
                   <div className="p-4 rounded-xl bg-[var(--bg)] border border-[var(--line)] space-y-2">
@@ -951,8 +968,8 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
             )}
           </div>
 
-          {/* Curriculum Accordion Playlist Sidebar */}
-          {prod.modules.length > 0 && (
+          {/* Curriculum Accordion Playlist Sidebar (Video Courses Only) */}
+          {isVideoProd && prod.modules.length > 0 && (
             <div className="bg-[var(--card)] border border-[var(--line)] rounded-2xl overflow-hidden flex flex-col max-h-[680px] xl:sticky xl:top-20">
               <div className="px-4 py-3.5 border-b border-[var(--line)] bg-[var(--card)] space-y-2 shrink-0">
                 <div className="flex items-center justify-between gap-2">
@@ -1112,6 +1129,50 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                     </div>
                   );
                 })}
+              </div>
+            </div>
+          )}
+
+          {/* Included Products / Chapters Sidebar (eBooks & Digital Bundles) */}
+          {!isVideoProd && digitalItems.length > 0 && (
+            <div className="bg-[var(--card)] border border-[var(--line)] rounded-2xl overflow-hidden flex flex-col max-h-[680px] xl:sticky xl:top-20">
+              <div className="px-4 py-3.5 border-b border-[var(--line)] bg-[var(--card)] shrink-0">
+                <h4 className="font-bold text-[15px] text-[var(--ink)]">
+                  অন্তর্ভুক্ত প্রোডাক্ট ও অধ্যায়সমূহ
+                </h4>
+                <div className="text-[11px] text-[var(--mute)] tabular-nums mt-0.5">
+                  মোট {digitalItems.length}টি আইটেম অন্তর্ভুক্ত রয়েছে
+                </div>
+              </div>
+
+              <div className="p-3 pb-6 space-y-2.5 overflow-y-auto lb-scroll-clean">
+                {digitalItems.map((item, idx) => (
+                  <div
+                    key={item.id || idx}
+                    className="rounded-xl border border-[var(--line)] bg-[var(--bg)]/60 p-3.5 flex items-start gap-3"
+                  >
+                    <span className="w-7 h-7 rounded-lg bg-[var(--soft)] text-[var(--red)] font-bold text-xs grid place-items-center shrink-0 tabular-nums mt-0.5">
+                      {String(idx + 1).padStart(2, '0')}
+                    </span>
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <div className="text-[13px] font-bold text-[var(--ink)] leading-snug">
+                          {item.title}
+                        </div>
+                        {item.meta && (
+                          <span className="px-2 py-0.5 rounded-md border border-[var(--line)] bg-[var(--card)] text-[10.5px] font-semibold text-[var(--mute)]">
+                            {item.meta}
+                          </span>
+                        )}
+                      </div>
+                      {item.description && (
+                        <p className="text-xs text-[var(--mute)] leading-relaxed whitespace-pre-line">
+                          {item.description}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
           )}

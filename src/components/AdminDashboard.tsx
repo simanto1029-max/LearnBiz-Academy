@@ -164,6 +164,8 @@ export const AdminDashboard: React.FC = () => {
   const openEditor = (prod: Product) => {
     setEditing({
       ...prod,
+      ebookDetails: prod.ebookDetails || '',
+      digitalItems: prod.digitalItems ? prod.digitalItems.map((item) => ({ ...item })) : [],
       sections: { ...prod.sections },
       faq: prod.faq ? prod.faq.map((f) => ({ ...f })) : [],
       modules: prod.modules
@@ -193,6 +195,8 @@ export const AdminDashboard: React.FC = () => {
       img: '/src/assets/images/course_ecommerce_1796298056107.jpg',
       fileName: '',
       fileUrl: '',
+      ebookDetails: '',
+      digitalItems: [],
       outcomes: [],
       modules: [
         {

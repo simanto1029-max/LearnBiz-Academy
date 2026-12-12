@@ -37,6 +37,13 @@ export interface ProductSections {
   pay?: boolean;
 }
 
+export interface DigitalContentItem {
+  id: string;
+  title: string;
+  description: string;
+  meta?: string;
+}
+
 export interface Product {
   id: string;
   type: ProductType;
@@ -53,6 +60,8 @@ export interface Product {
   img: string;
   fileName?: string;
   fileUrl?: string;
+  ebookDetails?: string;
+  digitalItems?: DigitalContentItem[];
   outcomes: string[];
   modules: CourseModule[];
   faq: ProductFAQ[];

@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowDown,
   ArrowRight,
+  BookOpen,
   CheckCircle2,
   ChevronDown,
   Clock,
@@ -13,6 +14,7 @@ import {
   Infinity as InfinityIcon,
   Lock,
   Minus,
+  Package,
   Play,
   PlayCircle,
   Plus,
@@ -210,6 +212,12 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
   // Strictly per-product FAQs only (no random/global fallback)
   const faqItems = (product.faq || []).filter((f) => f.q.trim() && f.a.trim());
 
+  const digitalItems = (product.digitalItems || []).filter((item) => item.title?.trim());
+  const hasEbookDetails = Boolean(product.ebookDetails?.trim());
+  const hasShortDesc = Boolean(product.desc?.trim());
+  const hasDigitalContent =
+    !isCourse && (hasEbookDetails || hasShortDesc || digitalItems.length > 0 || product.outcomes.length > 0);
+
   const digitalUrls = getDigitalFileUrls(product.fileUrl);
   const effectivePreviewUrl =
     digitalUrls.previewUrl ||
@@ -400,176 +408,301 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
           </div>
         </div>
 
-        {/* 2. Course Curriculum Details (Digital File Delivery banner removed; single CTA triggers free view/download) */}
-        {product.modules.length > 0 && isSectionOn('cur') && (
+        {/* 2. Course Curriculum (Video Courses) OR Dedicated eBook/PDF Details (Digital Products) */}
+        {isCourse && product.modules.length > 0 && isSectionOn('cur') && (
           <Reveal className="space-y-8 min-w-0 lg:col-start-1 lg:row-start-2">
             {/* Clean Screenshot-Matched Course Curriculum (All Collapsed Initially, Centered Title Only) */}
-            {product.modules.length > 0 && isSectionOn('cur') && (
-              <div className="space-y-5">
-                <h2 className="text-2xl sm:text-3xl font-extrabold text-center text-[#FF4C13]">
-                  কোর্স কারিকুলাম
-                </h2>
+            <div className="space-y-5">
+              <h2 className="text-2xl sm:text-3xl font-extrabold text-center text-[#FF4C13]">
+                কোর্স কারিকুলাম
+              </h2>
 
-                <div className="space-y-3">
-                  {product.modules.map((mod, mIdx) => {
-                    const isOpen = expandedModules.includes(mIdx);
-                    const modMinutes = mod.lessons.reduce((acc, l) => acc + (Number(l.duration) || 0), 0);
-                    const badgePalette =
-                      mIdx % 3 === 0
-                        ? 'bg-blue-50 text-blue-600 border-blue-200/80 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800/60'
-                        : mIdx % 3 === 1
-                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200/80 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/60'
-                          : 'bg-sky-50 text-sky-700 border-sky-200/80 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800/60';
+              <div className="space-y-3">
+                {product.modules.map((mod, mIdx) => {
+                  const isOpen = expandedModules.includes(mIdx);
+                  const modMinutes = mod.lessons.reduce((acc, l) => acc + (Number(l.duration) || 0), 0);
+                  const badgePalette =
+                    mIdx % 3 === 0
+                      ? 'bg-blue-50 text-blue-600 border-blue-200/80 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800/60'
+                      : mIdx % 3 === 1
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200/80 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/60'
+                        : 'bg-sky-50 text-sky-700 border-sky-200/80 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800/60';
 
-                    return (
-                      <div
-                        key={mIdx}
-                        className={`rounded-2xl border bg-[var(--card)] overflow-hidden transition-all duration-200 ${
-                          isOpen
-                            ? 'border-[var(--red)]/40 shadow-[0_14px_32px_-20px_rgba(255,59,0,0.18)]'
-                            : 'border-[var(--line)] hover:border-[var(--red)]/30 shadow-[0_4px_14px_-10px_rgba(15,23,42,0.08)]'
-                        }`}
+                  return (
+                    <div
+                      key={mIdx}
+                      className={`rounded-2xl border bg-[var(--card)] overflow-hidden transition-all duration-200 ${
+                        isOpen
+                          ? 'border-[var(--red)]/40 shadow-[0_14px_32px_-20px_rgba(255,59,0,0.18)]'
+                          : 'border-[var(--line)] hover:border-[var(--red)]/30 shadow-[0_4px_14px_-10px_rgba(15,23,42,0.08)]'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => toggleModule(mIdx)}
+                        aria-expanded={isOpen}
+                        className="w-full flex items-center justify-between gap-3 px-4 sm:px-5 py-4 cursor-pointer text-left hover:bg-[var(--bg)]/45 transition-colors"
                       >
-                        <button
-                          type="button"
-                          onClick={() => toggleModule(mIdx)}
-                          aria-expanded={isOpen}
-                          className="w-full flex items-center justify-between gap-3 px-4 sm:px-5 py-4 cursor-pointer text-left hover:bg-[var(--bg)]/45 transition-colors"
-                        >
-                          <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
-                            <span
-                              className={`w-11 h-11 rounded-xl grid place-items-center font-display font-extrabold text-sm shrink-0 tabular-nums transition-colors ${
-                                isOpen
-                                  ? 'bg-[var(--red)] text-white shadow-[0_8px_18px_-6px_rgba(255,59,0,0.5)]'
-                                  : 'bg-[#fff0ed] dark:bg-[var(--soft)] text-[var(--red)]'
-                              }`}
-                            >
-                              {String(mIdx + 1).padStart(2, '0')}
-                            </span>
+                        <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
+                          <span
+                            className={`w-11 h-11 rounded-xl grid place-items-center font-display font-extrabold text-sm shrink-0 tabular-nums transition-colors ${
+                              isOpen
+                                ? 'bg-[var(--red)] text-white shadow-[0_8px_18px_-6px_rgba(255,59,0,0.5)]'
+                                : 'bg-[#fff0ed] dark:bg-[var(--soft)] text-[var(--red)]'
+                            }`}
+                          >
+                            {String(mIdx + 1).padStart(2, '0')}
+                          </span>
 
-                            <div className="min-w-0 space-y-1">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <span className="font-bold text-[15px] sm:text-base text-[var(--ink)] leading-snug">
-                                  {mod.title}
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-bold text-[15px] sm:text-base text-[var(--ink)] leading-snug">
+                                {mod.title}
+                              </span>
+                              {mod.badge && (
+                                <span
+                                  className={`inline-flex items-center px-2.5 py-0.5 rounded-full border text-[10px] font-extrabold uppercase tracking-wider leading-none ${badgePalette}`}
+                                >
+                                  {mod.badge}
                                 </span>
-                                {mod.badge && (
-                                  <span
-                                    className={`inline-flex items-center px-2.5 py-0.5 rounded-full border text-[10px] font-extrabold uppercase tracking-wider leading-none ${badgePalette}`}
-                                  >
-                                    {mod.badge}
-                                  </span>
-                                )}
-                              </div>
+                              )}
+                            </div>
 
-                              <div className="flex items-center gap-3.5 text-xs text-[var(--mute)] tabular-nums">
+                            <div className="flex items-center gap-3.5 text-xs text-[var(--mute)] tabular-nums">
+                              <span className="inline-flex items-center gap-1">
+                                <PlayCircle className="w-3.5 h-3.5 opacity-80 shrink-0" />
+                                <span>{mod.lessons.length} lessons</span>
+                              </span>
+                              {modMinutes > 0 && (
                                 <span className="inline-flex items-center gap-1">
-                                  <PlayCircle className="w-3.5 h-3.5 opacity-80 shrink-0" />
-                                  <span>{mod.lessons.length} lessons</span>
+                                  <Clock className="w-3.5 h-3.5 opacity-80 shrink-0" />
+                                  <span>{formatDuration(modMinutes)}</span>
                                 </span>
-                                {modMinutes > 0 && (
-                                  <span className="inline-flex items-center gap-1">
-                                    <Clock className="w-3.5 h-3.5 opacity-80 shrink-0" />
-                                    <span>{formatDuration(modMinutes)}</span>
-                                  </span>
-                                )}
-                              </div>
+                              )}
                             </div>
                           </div>
+                        </div>
 
-                          <ChevronDown
-                            className={`w-4 h-4 shrink-0 transition-transform duration-200 ${
-                              isOpen ? 'rotate-180 text-[var(--red)]' : 'text-[var(--mute)]'
-                            }`}
-                          />
-                        </button>
+                        <ChevronDown
+                          className={`w-4 h-4 shrink-0 transition-transform duration-200 ${
+                            isOpen ? 'rotate-180 text-[var(--red)]' : 'text-[var(--mute)]'
+                          }`}
+                        />
+                      </button>
 
-                        <AnimatePresence initial={false}>
-                          {isOpen && (
-                            <motion.div
-                              initial={{ opacity: 0, height: 0 }}
-                              animate={{ opacity: 1, height: 'auto' }}
-                              exit={{ opacity: 0, height: 0 }}
-                              transition={{ duration: 0.24, ease: PREMIUM_EASE }}
-                              className="overflow-hidden"
-                            >
-                              <ul className="border-t border-[var(--line)] bg-[var(--bg)]/40 divide-y divide-[var(--line)]">
-                                {mod.lessons.map((lesson, lIdx) => {
-                                  const canPlay =
-                                    Boolean(userEnrollment) || isFree || Boolean(lesson.preview) || (mIdx === 0 && lIdx === 0);
-                                  return (
-                                    <li
-                                      key={lesson.id || lIdx}
-                                      className="px-4 sm:px-6 py-3.5 sm:py-4 flex items-start sm:items-center justify-between gap-3.5 hover:bg-[var(--card)]/70 transition-colors"
-                                    >
-                                      <div className="flex items-start gap-3 min-w-0">
-                                        <span
-                                          className={`mt-0.5 w-8 h-8 rounded-full grid place-items-center shrink-0 ${
-                                            canPlay
-                                              ? 'bg-[var(--soft)] text-[var(--red)]'
-                                              : 'bg-[var(--card)] border border-[var(--line)] text-[var(--mute)]'
-                                          }`}
-                                        >
-                                          {canPlay ? <Play className="w-3.5 h-3.5 fill-current ml-0.5" /> : <Lock className="w-3.5 h-3.5" />}
-                                        </span>
+                      <AnimatePresence initial={false}>
+                        {isOpen && (
+                          <motion.div
+                            initial={{ opacity: 0, height: 0 }}
+                            animate={{ opacity: 1, height: 'auto' }}
+                            exit={{ opacity: 0, height: 0 }}
+                            transition={{ duration: 0.24, ease: PREMIUM_EASE }}
+                            className="overflow-hidden"
+                          >
+                            <ul className="border-t border-[var(--line)] bg-[var(--bg)]/40 divide-y divide-[var(--line)]">
+                              {mod.lessons.map((lesson, lIdx) => {
+                                const canPlay =
+                                  Boolean(userEnrollment) || isFree || Boolean(lesson.preview) || (mIdx === 0 && lIdx === 0);
+                                return (
+                                  <li
+                                    key={lesson.id || lIdx}
+                                    className="px-4 sm:px-6 py-3.5 sm:py-4 flex items-start sm:items-center justify-between gap-3.5 hover:bg-[var(--card)]/70 transition-colors"
+                                  >
+                                    <div className="flex items-start gap-3 min-w-0">
+                                      <span
+                                        className={`mt-0.5 w-8 h-8 rounded-full grid place-items-center shrink-0 ${
+                                          canPlay
+                                            ? 'bg-[var(--soft)] text-[var(--red)]'
+                                            : 'bg-[var(--card)] border border-[var(--line)] text-[var(--mute)]'
+                                        }`}
+                                      >
+                                        {canPlay ? <Play className="w-3.5 h-3.5 fill-current ml-0.5" /> : <Lock className="w-3.5 h-3.5" />}
+                                      </span>
 
-                                        <div className="min-w-0 space-y-1">
-                                          <div className="flex items-center flex-wrap gap-2">
-                                            <span className="font-semibold text-sm sm:text-[15px] text-[var(--ink)] leading-snug break-words">
-                                              {mIdx + 1}.{lIdx + 1} — {lesson.title}
+                                      <div className="min-w-0 space-y-1">
+                                        <div className="flex items-center flex-wrap gap-2">
+                                          <span className="font-semibold text-sm sm:text-[15px] text-[var(--ink)] leading-snug break-words">
+                                            {mIdx + 1}.{lIdx + 1} — {lesson.title}
+                                          </span>
+                                          {!userEnrollment && canPlay && (
+                                            <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
+                                              {isFree ? 'Free' : 'Free Preview'}
                                             </span>
-                                            {!userEnrollment && canPlay && (
-                                              <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
-                                                {isFree ? 'Free' : 'Free Preview'}
-                                              </span>
-                                            )}
-                                          </div>
-                                          {lesson.summary && (
-                                            <p className="text-xs sm:text-[13px] text-[var(--mute)] leading-relaxed">
-                                              {lesson.summary}
-                                            </p>
                                           )}
                                         </div>
+                                        {lesson.summary && (
+                                          <p className="text-xs sm:text-[13px] text-[var(--mute)] leading-relaxed">
+                                            {lesson.summary}
+                                          </p>
+                                        )}
                                       </div>
+                                    </div>
 
-                                      <div className="flex items-center gap-2.5 shrink-0 tabular-nums pt-0.5 sm:pt-0">
-                                        {lesson.duration > 0 && (
-                                          <span className="hidden sm:inline-flex items-center gap-1 text-xs text-[var(--mute)]">
-                                            <Clock className="w-3.5 h-3.5 opacity-75" />
-                                            <span>{formatDuration(lesson.duration)}</span>
-                                          </span>
-                                        )}
-                                        {canPlay && (
-                                          <button
-                                            type="button"
-                                            onClick={() => {
-                                              if (userEnrollment) {
-                                                navigate(`/dashboard?play=${product.id}`);
-                                              } else if (isFree) {
-                                                setActiveFreeLesson(lesson);
-                                                setFreeCourseOpen(true);
-                                              } else {
-                                                setPreviewLesson(lesson);
-                                              }
-                                            }}
-                                            className="lb-press px-3 py-1.5 rounded-lg bg-[var(--soft)] text-xs font-bold text-[var(--red)] hover:bg-[var(--red)] hover:text-white transition-colors cursor-pointer whitespace-nowrap"
-                                          >
-                                            {userEnrollment || isFree ? 'দেখুন' : 'প্রিভিউ'}
-                                          </button>
-                                        )}
-                                      </div>
-                                    </li>
-                                  );
-                                })}
-                              </ul>
-                            </motion.div>
-                          )}
-                        </AnimatePresence>
-                      </div>
-                    );
-                  })}
-                </div>
+                                    <div className="flex items-center gap-2.5 shrink-0 tabular-nums pt-0.5 sm:pt-0">
+                                      {lesson.duration > 0 && (
+                                        <span className="hidden sm:inline-flex items-center gap-1 text-xs text-[var(--mute)]">
+                                          <Clock className="w-3.5 h-3.5 opacity-75" />
+                                          <span>{formatDuration(lesson.duration)}</span>
+                                        </span>
+                                      )}
+                                      {canPlay && (
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            if (userEnrollment) {
+                                              navigate(`/dashboard?play=${product.id}`);
+                                            } else if (isFree) {
+                                              setActiveFreeLesson(lesson);
+                                              setFreeCourseOpen(true);
+                                            } else {
+                                              setPreviewLesson(lesson);
+                                            }
+                                          }}
+                                          className="lb-press px-3 py-1.5 rounded-lg bg-[var(--soft)] text-xs font-bold text-[var(--red)] hover:bg-[var(--red)] hover:text-white transition-colors cursor-pointer whitespace-nowrap"
+                                        >
+                                          {userEnrollment || isFree ? 'দেখুন' : 'প্রিভিউ'}
+                                        </button>
+                                      )}
+                                    </div>
+                                  </li>
+                                );
+                              })}
+                            </ul>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+                    </div>
+                  );
+                })}
               </div>
-            )}
+            </div>
+          </Reveal>
+        )}
+
+        {!isCourse && hasDigitalContent && isSectionOn('cur') && (
+          <Reveal className="space-y-6 min-w-0 lg:col-start-1 lg:row-start-2">
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-center text-[#FF4C13]">
+              {product.type === 'ebook' ? 'PDF ও প্রোডাক্ট বিস্তারিত' : 'ডিজিটাল বান্ডেল বিস্তারিত'}
+            </h2>
+
+            <div className="space-y-4">
+              {/* Overview & Key Highlights Card */}
+              {(hasEbookDetails || hasShortDesc || product.outcomes.length > 0) && (
+                <div className="rounded-2xl border border-[var(--line)] bg-[var(--card)] p-5 sm:p-6 space-y-5 shadow-[0_4px_18px_-12px_rgba(15,23,42,0.08)]">
+                  <div className="flex flex-wrap items-center justify-between gap-2.5 pb-3.5 border-b border-[var(--line)]">
+                    <div className="flex items-center gap-2.5">
+                      <span className="w-9 h-9 rounded-xl bg-[#fff0ed] dark:bg-[var(--soft)] text-[var(--red)] grid place-items-center shrink-0">
+                        <BookOpen className="w-4 h-4" />
+                      </span>
+                      <div>
+                        <h3 className="font-bold text-base text-[var(--ink)]">
+                          {product.type === 'ebook' ? 'এই PDF-এ যা যা থাকছে' : 'এই বান্ডেলে যা যা থাকছে'}
+                        </h3>
+                        <div className="text-xs text-[var(--mute)]">
+                          {product.type === 'ebook' ? 'বিস্তারিত বিবরণ ও মূল বিষয়বস্তু' : 'বান্ডেল ওভারভিউ ও ফিচারসমূহ'}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--mute)]">
+                      {product.size && (
+                        <span className="px-2.5 py-1 rounded-lg bg-[var(--bg)] border border-[var(--line)] font-semibold text-[var(--ink)]">
+                          {product.size}
+                        </span>
+                      )}
+                      {product.lang && (
+                        <span className="px-2.5 py-1 rounded-lg bg-[var(--bg)] border border-[var(--line)]">
+                          {product.lang}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {(hasShortDesc || hasEbookDetails) && (
+                    <div className="space-y-3 text-sm sm:text-[15px] text-[var(--ink)]/90 leading-relaxed">
+                      {hasShortDesc && (
+                        <p className={hasEbookDetails ? 'font-medium text-[var(--ink)]' : 'whitespace-pre-line text-[var(--mute)]'}>
+                          {product.desc}
+                        </p>
+                      )}
+                      {hasEbookDetails && (
+                        <p className="whitespace-pre-line text-[var(--mute)]">
+                          {product.ebookDetails}
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  {product.outcomes.length > 0 && (
+                    <div className="pt-3 border-t border-[var(--line)] space-y-2.5">
+                      <div className="text-xs font-bold uppercase tracking-wider text-[var(--mute)]">
+                        মূল হাইলাইটস
+                      </div>
+                      <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-sm text-[var(--ink)]/90">
+                        {product.outcomes.map((item, oIdx) => (
+                          <li key={oIdx} className="flex items-start gap-2">
+                            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                            <span className="leading-snug">{item}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Included Products / Chapters List */}
+              {digitalItems.length > 0 && (
+                <div className="rounded-2xl border border-[var(--line)] bg-[var(--card)] p-5 sm:p-6 space-y-4 shadow-[0_4px_18px_-12px_rgba(15,23,42,0.08)]">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5">
+                      <span className="w-9 h-9 rounded-xl bg-[#fff0ed] dark:bg-[var(--soft)] text-[var(--red)] grid place-items-center shrink-0">
+                        <Package className="w-4 h-4" />
+                      </span>
+                      <div>
+                        <h3 className="font-bold text-base text-[var(--ink)]">
+                          অন্তর্ভুক্ত প্রোডাক্ট ও অধ্যায়সমূহ
+                        </h3>
+                        <p className="text-xs text-[var(--mute)] tabular-nums">
+                          মোট {digitalItems.length}টি আইটেম অন্তর্ভুক্ত রয়েছে
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    {digitalItems.map((item, idx) => (
+                      <div
+                        key={item.id || idx}
+                        className="rounded-xl border border-[var(--line)] bg-[var(--bg)]/55 p-4 flex items-start gap-3.5"
+                      >
+                        <span className="w-9 h-9 rounded-xl bg-[#fff0ed] dark:bg-[var(--soft)] text-[var(--red)] font-display font-extrabold text-xs grid place-items-center shrink-0 tabular-nums mt-0.5">
+                          {String(idx + 1).padStart(2, '0')}
+                        </span>
+
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h4 className="font-bold text-[15px] text-[var(--ink)] leading-snug">
+                              {item.title}
+                            </h4>
+                            {item.meta && (
+                              <span className="inline-flex items-center px-2.5 py-0.5 rounded-md border border-[var(--line)] bg-[var(--card)] text-[11px] font-semibold text-[var(--mute)]">
+                                {item.meta}
+                              </span>
+                            )}
+                          </div>
+                          {item.description && (
+                            <p className="text-xs sm:text-sm text-[var(--mute)] leading-relaxed whitespace-pre-line">
+                              {item.description}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
           </Reveal>
         )}
 
@@ -899,8 +1032,32 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
                 </div>
               </div>
 
-              {product.desc && (
-                <p className="text-sm text-[var(--mute)] leading-relaxed">{product.desc}</p>
+              {(product.desc || product.ebookDetails) && (
+                <div className="space-y-2 text-sm text-[var(--mute)] leading-relaxed">
+                  {product.desc && <p>{product.desc}</p>}
+                  {product.ebookDetails && <p className="whitespace-pre-line">{product.ebookDetails}</p>}
+                </div>
+              )}
+
+              {digitalItems.length > 0 && (
+                <div className="p-4 rounded-xl bg-[var(--bg)] border border-[var(--line)] space-y-2.5">
+                  <div className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                    অন্তর্ভুক্ত প্রোডাক্ট ও অধ্যায়সমূহ ({digitalItems.length})
+                  </div>
+                  <div className="space-y-2">
+                    {digitalItems.map((item, idx) => (
+                      <div key={item.id || idx} className="text-xs sm:text-sm">
+                        <div className="font-semibold text-[var(--ink)]">
+                          {idx + 1}. {item.title}
+                          {item.meta ? ` (${item.meta})` : ''}
+                        </div>
+                        {item.description && (
+                          <div className="text-xs text-[var(--mute)] mt-0.5">{item.description}</div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
               )}
 
               {product.outcomes.length > 0 && (
