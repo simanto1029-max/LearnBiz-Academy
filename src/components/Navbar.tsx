@@ -17,7 +17,7 @@ import { BRAND_LOGO_IMG } from '../data/defaults';
 import { PREMIUM_EASE } from './MotionPrimitives';
 
 export const Navbar: React.FC = () => {
-  const { user, isAdmin, authReady, siteLoaded, theme, toggleTheme, route, navigate, site, setAuthPromptOpen, logout } = useApp();
+  const { user, isAdmin, authReady, siteLoaded, products, theme, toggleTheme, route, navigate, site, setAuthPromptOpen, logout } = useApp();
   const [mobileOpen, setMobileOpen] = useState(false);
   const hadAuthHint = (() => {
     try {
@@ -34,9 +34,18 @@ export const Navbar: React.FC = () => {
   // Dedicated workspace routes (Admin Panel & logged-in Student Dashboard) use their own SaaS topbar/sidebar
   if (route.name === 'admin' || (route.name === 'dashboard' && user)) return null;
 
+  const detailProduct =
+    route.name === 'detail' ? products.find((p) => p.id === route.id) : undefined;
+  const pathnameLower =
+    typeof window !== 'undefined' ? window.location.pathname.toLowerCase() : '';
+
   const currentKey =
     route.name === 'detail'
-      ? 'courses'
+      ? detailProduct?.type === 'ebook' || pathnameLower.startsWith('/ebook')
+        ? 'ebooks'
+        : detailProduct?.type === 'template'
+          ? 'shop'
+          : 'courses'
       : route.name === 'home' || route.name === 'courses' || route.name === 'ebooks' || route.name === 'shop'
         ? route.name
         : '';
