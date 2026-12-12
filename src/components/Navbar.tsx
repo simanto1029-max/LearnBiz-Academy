@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { BRAND_LOGO_IMG } from '../data/defaults';
+import { resolveProductByParam } from '../utils/routing';
 import { PREMIUM_EASE } from './MotionPrimitives';
 
 export const Navbar: React.FC = () => {
@@ -35,7 +36,7 @@ export const Navbar: React.FC = () => {
   if (route.name === 'admin' || (route.name === 'dashboard' && user)) return null;
 
   const detailProduct =
-    route.name === 'detail' ? products.find((p) => p.id === route.id) : undefined;
+    route.name === 'detail' ? resolveProductByParam(route.id, products) : undefined;
   const pathnameLower =
     typeof window !== 'undefined' ? window.location.pathname.toLowerCase() : '';
 
@@ -43,7 +44,7 @@ export const Navbar: React.FC = () => {
     route.name === 'detail'
       ? detailProduct?.type === 'ebook' || pathnameLower.startsWith('/ebook')
         ? 'ebooks'
-        : detailProduct?.type === 'template'
+        : detailProduct?.type === 'template' || pathnameLower.startsWith('/shop')
           ? 'shop'
           : 'courses'
       : route.name === 'home' || route.name === 'courses' || route.name === 'ebooks' || route.name === 'shop'

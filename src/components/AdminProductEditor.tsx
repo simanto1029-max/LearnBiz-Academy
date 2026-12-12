@@ -37,6 +37,7 @@ import {
   optimizeImageUpload,
   uploadFirestoreDigitalFile,
 } from '../utils/media';
+import { getProductUrl } from '../utils/routing';
 
 interface AdminProductEditorProps {
   initialProduct: Product;
@@ -107,7 +108,7 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
   onSave,
   onCancel,
 }) => {
-  const { user, site, formatPrice, navigate, showToast, fetchCourseVideoMap } = useApp();
+  const { user, site, products, formatPrice, navigate, showToast, fetchCourseVideoMap } = useApp();
 
   const [draft, setDraft] = useState<Product>(() => {
     const initIsVideo = initialProduct.type === 'course' || initialProduct.type === 'master';
@@ -1202,7 +1203,7 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
           {isExisting && (
             <button
               type="button"
-              onClick={() => navigate(draft.type === 'ebook' ? `/ebook/${draft.id}` : `/course/${draft.id}`)}
+              onClick={() => navigate(getProductUrl(draft, products))}
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[var(--line)] hover:border-[var(--red)] bg-[var(--bg)] text-xs font-semibold text-[var(--ink)] cursor-pointer transition-colors"
             >
               <Eye className="w-3.5 h-3.5 text-[var(--red)]" />

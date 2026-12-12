@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { ArrowRight, CheckCircle2, Clock, Home, ReceiptText } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { getStudentDashboardUrl, resolveProductByParam } from '../utils/routing';
 
 interface ThankYouPageProps {
   orderId: string;
@@ -20,7 +21,7 @@ export const ThankYouPage: React.FC<ThankYouPageProps> = ({
   const { products, orders, user, profile, formatPrice, navigate } = useApp();
   const pixelFiredRef = useRef<string | null>(null);
 
-  const product = useMemo(() => products.find((p) => p.id === itemId), [products, itemId]);
+  const product = useMemo(() => resolveProductByParam(itemId, products), [products, itemId]);
   const matchedOrder = useMemo(() => orders.find((o) => o.id === orderId), [orders, orderId]);
 
   const resolvedOrderId = orderId || matchedOrder?.id || '—';
@@ -144,7 +145,15 @@ export const ThankYouPage: React.FC<ThankYouPageProps> = ({
           <button
             type="button"
             onClick={() =>
-              navigate(manual ? '/dashboard?tab=orders' : itemId ? `/dashboard?play=${itemId}` : '/dashboard')
+              navigate(
+                manual
+                  ? '/dashboard/orders'
+                  : product
+                    ? getStudentDashboardUrl({ product, allProducts: products })
+                    : itemId
+                      ? `/dashboard?play=${itemId}`
+                      : '/dashboard'
+              )
             }
             className="flex-1 py-3.5 px-5 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white font-bold text-sm inline-flex items-center justify-center gap-2 cursor-pointer"
           >

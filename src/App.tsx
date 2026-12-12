@@ -17,6 +17,7 @@ import { LegalPage } from './components/LegalPage';
 import { AiChatWidget } from './components/AiChatWidget';
 import { PREMIUM_EASE, ScrollProgressBar } from './components/MotionPrimitives';
 import { BRAND_LOGO_IMG } from './data/defaults';
+import { resolveProductByParam } from './utils/routing';
 
 const AppShell: React.FC = () => {
   const { route, toastMsg, products, site, backendReady } = useApp();
@@ -99,10 +100,10 @@ const AppShell: React.FC = () => {
     else if (route.name === 'dashboard') pageTitle = `স্টুডেন্ট ড্যাশবোর্ড — ${brandTitle}`;
     else if (route.name === 'admin') pageTitle = `অ্যাডমিন প্যানেল — ${brandTitle}`;
     else if (route.name === 'detail') {
-      const prod = products.find((p) => p.id === route.id);
+      const prod = resolveProductByParam(route.id, products);
       pageTitle = prod ? `${prod.title} — ${brandTitle}` : `প্রোগ্রাম বিস্তারিত — ${brandTitle}`;
     } else if (route.name === 'checkout') {
-      const prod = products.find((p) => p.id === route.id);
+      const prod = resolveProductByParam(route.id, products);
       pageTitle = prod ? `Checkout: ${prod.title} — ${brandTitle}` : `Checkout — ${brandTitle}`;
     } else if (route.name === 'thankyou') {
       pageTitle = `Order Confirmed — ${brandTitle}`;
@@ -211,7 +212,14 @@ const AppShell: React.FC = () => {
           />
         );
       case 'dashboard':
-        return <StudentDashboard initialTab={route.tab} initialPlayId={route.playId} />;
+        return (
+          <StudentDashboard
+            initialTab={route.tab}
+            initialSubTab={route.subTab}
+            initialPlayId={route.playId}
+            initialLessonParam={route.lessonParam}
+          />
+        );
       case 'admin':
         return <AdminDashboard />;
       case 'legal':

@@ -34,6 +34,7 @@ import {
   resolveFirestoreFileObjectUrl,
   triggerDigitalDownload,
 } from '../utils/media';
+import { getCheckoutUrl, getStudentDashboardUrl, resolveProductByParam } from '../utils/routing';
 import { PREMIUM_EASE, Reveal, StaggerGrid, StaggerItem } from './MotionPrimitives';
 import { ProductCard } from './ProductCard';
 import { ReviewSection } from './ReviewSection';
@@ -77,7 +78,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
     showToast,
   } = useApp();
 
-  const product = useMemo(() => products.find((p) => p.id === id), [products, id]);
+  const product = useMemo(() => resolveProductByParam(id, products), [products, id]);
   const [previewLesson, setPreviewLesson] = useState<CourseLesson | null>(null);
   const [freeResourceOpen, setFreeResourceOpen] = useState(false);
   const [showFreePdfReader, setShowFreePdfReader] = useState(false);
@@ -95,6 +96,8 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
   const [downloadingFile, setDownloadingFile] = useState(false);
   const [freeVideoMap, setFreeVideoMap] = useState<Record<string, string>>({});
 
+  const resolvedProductId = product?.id || id;
+
   useEffect(() => {
     setImgError(false);
     setPreviewLesson(null);
@@ -108,18 +111,18 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
     setLoadingCloudFile(false);
     setDownloadingFile(false);
     setFreeVideoMap({});
-  }, [id]);
+  }, [resolvedProductId]);
 
   // Compute item-specific approved review stats
   const { itemRatingAvg, itemReviewCount } = useMemo(() => {
-    const itemRevs = reviews.filter((r) => r.status === 'approved' && r.itemId === id);
+    const itemRevs = reviews.filter((r) => r.status === 'approved' && r.itemId === resolvedProductId);
     if (itemRevs.length === 0) return { itemRatingAvg: '5.0', itemReviewCount: 0 };
     const sum = itemRevs.reduce((acc, r) => acc + (Number(r.rating) || 5), 0);
     return {
       itemRatingAvg: (sum / itemRevs.length).toFixed(1),
       itemReviewCount: itemRevs.length,
     };
-  }, [reviews, id]);
+  }, [reviews, resolvedProductId]);
 
   const productFileUrl = product?.fileUrl;
   const isCloudStoredFile = isFirestoreFileUrl(productFileUrl);
@@ -269,7 +272,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
 
   const handleEnrollClick = () => {
     if (userEnrollment) {
-      navigate(`/dashboard?play=${product.id}`);
+      navigate(getStudentDashboardUrl({ product, allProducts: products }));
       return;
     }
     if (isFree) {
@@ -283,7 +286,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
       }
       return;
     }
-    navigate(`/checkout/${product.id}`);
+    navigate(getCheckoutUrl(product, products));
   };
 
   const handleScrollToReviews = () => {
@@ -582,7 +585,13 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
                                           type="button"
                                           onClick={() => {
                                             if (userEnrollment) {
-                                              navigate(`/dashboard?play=${product.id}`);
+                                              navigate(
+                                                getStudentDashboardUrl({
+                                                  product,
+                                                  lesson,
+                                                  allProducts: products,
+                                                })
+                                              );
                                             } else if (isFree) {
                                               setActiveFreeLesson(lesson);
                                               setFreeCourseOpen(true);
@@ -810,7 +819,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
               ) : pendingOrder ? (
                 <button
                   type="button"
-                  onClick={() => navigate('/dashboard?tab=orders')}
+                  onClick={() => navigate('/dashboard/orders')}
                   className="lb-btn-shine mt-4 w-full py-3.5 px-5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-base inline-flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <span>Payment Verification Pending</span>

@@ -34,6 +34,7 @@ import {
 } from 'firebase/firestore';
 import { auth, db, googleProvider, handleFirestoreError, OperationType, testConnection } from '../firebase';
 import { syncFirestoreFileAccess, normalizeStoredVideoSource } from '../utils/media';
+import { AdminTab, safeDecodeURIComponent, StudentWorkspaceTab } from '../utils/routing';
 import {
   BOOTSTRAP_ADMIN_EMAIL,
   DEFAULT_AI_CONFIG,
@@ -68,9 +69,20 @@ export type RouteView =
   | { name: 'detail'; id: string }
   | { name: 'checkout'; id: string }
   | { name: 'thankyou'; orderId: string; itemId: string; amount: number; method: string; manual: boolean }
-  | { name: 'dashboard'; tab?: 'learning' | 'orders' | 'reviews' | 'profile'; playId?: string }
-  | { name: 'admin' }
+  | {
+      name: 'dashboard';
+      tab?: 'learning' | 'orders' | 'reviews' | 'profile';
+      subTab?: StudentWorkspaceTab;
+      playId?: string;
+      lessonParam?: string;
+    }
+  | { name: 'admin'; subTab?: AdminTab; editTarget?: string }
   | { name: 'legal'; key: 'privacy' | 'terms' | 'refund' };
+
+export interface NavigateOptions {
+  replace?: boolean;
+  scroll?: boolean;
+}
 
 interface AppContextValue {
   user: User | null;
@@ -83,7 +95,7 @@ interface AppContextValue {
   theme: 'light' | 'dark';
   toggleTheme: () => void;
   route: RouteView;
-  navigate: (hash: string) => void;
+  navigate: (hash: string, options?: NavigateOptions) => void;
   site: SiteConfig;
   products: Product[];
   reviews: Review[];
@@ -371,6 +383,7 @@ function normalizeRouteInput(target: string): string {
   if (pathPart.startsWith('courses/')) return `/course/${pathPart.slice(8)}${querySuffix}`;
   if (pathPart.startsWith('ebook/')) return `/ebook/${pathPart.slice(6)}${querySuffix}`;
   if (pathPart.startsWith('ebooks/')) return `/ebook/${pathPart.slice(7)}${querySuffix}`;
+  if (pathPart.startsWith('shop/')) return `/shop/${pathPart.slice(5)}${querySuffix}`;
   if (pathPart.startsWith('product/')) return `/course/${pathPart.slice(8)}${querySuffix}`;
   if (pathPart.startsWith('checkout/')) return `/checkout/${pathPart.slice(9)}${querySuffix}`;
   if (pathPart === 'thank-you' || pathPart === 'thankyou') return `/thank-you${querySuffix}`;
@@ -387,13 +400,14 @@ function parseRoutePathAndSearch(pathPartInput: string, searchInput: string): Ro
   const pathPart = pathPartInput.replace(/^\/+|\/+$/g, '');
   const params = new URLSearchParams(searchInput.replace(/^\?/, ''));
 
-  if (pathPart.startsWith('c/')) return { name: 'detail', id: decodeURIComponent(pathPart.slice(2)) };
-  if (pathPart.startsWith('course/')) return { name: 'detail', id: decodeURIComponent(pathPart.slice(7)) };
-  if (pathPart.startsWith('courses/')) return { name: 'detail', id: decodeURIComponent(pathPart.slice(8)) };
-  if (pathPart.startsWith('ebook/')) return { name: 'detail', id: decodeURIComponent(pathPart.slice(6)) };
-  if (pathPart.startsWith('ebooks/')) return { name: 'detail', id: decodeURIComponent(pathPart.slice(7)) };
-  if (pathPart.startsWith('product/')) return { name: 'detail', id: decodeURIComponent(pathPart.slice(8)) };
-  if (pathPart.startsWith('checkout/')) return { name: 'checkout', id: decodeURIComponent(pathPart.slice(9)) };
+  if (pathPart.startsWith('c/')) return { name: 'detail', id: safeDecodeURIComponent(pathPart.slice(2)) };
+  if (pathPart.startsWith('course/')) return { name: 'detail', id: safeDecodeURIComponent(pathPart.slice(7)) };
+  if (pathPart.startsWith('courses/')) return { name: 'detail', id: safeDecodeURIComponent(pathPart.slice(8)) };
+  if (pathPart.startsWith('ebook/')) return { name: 'detail', id: safeDecodeURIComponent(pathPart.slice(6)) };
+  if (pathPart.startsWith('ebooks/')) return { name: 'detail', id: safeDecodeURIComponent(pathPart.slice(7)) };
+  if (pathPart.startsWith('shop/')) return { name: 'detail', id: safeDecodeURIComponent(pathPart.slice(5)) };
+  if (pathPart.startsWith('product/')) return { name: 'detail', id: safeDecodeURIComponent(pathPart.slice(8)) };
+  if (pathPart.startsWith('checkout/')) return { name: 'checkout', id: safeDecodeURIComponent(pathPart.slice(9)) };
   if (pathPart === 'thank-you' || pathPart === 'thankyou') {
     return {
       name: 'thankyou',
@@ -411,14 +425,88 @@ function parseRoutePathAndSearch(pathPartInput: string, searchInput: string): Ro
   if (pathPart === 'search') {
     return { name: 'search', q: params.get('q') || '', cat: params.get('c') || '' };
   }
-  if (pathPart === 'dashboard') {
-    const tabParam = params.get('tab');
-    const playId = params.get('play') || undefined;
-    const tab =
-      tabParam === 'orders' || tabParam === 'reviews' || tabParam === 'profile' ? tabParam : 'learning';
-    return { name: 'dashboard', tab, playId };
+  if (pathPart === 'dashboard' || pathPart.startsWith('dashboard/')) {
+    const segs =
+      pathPart === 'dashboard'
+        ? []
+        : pathPart
+            .slice('dashboard/'.length)
+            .split('/')
+            .filter(Boolean);
+    const seg1 = (segs[0] || '').toLowerCase();
+    const seg2 = segs[1] ? safeDecodeURIComponent(segs[1]) : undefined;
+    const seg3 = segs[2] ? safeDecodeURIComponent(segs[2]) : undefined;
+
+    const queryTab = (params.get('tab') || '').toLowerCase();
+    const legacyPlayId = params.get('play') ? safeDecodeURIComponent(params.get('play')!) : undefined;
+    const queryLesson = params.get('lesson') ? safeDecodeURIComponent(params.get('lesson')!) : undefined;
+
+    let subTab: StudentWorkspaceTab | undefined;
+    let playId: string | undefined = seg2 || legacyPlayId;
+    let lessonParam: string | undefined = seg3 || queryLesson;
+
+    if (seg1 === 'courses' || seg1 === 'course') subTab = 'courses';
+    else if (seg1 === 'ebooks' || seg1 === 'ebook') subTab = 'ebooks';
+    else if (seg1 === 'shop') subTab = 'shop';
+    else if (seg1 === 'certificates' || seg1 === 'certificate') subTab = 'certificates';
+    else if (seg1 === 'orders' || seg1 === 'order') subTab = 'orders';
+    else if (seg1 === 'reviews' || seg1 === 'review') subTab = 'reviews';
+    else if (seg1 === 'help' || seg1 === 'support') subTab = 'support';
+    else if (seg1 === 'profile' || seg1 === 'settings') subTab = 'profile';
+    else if (seg1 === 'overview') subTab = 'overview';
+    else if (queryTab === 'courses' || queryTab === 'learning') subTab = legacyPlayId ? 'courses' : 'courses';
+    else if (queryTab === 'ebooks' || queryTab === 'ebook') subTab = 'ebooks';
+    else if (queryTab === 'shop') subTab = 'shop';
+    else if (queryTab === 'certificates') subTab = 'certificates';
+    else if (queryTab === 'orders') subTab = 'orders';
+    else if (queryTab === 'reviews') subTab = 'reviews';
+    else if (queryTab === 'help' || queryTab === 'support') subTab = 'support';
+    else if (queryTab === 'profile') subTab = 'profile';
+    else if (!legacyPlayId) subTab = 'overview';
+
+    const legacyTab: 'learning' | 'orders' | 'reviews' | 'profile' =
+      subTab === 'orders' || subTab === 'reviews' || subTab === 'profile' ? subTab : 'learning';
+
+    return { name: 'dashboard', tab: legacyTab, subTab, playId, lessonParam };
   }
-  if (pathPart === 'admin') return { name: 'admin' };
+  if (pathPart === 'admin' || pathPart.startsWith('admin/')) {
+    const segs =
+      pathPart === 'admin'
+        ? []
+        : pathPart
+            .slice('admin/'.length)
+            .split('/')
+            .filter(Boolean);
+    const seg1 = (segs[0] || '').toLowerCase();
+    const seg2 = segs[1] ? safeDecodeURIComponent(segs[1]) : undefined;
+
+    const map: Record<string, AdminTab> = {
+      '': 'dash',
+      dashboard: 'dash',
+      products: 'items',
+      product: 'items',
+      items: 'items',
+      orders: 'ord',
+      order: 'ord',
+      coupons: 'cp',
+      coupon: 'cp',
+      finance: 'fin',
+      students: 'stu',
+      users: 'stu',
+      content: 'con',
+      reviews: 'rev',
+      announcements: 'ann',
+      'ai-agent': 'ai',
+      ai: 'ai',
+      settings: 'set',
+      'activity-log': 'log',
+      logs: 'log',
+      log: 'log',
+    };
+    const subTab: AdminTab = map[seg1] || 'dash';
+    const editTarget = subTab === 'items' ? seg2 : undefined;
+    return { name: 'admin', subTab, editTarget };
+  }
   if (pathPart === 'privacy' || pathPart === 'privacy-policy') return { name: 'legal', key: 'privacy' };
   if (pathPart === 'terms' || pathPart === 'terms-of-service') return { name: 'legal', key: 'terms' };
   if (pathPart === 'refund' || pathPart === 'refund-policy') return { name: 'legal', key: 'refund' };
@@ -530,7 +618,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
   }, []);
 
-  const navigate = useCallback((targetInput: string) => {
+  const navigate = useCallback((targetInput: string, options?: NavigateOptions) => {
     const trimmed = (targetInput || '').trim();
     if (!trimmed) return;
 
@@ -560,11 +648,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     const cleanUrl = normalizeRouteInput(withoutOrigin);
     const currentUrl = `${window.location.pathname}${window.location.search}`;
-    if (currentUrl !== cleanUrl || window.location.hash) {
-      window.history.pushState(null, '', cleanUrl);
+    if (safeDecodeURIComponent(currentUrl) !== safeDecodeURIComponent(cleanUrl) || window.location.hash) {
+      if (options?.replace) {
+        window.history.replaceState(null, '', cleanUrl);
+      } else {
+        window.history.pushState(null, '', cleanUrl);
+      }
     }
     setRoute(parseLocation());
-    window.scrollTo({ top: 0, behavior: 'auto' });
+    if (options?.scroll !== false) {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
   }, []);
 
   useEffect(() => {
@@ -1679,7 +1773,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     if (paymentStatus === 'fail' || paymentStatus === 'cancel') {
       showToast(paymentStatus === 'cancel' ? 'পেমেন্ট বাতিল করা হয়েছে।' : 'পেমেন্ট সম্পন্ন হয়নি। অনুগ্রহ করে আবার চেষ্টা করুন।');
-      navigate('/dashboard?tab=orders');
+      navigate('/dashboard/orders', { replace: true });
       return;
     }
 

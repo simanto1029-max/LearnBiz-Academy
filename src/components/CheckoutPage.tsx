@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { auth } from '../firebase';
 import { useApp } from '../context/AppContext';
+import { getProductUrl, getStudentDashboardUrl, resolveProductByParam } from '../utils/routing';
 
 interface CheckoutPageProps {
   id: string;
@@ -41,7 +42,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ id }) => {
     showToast,
   } = useApp();
 
-  const product = useMemo(() => products.find((p) => p.id === id), [products, id]);
+  const product = useMemo(() => resolveProductByParam(id, products), [products, id]);
   const existingEnrollment = product ? getUserEnrollment(product.id) : undefined;
 
   // Student account state
@@ -103,7 +104,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ id }) => {
     setAccountError(null);
     setDuplicateEmailDetected(false);
     setResetSentMsg(null);
-  }, [id]);
+  }, [product?.id || id]);
 
   // Fire Meta Pixel InitiateCheckout safely if installed
   useEffect(() => {
@@ -149,14 +150,14 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ id }) => {
           <div className="flex flex-wrap justify-center gap-3 pt-2">
             <button
               type="button"
-              onClick={() => navigate(`/dashboard?play=${product.id}`)}
+              onClick={() => navigate(getStudentDashboardUrl({ product, allProducts: products }))}
               className="px-5 py-2.5 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white font-semibold text-sm cursor-pointer"
             >
               Open Dashboard →
             </button>
             <button
               type="button"
-              onClick={() => navigate(`/course/${product.id}`)}
+              onClick={() => navigate(getProductUrl(product, products))}
               className="px-5 py-2.5 rounded-xl border border-[var(--line)] text-sm font-semibold cursor-pointer"
             >
               Back
@@ -496,7 +497,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ id }) => {
         <div>
           <button
             type="button"
-            onClick={() => navigate(`/course/${product.id}`)}
+            onClick={() => navigate(getProductUrl(product, products))}
             className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--mute)] hover:text-[var(--ink)] mb-2 cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" />

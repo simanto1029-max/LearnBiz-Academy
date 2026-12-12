@@ -47,24 +47,23 @@ import {
   resolveFirestoreFileObjectUrl,
   triggerDigitalDownload,
 } from '../utils/media';
+import {
+  getCheckoutUrl,
+  getProductUrl,
+  getStudentDashboardUrl,
+  resolveLessonByParam,
+  resolveProductByParam,
+  StudentWorkspaceTab,
+} from '../utils/routing';
 import { PREMIUM_EASE } from './MotionPrimitives';
 import { VideoPlayer } from './VideoPlayer';
 import { ProfileSettingsPanel } from './ProfileSettingsPanel';
 
-type StudentWorkspaceTab =
-  | 'overview'
-  | 'courses'
-  | 'ebooks'
-  | 'shop'
-  | 'certificates'
-  | 'orders'
-  | 'reviews'
-  | 'support'
-  | 'profile';
-
 interface StudentDashboardProps {
   initialTab?: 'learning' | 'orders' | 'reviews' | 'profile';
+  initialSubTab?: StudentWorkspaceTab;
   initialPlayId?: string;
+  initialLessonParam?: string;
 }
 
 function mapRouteTab(t?: 'learning' | 'orders' | 'reviews' | 'profile'): StudentWorkspaceTab {
@@ -76,7 +75,9 @@ function mapRouteTab(t?: 'learning' | 'orders' | 'reviews' | 'profile'): Student
 
 export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   initialTab = 'learning',
+  initialSubTab,
   initialPlayId,
+  initialLessonParam,
 }) => {
   const {
     user,
@@ -102,16 +103,25 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
     fetchCourseVideoMap,
   } = useApp();
 
+  const initialResolvedPlay = useMemo(
+    () => (initialPlayId ? resolveProductByParam(initialPlayId, products) : undefined),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
+
   const [tab, setTab] = useState<StudentWorkspaceTab>(() => {
-    if (initialPlayId) {
-      const target = products.find((p) => p.id === initialPlayId);
-      if (target?.type === 'ebook') return 'ebooks';
-      if (target?.type === 'template') return 'shop';
+    if (initialSubTab) return initialSubTab;
+    if (initialResolvedPlay) {
+      if (initialResolvedPlay.type === 'ebook') return 'ebooks';
+      if (initialResolvedPlay.type === 'template') return 'shop';
       return 'courses';
     }
+    if (initialPlayId) return 'courses';
     return mapRouteTab(initialTab);
   });
-  const [activeCourseId, setActiveCourseId] = useState<string | null>(initialPlayId || null);
+  const [activeCourseId, setActiveCourseId] = useState<string | null>(
+    initialResolvedPlay?.id || initialPlayId || null
+  );
   const [activeLesson, setActiveLesson] = useState<CourseLesson | null>(null);
   const [vaultVideoMap, setVaultVideoMap] = useState<Record<string, string>>({});
   const [loadingCourseVideos, setLoadingCourseVideos] = useState(false);
@@ -126,7 +136,11 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   const [globalSearch, setGlobalSearch] = useState('');
   const [receiptOrder, setReceiptOrder] = useState<Order | null>(null);
   const [certificateProd, setCertificateProd] = useState<Product | null>(null);
-  const [showPdfReader, setShowPdfReader] = useState(false);
+  const [showPdfReader, setShowPdfReader] = useState(() => {
+    if (!initialResolvedPlay) return false;
+    const isVid = initialResolvedPlay.type === 'course' || initialResolvedPlay.type === 'master';
+    return !isVid && (initialResolvedPlay.allowDownload === false || initialResolvedPlay.allowOnlineRead === true);
+  });
   const [inlineReaderId, setInlineReaderId] = useState<string | null>(null);
   const [resolvedCloudFiles, setResolvedCloudFiles] = useState<
     Record<string, { objectUrl: string; mimeType: string; fileName: string }>
@@ -135,7 +149,6 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   const [headerImgBroken, setHeaderImgBroken] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [expandedModules, setExpandedModules] = useState<Record<number, boolean>>({ 0: true });
-  const prevPlayIdRef = useRef<string | undefined>(initialPlayId);
 
   // Review composer state
   const [reviewItemId, setReviewItemId] = useState('');
@@ -155,18 +168,33 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   }, [headerPhotoUrl]);
 
   useEffect(() => {
-    const prevPlayId = prevPlayIdRef.current;
-    prevPlayIdRef.current = initialPlayId;
     if (initialPlayId) {
-      setActiveCourseId(initialPlayId);
-      const target = products.find((p) => p.id === initialPlayId);
-      if (target?.type === 'ebook') setTab('ebooks');
-      else if (target?.type === 'template') setTab('shop');
-      else setTab('courses');
-    } else if (!prevPlayId) {
-      setTab(mapRouteTab(initialTab));
+      const target = resolveProductByParam(initialPlayId, products);
+      if (target) {
+        setActiveCourseId(target.id);
+        const targetTab: StudentWorkspaceTab =
+          target.type === 'ebook' ? 'ebooks' : target.type === 'template' ? 'shop' : 'courses';
+        setTab(targetTab);
+        const isVid = target.type === 'course' || target.type === 'master';
+        if (!isVid) {
+          setShowPdfReader(target.allowDownload === false || target.allowOnlineRead === true);
+        }
+        if (initialLessonParam) {
+          const allLessons = target.modules.flatMap((m) => m.lessons);
+          const matchedLesson = resolveLessonByParam(initialLessonParam, allLessons);
+          if (matchedLesson) setActiveLesson(matchedLesson);
+        }
+      } else {
+        setActiveCourseId(initialPlayId);
+        if (initialSubTab) setTab(initialSubTab);
+      }
+    } else {
+      setActiveCourseId(null);
+      setActiveLesson(null);
+      setShowPdfReader(false);
+      setTab(initialSubTab || mapRouteTab(initialTab));
     }
-  }, [initialTab, initialPlayId, products]);
+  }, [initialTab, initialSubTab, initialPlayId, initialLessonParam, products]);
 
   const myEnrollments = useMemo(
     () => (user ? enrollments.filter((e) => e.userId === user.uid && e.status === 'active') : []),
@@ -254,18 +282,90 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
     return products.find((p) => p.id === activeCourseId) || null;
   }, [activeCourseId, activePair, products]);
 
-  // Select next unfinished lesson automatically when opening a course
+  const handleSwitchTab = (nextTab: StudentWorkspaceTab) => {
+    setTab(nextTab);
+    setActiveCourseId(null);
+    setActiveLesson(null);
+    setShowPdfReader(false);
+    setInlineReaderId(null);
+    setMobileMenuOpen(false);
+    navigate(getStudentDashboardUrl({ tab: nextTab, allProducts: products }));
+  };
+
+  const handleOpenEnrolledProduct = (prod: Product, lesson?: CourseLesson) => {
+    const isCourse = prod.type === 'course' || prod.type === 'master';
+    const targetTab: StudentWorkspaceTab = isCourse
+      ? 'courses'
+      : prod.type === 'ebook'
+        ? 'ebooks'
+        : 'shop';
+    const canReadOnline = !isCourse && (prod.allowDownload === false || prod.allowOnlineRead === true);
+    setActiveCourseId(prod.id);
+    setActiveLesson(lesson || null);
+    setShowPdfReader(canReadOnline);
+    setInlineReaderId(null);
+    setTab(targetTab);
+    setMobileMenuOpen(false);
+    navigate(
+      getStudentDashboardUrl({
+        tab: targetTab,
+        product: prod,
+        lesson: lesson || null,
+        allProducts: products,
+      })
+    );
+  };
+
+  const handleSelectLesson = (lesson: CourseLesson) => {
+    setActiveLesson(lesson);
+    if (activePair) {
+      navigate(
+        getStudentDashboardUrl({
+          tab: 'courses',
+          product: activePair.prod,
+          lesson,
+          allProducts: products,
+        }),
+        { scroll: false }
+      );
+    }
+  };
+
+  // Select requested URL lesson or next unfinished lesson automatically when opening a course
   useEffect(() => {
     if (!activePair) {
       setActiveLesson(null);
       return;
     }
     const allLessons = activePair.prod.modules.flatMap((m) => m.lessons);
-    if (allLessons.length > 0 && (!activeLesson || !allLessons.some((l) => l.id === activeLesson.id))) {
+    if (allLessons.length === 0) return;
+
+    if (initialLessonParam) {
+      const matched = resolveLessonByParam(initialLessonParam, allLessons);
+      if (matched) {
+        if (activeLesson?.id !== matched.id) {
+          setActiveLesson(matched);
+        }
+        return;
+      }
+    }
+
+    if (!activeLesson || !allLessons.some((l) => l.id === activeLesson.id)) {
       const nextUnfinished = allLessons.find((l) => !activePair.enr.completedLessons.includes(l.id)) || allLessons[0];
       setActiveLesson(nextUnfinished);
+      if (nextUnfinished && (activePair.prod.type === 'course' || activePair.prod.type === 'master')) {
+        navigate(
+          getStudentDashboardUrl({
+            tab: 'courses',
+            product: activePair.prod,
+            lesson: nextUnfinished,
+            allProducts: products,
+          }),
+          { replace: true, scroll: false }
+        );
+      }
     }
-  }, [activePair, activeLesson]);
+  }, [activePair, activeLesson, initialLessonParam, navigate, products]);
 
   // Reset accordion expansion when switching courses: keep active module open, collapse the rest
   useEffect(() => {
@@ -372,17 +472,11 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
 
     enrolledPairs.forEach(({ prod }) => {
       if (prod.title.toLowerCase().includes(q)) {
-        const targetTab: StudentWorkspaceTab =
-          prod.type === 'ebook' ? 'ebooks' : prod.type === 'template' ? 'shop' : 'courses';
         results.push({
           kind: prod.type === 'ebook' ? 'eBook' : prod.type === 'template' ? 'Shop' : 'Course',
           label: prod.title,
           action: () => {
-            setActiveCourseId(prod.id);
-            const isVid = prod.type === 'course' || prod.type === 'master';
-            const canRead = !isVid && (prod.allowDownload === false || prod.allowOnlineRead === true);
-            setShowPdfReader(canRead);
-            setTab(targetTab);
+            handleOpenEnrolledProduct(prod);
             setGlobalSearch('');
           },
         });
@@ -395,9 +489,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                 kind: 'Lesson',
                 label: `${prod.title} · ${l.title}`,
                 action: () => {
-                  setActiveCourseId(prod.id);
-                  setActiveLesson(l);
-                  setTab('courses');
+                  handleOpenEnrolledProduct(prod, l);
                   setGlobalSearch('');
                 },
               });
@@ -413,8 +505,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
           kind: 'Order',
           label: `${o.id} · ${o.itemTitle}`,
           action: () => {
-            setTab('orders');
-            setActiveCourseId(null);
+            handleSwitchTab('orders');
             setReceiptOrder(o);
             setGlobalSearch('');
           },
@@ -423,7 +514,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
     });
 
     return results.slice(0, 8);
-  }, [globalSearch, enrolledPairs, myOrders]);
+  }, [globalSearch, enrolledPairs, myOrders, products]);
 
   const filteredCoursePairs = useMemo(() => {
     return videoCoursePairs.filter(({ enr }) => {
@@ -720,13 +811,9 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
             <div className="min-w-0 flex-1">
               <button
                 type="button"
-                onClick={() => {
-                  setActiveCourseId(null);
-                  setShowPdfReader(false);
-                  if (window.location.search.includes('play=')) {
-                    navigate('/dashboard');
-                  }
-                }}
+                onClick={() =>
+                  handleSwitchTab(isVideoProd ? 'courses' : prod.type === 'ebook' ? 'ebooks' : 'shop')
+                }
                 className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--red)] hover:underline cursor-pointer mb-1"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
@@ -821,7 +908,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                   studentName={studentWatermarkName}
                   studentId={studentCode}
                   onRequireLogin={() => setAuthPromptOpen(true)}
-                  onRequirePurchase={() => navigate(`/checkout/${prod.id}`)}
+                  onRequirePurchase={() => navigate(getCheckoutUrl(prod, products))}
                   onVideoCompleted={() => {
                     if (activeLesson && !enr.completedLessons.includes(activeLesson.id)) {
                       markLessonCompleted(enr, activeLesson.id, totalCount);
@@ -876,7 +963,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                       <button
                         type="button"
                         disabled={!prevLesson}
-                        onClick={() => prevLesson && setActiveLesson(prevLesson)}
+                        onClick={() => prevLesson && handleSelectLesson(prevLesson)}
                         className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[var(--line)] text-xs font-semibold text-[var(--ink)] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed hover:border-[var(--red)]"
                       >
                         <ArrowLeft className="w-3.5 h-3.5" />
@@ -886,7 +973,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                       <button
                         type="button"
                         disabled={!nextLesson}
-                        onClick={() => nextLesson && setActiveLesson(nextLesson)}
+                        onClick={() => nextLesson && handleSelectLesson(nextLesson)}
                         className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[var(--line)] text-xs font-semibold text-[var(--ink)] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed hover:border-[var(--red)]"
                       >
                         <span>পরবর্তী লেসন</span>
@@ -1154,7 +1241,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                               <button
                                 key={lesson.id}
                                 type="button"
-                                onClick={() => setActiveLesson(lesson)}
+                                onClick={() => handleSelectLesson(lesson)}
                                 className={`w-full text-left px-2.5 py-2 rounded-lg flex items-center justify-between gap-2 text-[12.5px] transition-colors cursor-pointer group/lesson ${
                                   current
                                     ? 'bg-[var(--soft)] text-[var(--red)] font-semibold'
@@ -1306,13 +1393,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                 <button
                   key={item.key}
                   type="button"
-                  onClick={() => {
-                    setTab(item.key);
-                    setActiveCourseId(null);
-                    setShowPdfReader(false);
-                    setInlineReaderId(null);
-                    setMobileMenuOpen(false);
-                  }}
+                  onClick={() => handleSwitchTab(item.key)}
                   className={`min-h-[38px] flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-[13.5px] whitespace-nowrap transition-colors cursor-pointer shrink-0 border ${
                     active
                       ? 'bg-[var(--soft)] text-[var(--red)] border-[var(--red)]/20 font-semibold'
@@ -1426,10 +1507,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
           )}
           <button
             type="button"
-            onClick={() => {
-              setActiveCourseId(null);
-              setTab('profile');
-            }}
+            onClick={() => handleSwitchTab('profile')}
             aria-label="Profile"
             className="w-8 h-8 rounded-full overflow-hidden border border-[var(--line)] shrink-0 cursor-pointer"
           >
@@ -1532,10 +1610,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
 
             <button
               type="button"
-              onClick={() => {
-                setActiveCourseId(null);
-                setTab('profile');
-              }}
+              onClick={() => handleSwitchTab('profile')}
               className="inline-flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full border border-[var(--line)] bg-[var(--card)] hover:border-[var(--red)] transition-colors cursor-pointer"
             >
               {headerPhotoUrl && !headerImgBroken ? (
@@ -1656,10 +1731,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                   <div className="flex flex-wrap items-center gap-3 pt-1">
                     <button
                       type="button"
-                      onClick={() => {
-                        setActiveCourseId(continuePair.prod.id);
-                        setTab('courses');
-                      }}
+                      onClick={() => handleOpenEnrolledProduct(continuePair.prod)}
                       className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white text-sm font-semibold cursor-pointer transition-colors"
                     >
                       <PlayCircle className="w-4 h-4" />
@@ -1667,7 +1739,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                     </button>
                     <button
                       type="button"
-                      onClick={() => setTab('courses')}
+                      onClick={() => handleSwitchTab('courses')}
                       className="px-4 py-2.5 rounded-xl border border-[var(--line)] hover:border-[var(--red)] text-sm font-medium text-[var(--ink)] cursor-pointer transition-colors"
                     >
                       সব কোর্স দেখুন
@@ -1703,7 +1775,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                   {enrolledPairs.length > 0 && (
                     <button
                       type="button"
-                      onClick={() => setTab('courses')}
+                      onClick={() => handleSwitchTab('courses')}
                       className="text-xs font-semibold text-[var(--red)] hover:underline cursor-pointer"
                     >
                       সবগুলো দেখুন →
@@ -1754,11 +1826,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                           </div>
                           <button
                             type="button"
-                            onClick={() => {
-                              setActiveCourseId(prod.id);
-                              setShowPdfReader(canReadOnline);
-                              setTab(targetTab);
-                            }}
+                            onClick={() => handleOpenEnrolledProduct(prod)}
                             className="px-3 py-1.5 rounded-lg border border-[var(--line)] hover:border-[var(--red)] text-xs font-semibold text-[var(--ink)] shrink-0 cursor-pointer"
                           >
                             {isCourse
@@ -1784,7 +1852,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                     {myOrders.length > 0 && (
                       <button
                         type="button"
-                        onClick={() => setTab('orders')}
+                        onClick={() => handleSwitchTab('orders')}
                         className="text-xs font-semibold text-[var(--red)] hover:underline cursor-pointer"
                       >
                         সব অর্ডার →
@@ -1830,7 +1898,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                   </p>
                   <button
                     type="button"
-                    onClick={() => setTab('support')}
+                    onClick={() => handleSwitchTab('support')}
                     className="mt-1 inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--red)] hover:underline cursor-pointer"
                   >
                     <span>হেল্পলাইন ও কমিউনিটি খুলুন</span>
@@ -1850,10 +1918,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
             <div className="space-y-4">
               <button
                 type="button"
-                onClick={() => {
-                  setActiveCourseId(null);
-                  navigate('/dashboard');
-                }}
+                onClick={() => handleSwitchTab('courses')}
                 className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--red)] hover:underline cursor-pointer"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
@@ -1870,7 +1935,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                   studentName={headerDisplayName}
                   studentId={formatStudentWatermarkId(user?.uid)}
                   onRequireLogin={() => setAuthPromptOpen(true)}
-                  onRequirePurchase={() => navigate(`/checkout/${unpurchasedPlayProd.id}`)}
+                  onRequirePurchase={() => navigate(getCheckoutUrl(unpurchasedPlayProd, products))}
                 />
               </div>
             </div>
@@ -1956,7 +2021,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                           <div className="mt-auto pt-3 flex items-center gap-2">
                             <button
                               type="button"
-                              onClick={() => setActiveCourseId(prod.id)}
+                              onClick={() => handleOpenEnrolledProduct(prod)}
                               className="flex-1 py-2.5 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white text-sm font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                             >
                               <PlayCircle className="w-4 h-4" />
@@ -1964,7 +2029,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                             </button>
                             <button
                               type="button"
-                              onClick={() => navigate(`/course/${prod.id}`)}
+                              onClick={() => navigate(getProductUrl(prod, products))}
                               className="px-3.5 py-2.5 rounded-xl border border-[var(--line)] hover:border-[var(--red)] text-sm font-medium text-[var(--ink)] cursor-pointer transition-colors"
                             >
                               বিবরণ
@@ -2115,10 +2180,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
 
                             <button
                               type="button"
-                              onClick={() => {
-                                setActiveCourseId(prod.id);
-                                setShowPdfReader(canReadOnline);
-                              }}
+                              onClick={() => handleOpenEnrolledProduct(prod)}
                               className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-[var(--line)] hover:border-[var(--red)] text-xs font-semibold text-[var(--ink)] cursor-pointer"
                             >
                               <span>বিস্তারিত</span>
@@ -2219,10 +2281,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                       ) : (
                         <button
                           type="button"
-                          onClick={() => {
-                            setActiveCourseId(prod.id);
-                            setTab('courses');
-                          }}
+                          onClick={() => handleOpenEnrolledProduct(prod)}
                           className="w-full py-2.5 rounded-xl border border-[var(--line)] hover:border-[var(--red)] text-sm font-semibold text-[var(--ink)] cursor-pointer"
                         >
                           কোর্স সম্পন্ন করুন →

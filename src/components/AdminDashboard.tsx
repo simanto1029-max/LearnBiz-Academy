@@ -42,8 +42,7 @@ import { AiConfig, OrderStatus, Product, ProductFAQ, SiteConfig } from '../types
 import { AdminProductEditor } from './AdminProductEditor';
 import { PREMIUM_EASE } from './MotionPrimitives';
 import { optimizeImageUpload } from '../utils/media';
-
-type AdminTab = 'dash' | 'items' | 'ord' | 'cp' | 'fin' | 'stu' | 'con' | 'rev' | 'ann' | 'ai' | 'set' | 'log';
+import { AdminTab, getAdminUrl, resolveProductByParam } from '../utils/routing';
 
 export const AdminDashboard: React.FC = () => {
   const {
@@ -52,6 +51,7 @@ export const AdminDashboard: React.FC = () => {
     authReady,
     theme,
     toggleTheme,
+    route,
     navigate,
     site,
     products,
@@ -92,7 +92,9 @@ export const AdminDashboard: React.FC = () => {
     showToast,
   } = useApp();
 
-  const [tab, setTab] = useState<AdminTab>('dash');
+  const [tab, setTab] = useState<AdminTab>(() =>
+    route.name === 'admin' && route.subTab ? route.subTab : 'dash'
+  );
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [rangeDays, setRangeDays] = useState<number>(30);
   const [globalSearch, setGlobalSearch] = useState('');
@@ -161,10 +163,10 @@ export const AdminDashboard: React.FC = () => {
     setAiPromptsText((aiConfig.suggestedPrompts || []).join('\n'));
   }, [aiConfig]);
 
-  const openEditor = (prod: Product) => {
+  const prepareEditorProduct = (prod: Product): Product => {
     const isVid = prod.type === 'course' || prod.type === 'master';
     const canDl = isVid ? false : prod.allowDownload !== false;
-    setEditing({
+    return {
       ...prod,
       allowDownload: canDl,
       allowOnlineRead: isVid ? false : canDl ? prod.allowOnlineRead === true : true,
@@ -178,55 +180,104 @@ export const AdminDashboard: React.FC = () => {
             lessons: m.lessons.map((l) => ({ ...l })),
           }))
         : [],
-    });
+    };
+  };
+
+  const createFreshProductDraft = (): Product => ({
+    id: `prod_${Date.now().toString(36)}`,
+    type: 'course',
+    title: '',
+    desc: '',
+    price: 1999,
+    oldPrice: null,
+    badges: 'FULL COURSE, RECORDED',
+    who: site.fn.split(',')[0] || 'সিমান্ত রহমান',
+    bio: '',
+    level: 'সব লেভেল',
+    size: '',
+    lang: 'বাংলা',
+    img: '/src/assets/images/course_ecommerce_1796298056107.jpg',
+    fileName: '',
+    fileUrl: '',
+    allowDownload: false,
+    allowOnlineRead: false,
+    ebookDetails: '',
+    digitalItems: [],
+    outcomes: [],
+    modules: [
+      {
+        title: 'মডিউল ১: পরিচিতি ও শুরু',
+        badge: 'Free Preview',
+        lessons: [
+          {
+            id: `lesson_${Date.now().toString(36)}_1`,
+            title: 'কোর্স পরিচিতি ও রোডম্যাপ',
+            duration: 15,
+            preview: true,
+            videoUrl: '',
+            summary: '',
+          },
+        ],
+      },
+    ],
+    faq: [],
+    sections: { cur: true, faq: true, author: true, fb: true, rel: true, help: true, how: true, comm: true, pay: true },
+    offerEnd: null,
+    published: false,
+    baseEnrolled: 0,
+  });
+
+  useEffect(() => {
+    if (route.name !== 'admin') return;
+    const targetTab: AdminTab = route.subTab || 'dash';
+    setTab(targetTab);
+
+    if (targetTab === 'items' && route.editTarget) {
+      if (route.editTarget === 'new') {
+        setEditing((prev) => {
+          if (prev && !products.some((p) => p.id === prev.id)) return prev;
+          return prepareEditorProduct(createFreshProductDraft());
+        });
+      } else {
+        const resolved = resolveProductByParam(route.editTarget, products);
+        if (resolved) {
+          setEditing((prev) => (prev && prev.id === resolved.id ? prev : prepareEditorProduct(resolved)));
+        }
+      }
+    } else {
+      setEditing(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [route, products]);
+
+  const handleSwitchAdminTab = (nextTab: AdminTab) => {
+    setTab(nextTab);
+    setEditing(null);
+    setMobileMenuOpen(false);
+    if (nextTab === 'con' || nextTab === 'set' || nextTab === 'ann') {
+      setSiteDraft(site);
+      setFaqDraftText(site.faq.map((q) => `${q.q} | ${q.a}`).join('\n'));
+    }
+    if (nextTab === 'ai') {
+      setAiDraft(aiConfig);
+      setAiPromptsText((aiConfig.suggestedPrompts || []).join('\n'));
+    }
+    navigate(getAdminUrl({ tab: nextTab }));
+  };
+
+  const openEditor = (prod: Product) => {
+    setEditing(prepareEditorProduct(prod));
     setTab('items');
+    setMobileMenuOpen(false);
+    navigate(getAdminUrl({ tab: 'items', editProduct: prod, allProducts: products }));
   };
 
   const openNewProduct = () => {
-    const fresh: Product = {
-      id: `prod_${Date.now().toString(36)}`,
-      type: 'course',
-      title: '',
-      desc: '',
-      price: 1999,
-      oldPrice: null,
-      badges: 'FULL COURSE, RECORDED',
-      who: site.fn.split(',')[0] || 'সিমান্ত রহমান',
-      bio: '',
-      level: 'সব লেভেল',
-      size: '',
-      lang: 'বাংলা',
-      img: '/src/assets/images/course_ecommerce_1796298056107.jpg',
-      fileName: '',
-      fileUrl: '',
-      allowDownload: false,
-      allowOnlineRead: false,
-      ebookDetails: '',
-      digitalItems: [],
-      outcomes: [],
-      modules: [
-        {
-          title: 'মডিউল ১: পরিচিতি ও শুরু',
-          badge: 'Free Preview',
-          lessons: [
-            {
-              id: `lesson_${Date.now().toString(36)}_1`,
-              title: 'কোর্স পরিচিতি ও রোডম্যাপ',
-              duration: 15,
-              preview: true,
-              videoUrl: '',
-              summary: '',
-            },
-          ],
-        },
-      ],
-      faq: [],
-      sections: { cur: true, faq: true, author: true, fb: true, rel: true, help: true, how: true, comm: true, pay: true },
-      offerEnd: null,
-      published: false,
-      baseEnrolled: 0,
-    };
-    openEditor(fresh);
+    const fresh = prepareEditorProduct(createFreshProductDraft());
+    setEditing(fresh);
+    setTab('items');
+    setMobileMenuOpen(false);
+    navigate(getAdminUrl({ tab: 'items', isNewProduct: true }));
   };
 
   const analytics = useMemo(() => {
@@ -248,15 +299,39 @@ export const AdminDashboard: React.FC = () => {
       ...products
         .filter((p) => p.title.toLowerCase().includes(q))
         .slice(0, 4)
-        .map((p) => ({ kind: 'Product', label: p.title, action: () => { setProdQuery(p.title); setTab('items'); setGlobalSearch(''); } })),
+        .map((p) => ({
+          kind: 'Product',
+          label: p.title,
+          action: () => {
+            setProdQuery(p.title);
+            handleSwitchAdminTab('items');
+            setGlobalSearch('');
+          },
+        })),
       ...students
         .filter((s) => `${s.displayName} ${s.email}`.toLowerCase().includes(q))
         .slice(0, 3)
-        .map((s) => ({ kind: 'Student', label: `${s.displayName} · ${s.email}`, action: () => { setStudentQuery(s.email); setTab('stu'); setGlobalSearch(''); } })),
+        .map((s) => ({
+          kind: 'Student',
+          label: `${s.displayName} · ${s.email}`,
+          action: () => {
+            setStudentQuery(s.email);
+            handleSwitchAdminTab('stu');
+            setGlobalSearch('');
+          },
+        })),
       ...orders
         .filter((o) => `${o.id} ${o.userName} ${o.userEmail}`.toLowerCase().includes(q))
         .slice(0, 3)
-        .map((o) => ({ kind: 'Order', label: `${o.id} · ${o.userName}`, action: () => { setOrderQuery(o.id); setTab('ord'); setGlobalSearch(''); } })),
+        .map((o) => ({
+          kind: 'Order',
+          label: `${o.id} · ${o.userName}`,
+          action: () => {
+            handleSwitchAdminTab('ord');
+            setOrderQuery(o.id);
+            setGlobalSearch('');
+          },
+        })),
     ];
   }, [globalSearch, products, students, orders]);
 
@@ -457,19 +532,7 @@ export const AdminDashboard: React.FC = () => {
                 <button
                   key={item.key}
                   type="button"
-                  onClick={() => {
-                    setTab(item.key);
-                    setEditing(null);
-                    setMobileMenuOpen(false);
-                    if (item.key === 'con' || item.key === 'set' || item.key === 'ann') {
-                      setSiteDraft(site);
-                      setFaqDraftText(site.faq.map((q) => `${q.q} | ${q.a}`).join('\n'));
-                    }
-                    if (item.key === 'ai') {
-                      setAiDraft(aiConfig);
-                      setAiPromptsText((aiConfig.suggestedPrompts || []).join('\n'));
-                    }
-                  }}
+                  onClick={() => handleSwitchAdminTab(item.key)}
                   className={`min-h-[38px] flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-[13.5px] whitespace-nowrap transition-colors cursor-pointer shrink-0 border ${
                     active
                       ? 'bg-[var(--soft)] text-[var(--red)] border-[var(--red)]/20 font-semibold'
@@ -780,7 +843,7 @@ export const AdminDashboard: React.FC = () => {
                 <h3 className="font-bold text-base">Recent Orders</h3>
                 <button
                   type="button"
-                  onClick={() => setTab('ord')}
+                  onClick={() => handleSwitchAdminTab('ord')}
                   className="text-xs font-semibold text-[var(--red)] hover:underline cursor-pointer"
                 >
                   View all
@@ -846,8 +909,12 @@ export const AdminDashboard: React.FC = () => {
                 onSave={async (next) => {
                   await saveProduct(next);
                   setEditing(null);
+                  navigate(getAdminUrl({ tab: 'items' }));
                 }}
-                onCancel={() => setEditing(null)}
+                onCancel={() => {
+                  setEditing(null);
+                  navigate(getAdminUrl({ tab: 'items' }));
+                }}
               />
             ) : (
               <div className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-5 space-y-4">

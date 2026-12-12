@@ -2,13 +2,14 @@ import React, { useMemo, useState } from 'react';
 import { ArrowRight, BookOpen, FileText, PlayCircle, Star, Users } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { Product } from '../types';
+import { getProductUrl } from '../utils/routing';
 
 interface ProductCardProps {
   product: Product;
 }
 
 export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
-  const { navigate, formatPrice, getUserEnrollment, getEnrolledCount, reviews } = useApp();
+  const { products, navigate, formatPrice, getUserEnrollment, getEnrolledCount, reviews } = useApp();
   const [imgError, setImgError] = useState(false);
 
   const enrolled = Boolean(getUserEnrollment(product.id));
@@ -97,7 +98,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
           : 'Enroll Now';
 
   const handleOpen = () => {
-    navigate(product.type === 'ebook' ? `/ebook/${product.id}` : `/course/${product.id}`);
+    navigate(getProductUrl(product, products));
   };
 
   return (

@@ -10,6 +10,7 @@ import {
 import { useApp } from '../context/AppContext';
 import { BRAND_LOGO_IMG } from '../data/defaults';
 import { Product } from '../types';
+import { getProductUrl } from '../utils/routing';
 import { PREMIUM_EASE } from './MotionPrimitives';
 
 interface ChatMessage {
@@ -191,8 +192,7 @@ export const AiChatWidget: React.FC = () => {
   };
 
   const handleOpenProduct = (p: Product) => {
-    const target = p.type === 'ebook' ? `/ebook/${p.id}` : `/course/${p.id}`;
-    navigate(target);
+    navigate(getProductUrl(p, products));
     if (typeof window !== 'undefined' && window.innerWidth < 640) {
       setOpen(false);
     }

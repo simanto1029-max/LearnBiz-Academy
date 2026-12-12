@@ -1,12 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { CheckCircle2, CreditCard, Lock, ShieldCheck, Smartphone, Tag, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { getStudentDashboardUrl } from '../utils/routing';
 
 export const PaymentCheckoutModal: React.FC = () => {
   const {
     user,
     profile,
     site,
+    products,
     checkoutTarget,
     setCheckoutTarget,
     formatPrice,
@@ -481,10 +483,14 @@ export const PaymentCheckoutModal: React.FC = () => {
             <button
               type="button"
               onClick={() => {
-                const prodId = checkoutTarget.id;
+                const targetProd = checkoutTarget;
                 const isManual = receiptInfo.manual;
                 setCheckoutTarget(null);
-                navigate(isManual ? '/dashboard?tab=orders' : `/dashboard?play=${prodId}`);
+                navigate(
+                  isManual
+                    ? '/dashboard/orders'
+                    : getStudentDashboardUrl({ product: targetProd, allProducts: products })
+                );
               }}
               className="w-full py-3 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white font-bold text-sm cursor-pointer"
             >
