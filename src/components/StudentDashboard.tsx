@@ -379,7 +379,9 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
           label: prod.title,
           action: () => {
             setActiveCourseId(prod.id);
-            if (prod.type === 'ebook' || prod.type === 'template') setShowPdfReader(true);
+            const isVid = prod.type === 'course' || prod.type === 'master';
+            const canRead = !isVid && (prod.allowDownload === false || prod.allowOnlineRead === true);
+            setShowPdfReader(canRead);
             setTab(targetTab);
             setGlobalSearch('');
           },
@@ -439,6 +441,34 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
       return true;
     });
   }, [myOrders, orderFilter]);
+
+  useEffect(() => {
+    if (!activePair) return;
+    const isVideo = activePair.prod.type === 'course' || activePair.prod.type === 'master';
+    if (isVideo) return;
+    const fUrl = activePair.prod.fileUrl;
+    const canDownload = activePair.prod.allowDownload !== false;
+    const canReadOnline = !canDownload || activePair.prod.allowOnlineRead === true;
+    if (
+      canReadOnline &&
+      (showPdfReader || !canDownload) &&
+      fUrl &&
+      isFirestoreFileUrl(fUrl) &&
+      !resolvedCloudFiles[fUrl] &&
+      loadingCloudKey !== fUrl
+    ) {
+      resolveFirestoreFileObjectUrl(fUrl)
+        .then((res) => {
+          setResolvedCloudFiles((prev) => ({
+            ...prev,
+            [fUrl]: { objectUrl: res.objectUrl, mimeType: res.mimeType, fileName: res.fileName },
+          }));
+        })
+        .catch(() => {
+          // Handled on explicit retry click if needed
+        });
+    }
+  }, [activePair, showPdfReader, resolvedCloudFiles, loadingCloudKey]);
 
   if (!authReady) {
     return (
@@ -522,26 +552,6 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
       setLoadingCloudKey((prev) => (prev === `dl:${targetUrl}` ? null : prev));
     }
   };
-
-  useEffect(() => {
-    if (!activePair) return;
-    const isVideo = activePair.prod.type === 'course' || activePair.prod.type === 'master';
-    if (isVideo) return;
-    const fUrl = activePair.prod.fileUrl;
-    const canDownload = activePair.prod.allowDownload !== false;
-    if ((showPdfReader || !canDownload) && fUrl && isFirestoreFileUrl(fUrl) && !resolvedCloudFiles[fUrl] && loadingCloudKey !== fUrl) {
-      resolveFirestoreFileObjectUrl(fUrl)
-        .then((res) => {
-          setResolvedCloudFiles((prev) => ({
-            ...prev,
-            [fUrl]: { objectUrl: res.objectUrl, mimeType: res.mimeType, fileName: res.fileName },
-          }));
-        })
-        .catch(() => {
-          // Handled on explicit retry click if needed
-        });
-    }
-  }, [activePair, showPdfReader, resolvedCloudFiles, loadingCloudKey]);
 
   const handleSubmitNewReview = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -692,6 +702,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
 
     const isVideoProd = prod.type === 'course' || prod.type === 'master';
     const canDownload = !isVideoProd && prod.allowDownload !== false;
+    const canReadOnline = !isVideoProd && (!canDownload || prod.allowOnlineRead === true);
     const rawPreviewUrl =
       digitalUrls.previewUrl || (prod.fileUrl ? resolvedCloudFiles[prod.fileUrl]?.objectUrl : '') || '';
     const protectedPreview = rawPreviewUrl ? buildProtectedPdfPreviewUrl(rawPreviewUrl) : null;
@@ -958,7 +969,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                     </span>
                   )}
 
-                  {(digitalUrls.previewUrl || digitalUrls.isFirestoreFile) && (
+                  {canReadOnline && (digitalUrls.previewUrl || digitalUrls.isFirestoreFile) && (
                     <button
                       type="button"
                       onClick={async () => {
@@ -979,7 +990,8 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                     </button>
                   )}
 
-                  {canDownload &&
+                  {canReadOnline &&
+                    canDownload &&
                     (digitalUrls.previewUrl || (prod.fileUrl && resolvedCloudFiles[prod.fileUrl]?.objectUrl)) &&
                     !digitalUrls.isDataUrl && (
                       <a
@@ -994,7 +1006,8 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                     )}
                 </div>
 
-                {(showPdfReader || !canDownload) &&
+                {canReadOnline &&
+                  (showPdfReader || !canDownload) &&
                   (protectedPreview ||
                     (prod.fileUrl && (loadingCloudKey === prod.fileUrl || resolvedCloudFiles[prod.fileUrl]))) && (
                     <div
@@ -1705,6 +1718,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                     {enrolledPairs.slice(0, 5).map(({ enr, prod }) => {
                       const isCourse = prod.type === 'course' || prod.type === 'master';
                       const canDl = !isCourse && prod.allowDownload !== false;
+                      const canReadOnline = !isCourse && (!canDl || prod.allowOnlineRead === true);
                       const targetTab: StudentWorkspaceTab = isCourse
                         ? 'courses'
                         : prod.type === 'ebook'
@@ -1726,10 +1740,14 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                                   ? `${enr.progressPct}% সম্পন্ন`
                                   : prod.type === 'ebook'
                                     ? canDl
-                                      ? 'eBook · ডাউনলোড ও রিডিং'
+                                      ? canReadOnline
+                                        ? 'eBook · ডাউনলোড ও রিডিং'
+                                        : 'eBook · ডাউনলোড'
                                       : 'eBook · শুধু অনলাইনে পড়ুন'
                                     : canDl
-                                      ? 'Shop · ডাউনলোড প্রস্তুত'
+                                      ? canReadOnline
+                                        ? 'Shop · ডাউনলোড ও রিডিং'
+                                        : 'Shop · ডাউনলোড প্রস্তুত'
                                       : 'Shop · শুধু অনলাইনে পড়ুন'}
                               </div>
                             </div>
@@ -1738,12 +1756,18 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                             type="button"
                             onClick={() => {
                               setActiveCourseId(prod.id);
-                              if (!isCourse) setShowPdfReader(true);
+                              setShowPdfReader(canReadOnline);
                               setTab(targetTab);
                             }}
                             className="px-3 py-1.5 rounded-lg border border-[var(--line)] hover:border-[var(--red)] text-xs font-semibold text-[var(--ink)] shrink-0 cursor-pointer"
                           >
-                            {isCourse ? 'খুলুন' : canDl ? 'পড়ুন / ডাউনলোড' : 'অনলাইনে পড়ুন'}
+                            {isCourse
+                              ? 'খুলুন'
+                              : canDl
+                                ? canReadOnline
+                                  ? 'পড়ুন / ডাউনলোড'
+                                  : 'ডাউনলোড'
+                                : 'অনলাইনে পড়ুন'}
                           </button>
                         </div>
                       );
@@ -1999,7 +2023,8 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                   {listPairs.map(({ enr, prod }) => {
                     const urls = getDigitalFileUrls(prod.fileUrl);
                     const canDownload = prod.allowDownload !== false;
-                    const isOpen = inlineReaderId === prod.id;
+                    const canReadOnline = !canDownload || prod.allowOnlineRead === true;
+                    const isOpen = canReadOnline && inlineReaderId === prod.id;
                     const rawInlineUrl =
                       urls.previewUrl || (prod.fileUrl ? resolvedCloudFiles[prod.fileUrl]?.objectUrl : '') || '';
                     const protectedInline = rawInlineUrl ? buildProtectedPdfPreviewUrl(rawInlineUrl) : null;
@@ -2063,7 +2088,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                               )
                             )}
 
-                            {(urls.previewUrl || urls.isFirestoreFile) && (
+                            {canReadOnline && (urls.previewUrl || urls.isFirestoreFile) && (
                               <button
                                 type="button"
                                 onClick={async () => {
@@ -2092,7 +2117,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                               type="button"
                               onClick={() => {
                                 setActiveCourseId(prod.id);
-                                setShowPdfReader(true);
+                                setShowPdfReader(canReadOnline);
                               }}
                               className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-[var(--line)] hover:border-[var(--red)] text-xs font-semibold text-[var(--ink)] cursor-pointer"
                             >

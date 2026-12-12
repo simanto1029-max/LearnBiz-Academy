@@ -162,12 +162,12 @@ export const AdminDashboard: React.FC = () => {
   }, [aiConfig]);
 
   const openEditor = (prod: Product) => {
+    const isVid = prod.type === 'course' || prod.type === 'master';
+    const canDl = isVid ? false : prod.allowDownload !== false;
     setEditing({
       ...prod,
-      allowDownload:
-        prod.type === 'course' || prod.type === 'master'
-          ? false
-          : prod.allowDownload !== false,
+      allowDownload: canDl,
+      allowOnlineRead: isVid ? false : canDl ? prod.allowOnlineRead === true : true,
       ebookDetails: prod.ebookDetails || '',
       digitalItems: prod.digitalItems ? prod.digitalItems.map((item) => ({ ...item })) : [],
       sections: { ...prod.sections },
@@ -200,6 +200,7 @@ export const AdminDashboard: React.FC = () => {
       fileName: '',
       fileUrl: '',
       allowDownload: false,
+      allowOnlineRead: false,
       ebookDetails: '',
       digitalItems: [],
       outcomes: [],
@@ -928,6 +929,13 @@ export const AdminDashboard: React.FC = () => {
                                   online only
                                 </span>
                               )}
+                              {(p.type === 'ebook' || p.type === 'template') &&
+                                p.allowDownload !== false &&
+                                p.allowOnlineRead !== true && (
+                                  <span className="ml-1.5 inline-block px-1.5 py-0.5 rounded bg-[var(--soft)] text-[10px] font-semibold lowercase text-[var(--mute)]">
+                                    download only
+                                  </span>
+                                )}
                             </td>
                             <td className="py-3 px-3 font-mono-num">
                               {p.price <= 0 ? (

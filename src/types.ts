@@ -61,6 +61,7 @@ export interface Product {
   fileName?: string;
   fileUrl?: string;
   allowDownload?: boolean;
+  allowOnlineRead?: boolean;
   ebookDetails?: string;
   digitalItems?: DigitalContentItem[];
   outcomes: string[];

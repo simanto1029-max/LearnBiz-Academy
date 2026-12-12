@@ -123,9 +123,15 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
 
   const productFileUrl = product?.fileUrl;
   const isCloudStoredFile = isFirestoreFileUrl(productFileUrl);
+  const productAllowsOnlineRead = Boolean(
+    product &&
+      product.type !== 'course' &&
+      product.type !== 'master' &&
+      (product.allowDownload === false || product.allowOnlineRead === true)
+  );
 
   useEffect(() => {
-    if (!product || !freeResourceOpen || !isCloudStoredFile || !productFileUrl || resolvedCloudFile) return;
+    if (!product || !productAllowsOnlineRead || !freeResourceOpen || !isCloudStoredFile || !productFileUrl || resolvedCloudFile) return;
     let cancelled = false;
     setLoadingCloudFile(true);
     resolveFirestoreFileObjectUrl(productFileUrl)
@@ -151,7 +157,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
     return () => {
       cancelled = true;
     };
-  }, [product, freeResourceOpen, isCloudStoredFile, productFileUrl, resolvedCloudFile, showToast]);
+  }, [product, productAllowsOnlineRead, freeResourceOpen, isCloudStoredFile, productFileUrl, resolvedCloudFile, showToast]);
 
   useEffect(() => {
     if (!product || (!freeCourseOpen && !previewLesson) || product.price > 0) return;
@@ -163,6 +169,20 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
       cancelled = true;
     };
   }, [product, freeCourseOpen, previewLesson, fetchCourseVideoMap]);
+
+  const digitalUrls = getDigitalFileUrls(product?.fileUrl);
+  const effectivePreviewUrl =
+    digitalUrls.previewUrl ||
+    (resolvedCloudFile &&
+    (resolvedCloudFile.mimeType === 'application/pdf' ||
+      resolvedCloudFile.mimeType.startsWith('text/') ||
+      resolvedCloudFile.fileName.toLowerCase().endsWith('.pdf'))
+      ? resolvedCloudFile.objectUrl
+      : null);
+  const protectedFreePreview = useMemo(
+    () => (effectivePreviewUrl ? buildProtectedPdfPreviewUrl(effectivePreviewUrl) : null),
+    [effectivePreviewUrl]
+  );
 
   if (!product) {
     return (
@@ -184,6 +204,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
 
   const isCourse = product.type === 'course' || product.type === 'master';
   const canFreeDownload = !isCourse && product.allowDownload !== false;
+  const canFreeReadOnline = !isCourse && (!canFreeDownload || product.allowOnlineRead === true);
   const isFree = product.price <= 0;
   const totalLessons = product.modules.reduce((acc, m) => acc + m.lessons.length, 0);
   const totalMinutes = product.modules.reduce(
@@ -219,20 +240,6 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
   const hasShortDesc = Boolean(product.desc?.trim());
   const hasDigitalContent =
     !isCourse && (hasEbookDetails || hasShortDesc || digitalItems.length > 0 || product.outcomes.length > 0);
-
-  const digitalUrls = getDigitalFileUrls(product.fileUrl);
-  const effectivePreviewUrl =
-    digitalUrls.previewUrl ||
-    (resolvedCloudFile &&
-    (resolvedCloudFile.mimeType === 'application/pdf' ||
-      resolvedCloudFile.mimeType.startsWith('text/') ||
-      resolvedCloudFile.fileName.toLowerCase().endsWith('.pdf'))
-      ? resolvedCloudFile.objectUrl
-      : null);
-  const protectedFreePreview = useMemo(
-    () => (effectivePreviewUrl ? buildProtectedPdfPreviewUrl(effectivePreviewUrl) : null),
-    [effectivePreviewUrl]
-  );
 
   const handleDownloadFreeFile = async (customUrl?: string, customName?: string) => {
     if (!canFreeDownload) {
@@ -271,7 +278,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
         setActiveFreeLesson(startLesson);
         setFreeCourseOpen(true);
       } else {
-        setShowFreePdfReader(Boolean(effectivePreviewUrl || isCloudStoredFile));
+        setShowFreePdfReader(canFreeReadOnline && Boolean(effectivePreviewUrl || isCloudStoredFile));
         setFreeResourceOpen(true);
       }
       return;
@@ -344,10 +351,14 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
           value:
             product.type === 'ebook'
               ? canFreeDownload
-                ? 'PDF / Web Read'
+                ? canFreeReadOnline
+                  ? 'PDF / Web Read'
+                  : 'PDF Download'
                 : 'Online Reader (PDF)'
               : canFreeDownload
-                ? 'Digital Download'
+                ? canFreeReadOnline
+                  ? 'Digital / Web Read'
+                  : 'Digital Download'
                 : 'Online Reader',
           icon: <FileText className="w-4 h-4 text-[var(--red)]" />,
         },
@@ -409,7 +420,9 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
                 {isCourse
                   ? 'সকল ডিভাইস থেকে HD রেকর্ডেড ক্লাস ও লাইফটাইম অ্যাক্সেস'
                   : canFreeDownload
-                    ? 'তাৎক্ষণিক ডাউনলোড ও অনলাইন রিডিং সুবিধা'
+                    ? canFreeReadOnline
+                      ? 'তাৎক্ষণিক ডাউনলোড ও অনলাইন রিডিং সুবিধা'
+                      : 'তাৎক্ষণিক ডাউনলোড সুবিধা'
                     : 'সুরক্ষিত অনলাইন রিডিং সুবিধা (ডাউনলোড সীমাবদ্ধ)'}
               </div>
 
@@ -1133,7 +1146,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
                   </span>
                 )}
 
-                {(effectivePreviewUrl || loadingCloudFile) && (
+                {canFreeReadOnline && (effectivePreviewUrl || loadingCloudFile) && (
                   <button
                     type="button"
                     onClick={() => setShowFreePdfReader((v) => !v)}
@@ -1144,7 +1157,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
                   </button>
                 )}
 
-                {canFreeDownload && effectivePreviewUrl && !digitalUrls.isDataUrl && (
+                {canFreeReadOnline && canFreeDownload && effectivePreviewUrl && !digitalUrls.isDataUrl && (
                   <a
                     href={effectivePreviewUrl}
                     target="_blank"
@@ -1157,7 +1170,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
                 )}
               </div>
 
-              {(showFreePdfReader || !canFreeDownload) && (loadingCloudFile || protectedFreePreview) && (
+              {canFreeReadOnline && (showFreePdfReader || !canFreeDownload) && (loadingCloudFile || protectedFreePreview) && (
                 <div
                   onContextMenu={(e) => e.preventDefault()}
                   className="relative rounded-xl overflow-hidden border border-[var(--line)] bg-neutral-100 dark:bg-neutral-900 h-[400px] sm:h-[520px] select-none"

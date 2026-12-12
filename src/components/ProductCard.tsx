@@ -29,6 +29,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
 
   const isDigital = product.type === 'ebook' || product.type === 'template';
   const canDownload = isDigital ? product.allowDownload !== false : false;
+  const canReadOnline = isDigital ? !canDownload || product.allowOnlineRead === true : false;
 
   // Parse up to 2 crisp tags matching the reference layout
   const [primaryBadge, secondaryBadge] = useMemo(() => {
@@ -49,11 +50,15 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
     const fallbackSecondary =
       product.type === 'ebook'
         ? canDownload
-          ? 'PDF DOWNLOAD'
+          ? canReadOnline
+            ? 'PDF & READER'
+            : 'PDF DOWNLOAD'
           : 'READ ONLINE'
         : product.type === 'template'
           ? canDownload
-            ? 'DIGITAL ACCESS'
+            ? canReadOnline
+              ? 'DIGITAL & READER'
+              : 'DIGITAL ACCESS'
             : 'READ ONLINE'
           : 'RECORDED';
 
@@ -65,7 +70,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
       return [parsed[0], fallbackSecondary];
     }
     return [fallbackPrimary, fallbackSecondary];
-  }, [product.badges, product.type, canDownload]);
+  }, [product.badges, product.type, canDownload, canReadOnline]);
 
   const totalLessons = product.modules.reduce((acc, m) => acc + m.lessons.length, 0);
   const specText =

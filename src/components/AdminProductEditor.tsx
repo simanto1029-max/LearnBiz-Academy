@@ -109,25 +109,27 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
 }) => {
   const { user, site, formatPrice, navigate, showToast, fetchCourseVideoMap } = useApp();
 
-  const [draft, setDraft] = useState<Product>(() => ({
-    ...initialProduct,
-    allowDownload:
-      initialProduct.type === 'course' || initialProduct.type === 'master'
-        ? false
-        : initialProduct.allowDownload !== false,
-    ebookDetails: initialProduct.ebookDetails || '',
+  const [draft, setDraft] = useState<Product>(() => {
+    const initIsVideo = initialProduct.type === 'course' || initialProduct.type === 'master';
+    const initCanDownload = initIsVideo ? false : initialProduct.allowDownload !== false;
+    return {
+      ...initialProduct,
+      allowDownload: initCanDownload,
+      allowOnlineRead: initIsVideo ? false : initCanDownload ? initialProduct.allowOnlineRead === true : true,
+      ebookDetails: initialProduct.ebookDetails || '',
     digitalItems: initialProduct.digitalItems
       ? initialProduct.digitalItems.map((item) => ({ ...item }))
       : [],
     sections: { ...initialProduct.sections },
     faq: initialProduct.faq ? initialProduct.faq.map((f) => ({ ...f })) : [],
-    modules: initialProduct.modules
-      ? initialProduct.modules.map((m) => ({
-          ...m,
-          lessons: m.lessons.map((l) => ({ ...l })),
-        }))
-      : [],
-  }));
+      modules: initialProduct.modules
+        ? initialProduct.modules.map((m) => ({
+            ...m,
+            lessons: m.lessons.map((l) => ({ ...l })),
+          }))
+        : [],
+    };
+  });
 
   const [outText, setOutText] = useState(() => (initialProduct.outcomes || []).join('\n'));
   const [prevPaidPrice, setPrevPaidPrice] = useState<number>(initialProduct.price > 0 ? initialProduct.price : 999);
@@ -342,10 +344,12 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
     }
     setSaving(true);
     try {
+      const canDownload = isVideoFormat ? false : draft.allowDownload !== false;
       const next: Product = {
         ...draft,
         title: draft.title.trim(),
-        allowDownload: isVideoFormat ? false : draft.allowDownload !== false,
+        allowDownload: canDownload,
+        allowOnlineRead: isVideoFormat ? false : canDownload ? draft.allowOnlineRead === true : true,
         ebookDetails: (draft.ebookDetails || '').trim().slice(0, 10000),
         digitalItems: (draft.digitalItems || [])
           .filter((item) => item.title.trim())
@@ -903,62 +907,139 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
         )}
       </div>
 
-      {/* Per-Product Download Permission Switch (eBook & Shop Only) */}
-      <div className="p-3.5 rounded-xl border border-[var(--line)] bg-[var(--bg)] flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-start gap-2.5 min-w-0">
-          <div
-            className={`w-8 h-8 rounded-lg grid place-items-center shrink-0 ${
-              draft.allowDownload !== false
-                ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400'
-                : 'bg-[var(--soft)] text-[var(--red)]'
-            }`}
-          >
-            {draft.allowDownload !== false ? (
-              <Download className="w-4 h-4" />
-            ) : (
-              <Lock className="w-4 h-4" />
-            )}
-          </div>
-          <div className="min-w-0">
-            <div className="text-xs font-bold text-[var(--ink)]">
-              Download Permission (ডাউনলোড সুবিধা)
+      {/* Per-Product Download & Online Reader Permissions (eBook & Shop Only) */}
+      <div className="space-y-3">
+        <div className="p-3.5 rounded-xl border border-[var(--line)] bg-[var(--bg)] flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-start gap-2.5 min-w-0">
+            <div
+              className={`w-8 h-8 rounded-lg grid place-items-center shrink-0 ${
+                draft.allowDownload !== false
+                  ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400'
+                  : 'bg-[var(--soft)] text-[var(--red)]'
+              }`}
+            >
+              {draft.allowDownload !== false ? (
+                <Download className="w-4 h-4" />
+              ) : (
+                <Lock className="w-4 h-4" />
+              )}
             </div>
-            <div className="text-[11px] text-[var(--mute)] mt-0.5">
-              {draft.allowDownload !== false
-                ? 'ইউজাররা এই প্রোডাক্ট ডাউনলোড করতে পারবে এবং অনলাইনে পড়তে পারবে।'
-                : 'ডাউনলোড বন্ধ — ইউজাররা শুধুমাত্র ড্যাশবোর্ডে অনলাইনে পড়তে পারবে।'}
+            <div className="min-w-0">
+              <div className="text-xs font-bold text-[var(--ink)]">
+                Download Permission (ডাউনলোড সুবিধা)
+              </div>
+              <div className="text-[11px] text-[var(--mute)] mt-0.5">
+                {draft.allowDownload !== false
+                  ? draft.allowOnlineRead === true
+                    ? 'ইউজাররা এই প্রোডাক্ট ডাউনলোড করতে পারবে এবং অনলাইনে পড়তে পারবে।'
+                    : 'ইউজাররা এই প্রোডাক্ট ডাউনলোড করতে পারবে (অনলাইন রিডার বন্ধ থাকবে)।'
+                  : 'ডাউনলোড বন্ধ — ইউজাররা শুধুমাত্র ড্যাশবোর্ডে অনলাইনে পড়তে পারবে।'}
+              </div>
             </div>
           </div>
-        </div>
 
-        <button
-          type="button"
-          role="switch"
-          aria-checked={draft.allowDownload !== false}
-          onClick={() =>
-            setDraft({ ...draft, allowDownload: !(draft.allowDownload !== false) })
-          }
-          className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer transition-colors shrink-0 ${
-            draft.allowDownload !== false
-              ? 'border-emerald-500/40 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300'
-              : 'border-[var(--red)]/35 bg-[var(--soft)] text-[var(--red)]'
-          }`}
-        >
-          <span
-            className={`w-7 h-4 rounded-full relative transition-colors ${
+          <button
+            type="button"
+            role="switch"
+            aria-checked={draft.allowDownload !== false}
+            onClick={() => {
+              const nextAllowDownload = !(draft.allowDownload !== false);
+              setDraft({
+                ...draft,
+                allowDownload: nextAllowDownload,
+                allowOnlineRead: nextAllowDownload ? draft.allowOnlineRead === true : true,
+              });
+            }}
+            className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer transition-colors shrink-0 ${
               draft.allowDownload !== false
-                ? 'bg-emerald-600'
-                : 'bg-neutral-400 dark:bg-neutral-600'
+                ? 'border-emerald-500/40 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300'
+                : 'border-[var(--red)]/35 bg-[var(--soft)] text-[var(--red)]'
             }`}
           >
             <span
-              className={`absolute top-0.5 w-3 h-3 rounded-full bg-white transition-transform ${
-                draft.allowDownload !== false ? 'translate-x-3.5' : 'translate-x-0.5'
+              className={`w-7 h-4 rounded-full relative transition-colors ${
+                draft.allowDownload !== false
+                  ? 'bg-emerald-600'
+                  : 'bg-neutral-400 dark:bg-neutral-600'
               }`}
-            />
-          </span>
-          <span>{draft.allowDownload !== false ? 'Allow Download' : 'Read Online Only'}</span>
-        </button>
+            >
+              <span
+                className={`absolute top-0.5 w-3 h-3 rounded-full bg-white transition-transform ${
+                  draft.allowDownload !== false ? 'translate-x-3.5' : 'translate-x-0.5'
+                }`}
+              />
+            </span>
+            <span>{draft.allowDownload !== false ? 'Allow Download' : 'Read Online Only'}</span>
+          </button>
+        </div>
+
+        {/* Online Reader Switch */}
+        <div className="p-3.5 rounded-xl border border-[var(--line)] bg-[var(--bg)] flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-start gap-2.5 min-w-0">
+            <div
+              className={`w-8 h-8 rounded-lg grid place-items-center shrink-0 ${
+                draft.allowDownload === false || draft.allowOnlineRead === true
+                  ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400'
+                  : 'bg-[var(--card)] text-[var(--mute)] border border-[var(--line)]'
+              }`}
+            >
+              <Eye className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs font-bold text-[var(--ink)]">
+                Online Reader (অনলাইনে পড়ার অপশন)
+              </div>
+              <div className="text-[11px] text-[var(--mute)] mt-0.5">
+                {draft.allowDownload === false
+                  ? 'ডাউনলোড বন্ধ থাকায় অনলাইন রিডার স্বয়ংক্রিয়ভাবে চালু থাকবে।'
+                  : draft.allowOnlineRead === true
+                    ? 'ড্যাশবোর্ডে "অনলাইনে পড়ুন" বাটন ও PDF রিডার চালু থাকবে।'
+                    : 'অনলাইন রিডার বন্ধ — ড্যাশবোর্ডে "অনলাইনে পড়ুন" দেখাবে না, শুধু ডাউনলোড করা যাবে।'}
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            role="switch"
+            disabled={draft.allowDownload === false}
+            aria-checked={draft.allowDownload === false || draft.allowOnlineRead === true}
+            onClick={() => {
+              if (draft.allowDownload === false) return;
+              setDraft({ ...draft, allowOnlineRead: !(draft.allowOnlineRead === true) });
+            }}
+            className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold transition-colors shrink-0 ${
+              draft.allowDownload === false
+                ? 'border-emerald-500/30 bg-emerald-50/70 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 opacity-75 cursor-not-allowed'
+                : draft.allowOnlineRead === true
+                  ? 'border-emerald-500/40 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 cursor-pointer'
+                  : 'border-[var(--line)] bg-[var(--card)] text-[var(--mute)] hover:text-[var(--ink)] cursor-pointer'
+            }`}
+          >
+            <span
+              className={`w-7 h-4 rounded-full relative transition-colors ${
+                draft.allowDownload === false || draft.allowOnlineRead === true
+                  ? 'bg-emerald-600'
+                  : 'bg-neutral-400 dark:bg-neutral-600'
+              }`}
+            >
+              <span
+                className={`absolute top-0.5 w-3 h-3 rounded-full bg-white transition-transform ${
+                  draft.allowDownload === false || draft.allowOnlineRead === true
+                    ? 'translate-x-3.5'
+                    : 'translate-x-0.5'
+                }`}
+              />
+            </span>
+            <span>
+              {draft.allowDownload === false
+                ? 'Always On'
+                : draft.allowOnlineRead === true
+                  ? 'Reader On'
+                  : 'Reader Off'}
+            </span>
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
@@ -1162,15 +1243,21 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
                     onClick={() => {
                       const nextIsVideo = opt.id === 'course' || opt.id === 'master';
                       const wasVideo = draft.type === 'course' || draft.type === 'master';
+                      const nextAllowDownload = nextIsVideo
+                        ? false
+                        : wasVideo
+                          ? true
+                          : draft.allowDownload !== false;
                       setDraft({
                         ...draft,
                         type: opt.id,
                         badges: draft.title ? draft.badges : opt.badge,
-                        allowDownload: nextIsVideo
+                        allowDownload: nextAllowDownload,
+                        allowOnlineRead: nextIsVideo
                           ? false
-                          : wasVideo
-                            ? true
-                            : draft.allowDownload !== false,
+                          : nextAllowDownload
+                            ? draft.allowOnlineRead === true
+                            : true,
                       });
                       if (opt.id === 'ebook' || opt.id === 'template') {
                         setShowDigitalSection(true);

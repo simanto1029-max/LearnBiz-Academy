@@ -290,6 +290,71 @@ function resolveAiConfig(data: Partial<AiConfig>): AiConfig {
   };
 }
 
+function normalizeProduct(raw: Partial<Product> | null | undefined, idFallback?: string): Product | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const id = String(raw.id || idFallback || '').trim();
+  if (!id) return null;
+  const type = raw.type === 'master' || raw.type === 'ebook' || raw.type === 'template' ? raw.type : 'course';
+  const rawModules = Array.isArray(raw.modules) ? raw.modules : [];
+  const modules = rawModules
+    .filter((m): m is NonNullable<typeof m> => Boolean(m && typeof m === 'object'))
+    .map((m) => ({
+      title: String(m.title || ''),
+      badge: m.badge ? String(m.badge) : '',
+      lessons: Array.isArray(m.lessons)
+        ? m.lessons.filter((l): l is NonNullable<typeof l> => Boolean(l && typeof l === 'object'))
+        : [],
+    }));
+  return {
+    ...(raw as Product),
+    id,
+    type,
+    title: String(raw.title || ''),
+    desc: String(raw.desc || ''),
+    price: Number(raw.price || 0),
+    oldPrice: raw.oldPrice ?? null,
+    badges: String(raw.badges || ''),
+    who: String(raw.who || ''),
+    bio: String(raw.bio || ''),
+    level: String(raw.level || ''),
+    size: String(raw.size || ''),
+    lang: String(raw.lang || ''),
+    img: String(raw.img || ''),
+    ebookDetails: typeof raw.ebookDetails === 'string' ? raw.ebookDetails : '',
+    digitalItems: Array.isArray(raw.digitalItems) ? raw.digitalItems : [],
+    outcomes: Array.isArray(raw.outcomes) ? raw.outcomes : [],
+    modules,
+    faq: Array.isArray(raw.faq) ? raw.faq : [],
+    sections: raw.sections && typeof raw.sections === 'object' ? raw.sections : {},
+    published: Boolean(raw.published),
+    baseEnrolled: Number(raw.baseEnrolled || 0),
+  };
+}
+
+function normalizeEnrollment(raw: Partial<Enrollment> | null | undefined, idFallback: string): Enrollment {
+  const safe = raw && typeof raw === 'object' ? raw : {};
+  const itemType =
+    safe.itemType === 'master' || safe.itemType === 'ebook' || safe.itemType === 'template'
+      ? safe.itemType
+      : 'course';
+  return {
+    id: String(safe.id || idFallback),
+    userId: String(safe.userId || ''),
+    itemId: String(safe.itemId || ''),
+    orderId: String(safe.orderId || ''),
+    itemTitle: String(safe.itemTitle || ''),
+    itemType,
+    status: safe.status === 'revoked' ? 'revoked' : 'active',
+    completedLessons: Array.isArray(safe.completedLessons)
+      ? safe.completedLessons.map((x) => String(x))
+      : [],
+    progressPct: Number(safe.progressPct || 0),
+    createdAtMs: tsToMs(safe.createdAt),
+    createdAt: safe.createdAt,
+    updatedAt: safe.updatedAt,
+  };
+}
+
 function normalizeRouteInput(target: string): string {
   const trimmed = (target || '').trim();
   if (!trimmed || trimmed === '/' || trimmed === '#home' || trimmed === '/home') return '/';
@@ -391,7 +456,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const initialCachedAi = useMemo(() => readCachedJson<Partial<AiConfig>>(AI_CONFIG_CACHE_KEY), []);
   const initialCachedProducts = useMemo(() => {
     const cached = readCachedJson<Product[]>(PRODUCTS_CACHE_KEY);
-    return Array.isArray(cached) && cached.length > 0 ? cached : null;
+    if (!Array.isArray(cached) || cached.length === 0) return null;
+    const normalized = cached
+      .map((item) => normalizeProduct(item))
+      .filter((p): p is Product => p !== null);
+    return normalized.length > 0 ? normalized : null;
   }, []);
   const initialCachedReviews = useMemo(() => {
     const cached = readCachedJson<Review[]>(REVIEWS_CACHE_KEY);
@@ -724,10 +793,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return onSnapshot(
       q,
       (snap) => {
-        const list: Product[] = snap.docs.map((d) => {
-          const data = d.data() as Product;
-          return { ...data, id: d.id };
-        });
+        const list: Product[] = snap.docs
+          .map((d) => normalizeProduct(d.data() as Partial<Product>, d.id))
+          .filter((p): p is Product => p !== null);
         setDbProducts(list);
         setProductsLoaded(true);
         writeCachedJson(
@@ -804,14 +872,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const unsubEnroll = onSnapshot(
       enrollQ,
       (snap) => {
-        const list: Enrollment[] = snap.docs.map((d) => {
-          const data = d.data();
-          return {
-            ...(data as Enrollment),
-            id: d.id,
-            createdAtMs: tsToMs(data.createdAt),
-          };
-        });
+        const list: Enrollment[] = snap.docs.map((d) =>
+          normalizeEnrollment(d.data() as Partial<Enrollment>, d.id)
+        );
         setEnrollments(list);
       },
       (error) => handleFirestoreError(error, OperationType.LIST, 'enrollments')
@@ -1791,11 +1854,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             meta: (item.meta || '').trim().slice(0, 60),
           }));
 
+        const canDownload = isVideoProduct ? false : product.allowDownload !== false;
+        const allowOnlineRead = isVideoProduct
+          ? false
+          : canDownload
+            ? product.allowOnlineRead === true
+            : true;
+
         const publicProductPayload: Product = {
           ...product,
           title: (product.title || '').trim().slice(0, 200),
           desc: (product.desc || '').slice(0, 5000),
-          allowDownload: isVideoProduct ? false : product.allowDownload !== false,
+          allowDownload: canDownload,
+          allowOnlineRead,
           ebookDetails: (product.ebookDetails || '').trim().slice(0, 10000),
           digitalItems: sanitizedDigitalItems,
           modules: sanitizedModules,

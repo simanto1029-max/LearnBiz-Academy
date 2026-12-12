@@ -62,6 +62,7 @@
         "fileName": { "type": "string", "maxLength": 200 },
         "fileUrl": { "type": "string", "maxLength": 200000 },
         "allowDownload": { "type": "boolean" },
+        "allowOnlineRead": { "type": "boolean" },
         "ebookDetails": { "type": "string", "maxLength": 10000 },
         "digitalItems": { "type": "array" },
         "outcomes": { "type": "array" },
