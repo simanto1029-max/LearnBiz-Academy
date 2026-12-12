@@ -31,7 +31,7 @@ export const HomePage: React.FC = () => {
     { key: 'all', label: 'সব' },
     { key: 'course', label: 'Courses' },
     { key: 'ebook', label: 'eBooks' },
-    { key: 'template', label: 'Templates' },
+    { key: 'template', label: 'Shop' },
   ];
 
   const handleOpenVideo = () => {

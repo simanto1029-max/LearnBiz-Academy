@@ -164,6 +164,10 @@ export const AdminDashboard: React.FC = () => {
   const openEditor = (prod: Product) => {
     setEditing({
       ...prod,
+      allowDownload:
+        prod.type === 'course' || prod.type === 'master'
+          ? false
+          : prod.allowDownload !== false,
       ebookDetails: prod.ebookDetails || '',
       digitalItems: prod.digitalItems ? prod.digitalItems.map((item) => ({ ...item })) : [],
       sections: { ...prod.sections },
@@ -195,6 +199,7 @@ export const AdminDashboard: React.FC = () => {
       img: '/src/assets/images/course_ecommerce_1796298056107.jpg',
       fileName: '',
       fileUrl: '',
+      allowDownload: false,
       ebookDetails: '',
       digitalItems: [],
       outcomes: [],
@@ -862,7 +867,7 @@ export const AdminDashboard: React.FC = () => {
                       <option value="course">course</option>
                       <option value="master">master</option>
                       <option value="ebook">ebook</option>
-                      <option value="template">template</option>
+                      <option value="template">shop</option>
                     </select>
                     <select
                       value={prodStatus}
@@ -916,7 +921,14 @@ export const AdminDashboard: React.FC = () => {
                               />
                               <span className="font-semibold">{p.title}</span>
                             </td>
-                            <td className="py-3 px-3 uppercase text-xs font-bold text-[var(--red)]">{p.type}</td>
+                            <td className="py-3 px-3 uppercase text-xs font-bold text-[var(--red)]">
+                              {p.type === 'template' ? 'shop' : p.type}
+                              {(p.type === 'ebook' || p.type === 'template') && p.allowDownload === false && (
+                                <span className="ml-1.5 inline-block px-1.5 py-0.5 rounded bg-[var(--soft)] text-[10px] font-semibold lowercase text-[var(--mute)]">
+                                  online only
+                                </span>
+                              )}
+                            </td>
                             <td className="py-3 px-3 font-mono-num">
                               {p.price <= 0 ? (
                                 <span className="font-bold text-[var(--red)]">Free</span>

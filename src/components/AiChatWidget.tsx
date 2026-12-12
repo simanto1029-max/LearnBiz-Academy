@@ -24,7 +24,7 @@ interface ChatMessage {
 function getTypeLabel(type: Product['type']): string {
   if (type === 'ebook') return 'eBook / PDF';
   if (type === 'master') return 'Masterclass';
-  if (type === 'template') return 'Template / Kit';
+  if (type === 'template') return 'Shop / Digital Product';
   return 'Course';
 }
 

@@ -94,7 +94,7 @@ const AppShell: React.FC = () => {
     let pageTitle = site.seo || `${brandTitle} — প্রিমিয়াম অনলাইন কোর্স ও ডিজিটাল রিসোর্স`;
     if (route.name === 'courses') pageTitle = `কোর্স ও মাস্টারক্লাস — ${brandTitle}`;
     else if (route.name === 'ebooks') pageTitle = `eBooks ও গাইডবুক — ${brandTitle}`;
-    else if (route.name === 'shop') pageTitle = `ডিজিটাল শপ ও টেমপ্লেট — ${brandTitle}`;
+    else if (route.name === 'shop') pageTitle = `ডিজিটাল শপ — ${brandTitle}`;
     else if (route.name === 'search') pageTitle = `সার্চ রেজাল্ট — ${brandTitle}`;
     else if (route.name === 'dashboard') pageTitle = `স্টুডেন্ট ড্যাশবোর্ড — ${brandTitle}`;
     else if (route.name === 'admin') pageTitle = `অ্যাডমিন প্যানেল — ${brandTitle}`;
@@ -182,7 +182,7 @@ const AppShell: React.FC = () => {
           <CatalogPage
             title="ডিজিটাল"
             highlight="শপ"
-            subtitle="বিজনেস টেমপ্লেট, চেকলিস্ট এবং প্রোডাক্টিভিটি রিসোর্স"
+            subtitle="প্রিমিয়াম ডিজিটাল প্রোডাক্ট, টুলকিট এবং প্রোডাক্টিভিটি রিসোর্স"
             types={['template']}
           />
         );

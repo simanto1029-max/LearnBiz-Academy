@@ -60,6 +60,7 @@ export interface Product {
   img: string;
   fileName?: string;
   fileUrl?: string;
+  allowDownload?: boolean;
   ebookDetails?: string;
   digitalItems?: DigitalContentItem[];
   outcomes: string[];

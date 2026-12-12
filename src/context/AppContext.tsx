@@ -1795,6 +1795,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           ...product,
           title: (product.title || '').trim().slice(0, 200),
           desc: (product.desc || '').slice(0, 5000),
+          allowDownload: isVideoProduct ? false : product.allowDownload !== false,
           ebookDetails: (product.ebookDetails || '').trim().slice(0, 10000),
           digitalItems: sanitizedDigitalItems,
           modules: sanitizedModules,

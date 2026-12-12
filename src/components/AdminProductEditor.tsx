@@ -9,17 +9,19 @@ import {
   ChevronDown,
   ChevronRight,
   Clock,
+  Download,
   Eye,
   FileText,
   Film,
   HelpCircle,
   Image as ImageIcon,
-  Layers,
   Link2,
+  Lock,
   Package,
   PlayCircle,
   Plus,
   ShieldCheck,
+  ShoppingBag,
   Trash2,
   Upload,
   Video,
@@ -87,7 +89,7 @@ const FORMAT_OPTIONS: {
   { id: 'course', label: 'Course', badge: 'FULL COURSE, RECORDED', icon: <PlayCircle className="w-4 h-4" /> },
   { id: 'master', label: 'Masterclass', badge: 'MASTERCLASS, LIVE RECORDED', icon: <Film className="w-4 h-4" /> },
   { id: 'ebook', label: 'eBook / PDF', badge: 'EBOOK EDITION, PDF DOWNLOAD', icon: <BookOpen className="w-4 h-4" /> },
-  { id: 'template', label: 'Template', badge: 'PRO TEMPLATES, ZIP BUNDLE', icon: <Layers className="w-4 h-4" /> },
+  { id: 'template', label: 'Shop', badge: 'SHOP PRODUCT, DIGITAL ACCESS', icon: <ShoppingBag className="w-4 h-4" /> },
 ];
 
 const QUICK_COVERS = [
@@ -109,6 +111,10 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
 
   const [draft, setDraft] = useState<Product>(() => ({
     ...initialProduct,
+    allowDownload:
+      initialProduct.type === 'course' || initialProduct.type === 'master'
+        ? false
+        : initialProduct.allowDownload !== false,
     ebookDetails: initialProduct.ebookDetails || '',
     digitalItems: initialProduct.digitalItems
       ? initialProduct.digitalItems.map((item) => ({ ...item }))
@@ -339,6 +345,7 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
       const next: Product = {
         ...draft,
         title: draft.title.trim(),
+        allowDownload: isVideoFormat ? false : draft.allowDownload !== false,
         ebookDetails: (draft.ebookDetails || '').trim().slice(0, 10000),
         digitalItems: (draft.digitalItems || [])
           .filter((item) => item.title.trim())
@@ -650,24 +657,18 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
                                 }
                                 className="px-2.5 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--bg)] hover:border-[var(--red)] text-[11px] font-medium text-[var(--mute)] hover:text-[var(--ink)] cursor-pointer shrink-0"
                               >
-                                {showExtra ? 'Hide Notes' : '+ Notes / PDF'}
+                                {showExtra ? 'Hide Notes' : '+ Lesson Notes'}
                               </button>
                             </div>
 
-                            {/* Optional Notes & Attachment */}
+                            {/* Optional Lesson Notes */}
                             {showExtra && (
-                              <div className="pl-0 sm:pl-7 grid grid-cols-1 md:grid-cols-2 gap-2 pt-0.5">
-                                <input
-                                  value={lesson.resourceUrl || ''}
-                                  onChange={(e) => updateLesson(mIdx, lIdx, { resourceUrl: e.target.value })}
-                                  placeholder="Lesson PDF / resource URL (optional)"
-                                  className="px-3 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--bg)] text-xs focus:outline-none focus:border-[var(--red)]"
-                                />
+                              <div className="pl-0 sm:pl-7 pt-0.5">
                                 <input
                                   value={lesson.summary || ''}
                                   onChange={(e) => updateLesson(mIdx, lIdx, { summary: e.target.value })}
                                   placeholder="Short lesson summary (optional)"
-                                  className="px-3 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--bg)] text-xs focus:outline-none focus:border-[var(--red)]"
+                                  className="w-full px-3 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--bg)] text-xs focus:outline-none focus:border-[var(--red)]"
                                 />
                               </div>
                             )}
@@ -702,7 +703,7 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
           </div>
           <div>
             <h3 className="font-bold text-sm sm:text-base text-[var(--ink)]">
-              {draft.type === 'ebook' ? 'eBook / PDF Details & Included Contents' : 'Bundle Details & Included Products'}
+              {draft.type === 'ebook' ? 'eBook / PDF Details & Included Contents' : 'Shop Product Details & Included Items'}
             </h3>
             <p className="text-xs text-[var(--mute)] tabular-nums">
               {digitalItems.length} {digitalItems.length === 1 ? 'item' : 'items'} added · Shown instead of course modules
@@ -755,7 +756,7 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
             value={digitalBulkText}
             onChange={(e) => setDigitalBulkText(e.target.value)}
             placeholder={
-              'YouTube Thumbnail Psychology | 35 Pages PDF | High-CTR থাম্বনেইল কালার, ফন্ট ও লেআউট গাইড।\n50+ Editable PSD Pack | Bonus Bundle | রেডি-টু-ইউজ ফটোশপ ও ক্যানভা থাম্বনেইল টেমপ্লেট।'
+              'YouTube Thumbnail Psychology | 35 Pages PDF | High-CTR থাম্বনেইল কালার, ফন্ট ও লেআউট গাইড।\n50+ Editable PSD Pack | Bonus Pack | রেডি-টু-ইউজ ফটোশপ ও ক্যানভা রিসোর্স প্যাক।'
             }
             className="w-full min-h-[110px] p-3 rounded-xl border border-[var(--line)] bg-[var(--card)] text-xs font-mono-num focus:outline-none focus:border-[var(--red)]"
           />
@@ -891,7 +892,7 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
             <FileText className="w-4 h-4" />
           </div>
           <h3 className="font-bold text-sm sm:text-base text-[var(--ink)]">
-            {isVideoFormat ? 'Bonus PDF / Resource File (Optional)' : 'Digital File / PDF Upload'}
+            Digital File / PDF Upload &amp; Access Control
           </h3>
         </div>
         {draft.fileUrl && (
@@ -900,6 +901,64 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
             <span>Attached</span>
           </span>
         )}
+      </div>
+
+      {/* Per-Product Download Permission Switch (eBook & Shop Only) */}
+      <div className="p-3.5 rounded-xl border border-[var(--line)] bg-[var(--bg)] flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-start gap-2.5 min-w-0">
+          <div
+            className={`w-8 h-8 rounded-lg grid place-items-center shrink-0 ${
+              draft.allowDownload !== false
+                ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400'
+                : 'bg-[var(--soft)] text-[var(--red)]'
+            }`}
+          >
+            {draft.allowDownload !== false ? (
+              <Download className="w-4 h-4" />
+            ) : (
+              <Lock className="w-4 h-4" />
+            )}
+          </div>
+          <div className="min-w-0">
+            <div className="text-xs font-bold text-[var(--ink)]">
+              Download Permission (ডাউনলোড সুবিধা)
+            </div>
+            <div className="text-[11px] text-[var(--mute)] mt-0.5">
+              {draft.allowDownload !== false
+                ? 'ইউজাররা এই প্রোডাক্ট ডাউনলোড করতে পারবে এবং অনলাইনে পড়তে পারবে।'
+                : 'ডাউনলোড বন্ধ — ইউজাররা শুধুমাত্র ড্যাশবোর্ডে অনলাইনে পড়তে পারবে।'}
+            </div>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          role="switch"
+          aria-checked={draft.allowDownload !== false}
+          onClick={() =>
+            setDraft({ ...draft, allowDownload: !(draft.allowDownload !== false) })
+          }
+          className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer transition-colors shrink-0 ${
+            draft.allowDownload !== false
+              ? 'border-emerald-500/40 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300'
+              : 'border-[var(--red)]/35 bg-[var(--soft)] text-[var(--red)]'
+          }`}
+        >
+          <span
+            className={`w-7 h-4 rounded-full relative transition-colors ${
+              draft.allowDownload !== false
+                ? 'bg-emerald-600'
+                : 'bg-neutral-400 dark:bg-neutral-600'
+            }`}
+          >
+            <span
+              className={`absolute top-0.5 w-3 h-3 rounded-full bg-white transition-transform ${
+                draft.allowDownload !== false ? 'translate-x-3.5' : 'translate-x-0.5'
+              }`}
+            />
+          </span>
+          <span>{draft.allowDownload !== false ? 'Allow Download' : 'Read Online Only'}</span>
+        </button>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
@@ -1101,10 +1160,17 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
                     key={opt.id}
                     type="button"
                     onClick={() => {
+                      const nextIsVideo = opt.id === 'course' || opt.id === 'master';
+                      const wasVideo = draft.type === 'course' || draft.type === 'master';
                       setDraft({
                         ...draft,
                         type: opt.id,
                         badges: draft.title ? draft.badges : opt.badge,
+                        allowDownload: nextIsVideo
+                          ? false
+                          : wasVideo
+                            ? true
+                            : draft.allowDownload !== false,
                       });
                       if (opt.id === 'ebook' || opt.id === 'template') {
                         setShowDigitalSection(true);
@@ -1346,26 +1412,7 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
             </div>
           </section>
 
-          {/* 4. Secondary Optional Blocks (File Upload for Courses, FAQ Accordion) */}
-          {isVideoFormat && (
-            <div>
-              {showDigitalSection ? (
-                digitalFileBlock
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setShowDigitalSection(true)}
-                  className="w-full py-3 px-4 rounded-2xl border border-dashed border-[var(--line)] bg-[var(--card)] hover:border-[var(--red)] text-xs font-semibold text-[var(--mute)] hover:text-[var(--ink)] text-left flex items-center justify-between cursor-pointer transition-colors"
-                >
-                  <span className="inline-flex items-center gap-2">
-                    <FileText className="w-4 h-4 text-[var(--red)]" />
-                    <span>+ Attach Bonus PDF / Workbook (Optional)</span>
-                  </span>
-                  <Plus className="w-4 h-4" />
-                </button>
-              )}
-            </div>
-          )}
+          {/* 4. Product FAQ Accordion (No downloadable files on Courses) */}
 
           {/* Product FAQ (Clean Toggleable Section) */}
           <section className="bg-[var(--card)] border border-[var(--line)] rounded-2xl overflow-hidden">

@@ -27,6 +27,9 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
     };
   }, [reviews, product.id]);
 
+  const isDigital = product.type === 'ebook' || product.type === 'template';
+  const canDownload = isDigital ? product.allowDownload !== false : false;
+
   // Parse up to 2 crisp tags matching the reference layout
   const [primaryBadge, secondaryBadge] = useMemo(() => {
     const parsed = (product.badges || '')
@@ -38,16 +41,20 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
       product.type === 'ebook'
         ? 'EBOOK EDITION'
         : product.type === 'template'
-          ? 'PRO TEMPLATES'
+          ? 'SHOP PRODUCT'
           : product.type === 'master'
             ? 'MASTERCLASS'
             : 'FULL COURSE';
 
     const fallbackSecondary =
       product.type === 'ebook'
-        ? 'PDF DOWNLOAD'
+        ? canDownload
+          ? 'PDF DOWNLOAD'
+          : 'READ ONLINE'
         : product.type === 'template'
-          ? 'ZIP BUNDLE'
+          ? canDownload
+            ? 'DIGITAL ACCESS'
+            : 'READ ONLINE'
           : 'RECORDED';
 
     if (parsed.length >= 2) return [parsed[0], parsed[1]];
@@ -58,7 +65,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
       return [parsed[0], fallbackSecondary];
     }
     return [fallbackPrimary, fallbackSecondary];
-  }, [product.badges, product.type]);
+  }, [product.badges, product.type, canDownload]);
 
   const totalLessons = product.modules.reduce((acc, m) => acc + m.lessons.length, 0);
   const specText =
@@ -67,20 +74,21 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
       ? `${totalLessons}টি লেসন`
       : product.type === 'ebook'
         ? 'PDF Guide'
-        : 'Digital Kit');
+        : 'Shop Product');
 
-  const isDigital = product.type === 'ebook' || product.type === 'template';
   const isFree = product.price <= 0;
   const ctaLabel = enrolled
     ? 'Continue'
     : isFree
       ? isDigital
-        ? 'Free Download'
+        ? canDownload
+          ? 'Free Download'
+          : 'Read Online'
         : 'Free Access'
       : product.type === 'ebook'
         ? 'Get eBook'
         : product.type === 'template'
-          ? 'Get Bundle'
+          ? 'Buy Now'
           : 'Enroll Now';
 
   const handleOpen = () => {

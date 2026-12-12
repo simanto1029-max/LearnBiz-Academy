@@ -347,6 +347,21 @@ export function parseVideoSource(rawUrl?: string): ParsedVideoSource {
   return { kind: 'none', src: '' };
 }
 
+export function buildProtectedPdfPreviewUrl(rawUrl: string): {
+  src: string;
+  isGoogleDrive: boolean;
+} {
+  const clean = (rawUrl || '').trim();
+  if (!clean) return { src: '', isGoogleDrive: false };
+  const isGoogleDrive =
+    /drive\.google\.com\//i.test(clean) || /docs\.google\.com\//i.test(clean);
+  if (isGoogleDrive) {
+    return { src: clean, isGoogleDrive: true };
+  }
+  const base = clean.split('#')[0];
+  return { src: `${base}#toolbar=0&navpanes=0`, isGoogleDrive: false };
+}
+
 export function getDigitalFileUrls(rawUrl?: string): {
   previewUrl: string | null;
   downloadUrl: string | null;

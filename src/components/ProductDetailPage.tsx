@@ -27,6 +27,7 @@ import {
 import { useApp } from '../context/AppContext';
 import { CourseLesson } from '../types';
 import {
+  buildProtectedPdfPreviewUrl,
   formatStudentWatermarkId,
   getDigitalFileUrls,
   isFirestoreFileUrl,
@@ -182,6 +183,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
   }
 
   const isCourse = product.type === 'course' || product.type === 'master';
+  const canFreeDownload = !isCourse && product.allowDownload !== false;
   const isFree = product.price <= 0;
   const totalLessons = product.modules.reduce((acc, m) => acc + m.lessons.length, 0);
   const totalMinutes = product.modules.reduce(
@@ -227,8 +229,16 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
       resolvedCloudFile.fileName.toLowerCase().endsWith('.pdf'))
       ? resolvedCloudFile.objectUrl
       : null);
+  const protectedFreePreview = useMemo(
+    () => (effectivePreviewUrl ? buildProtectedPdfPreviewUrl(effectivePreviewUrl) : null),
+    [effectivePreviewUrl]
+  );
 
   const handleDownloadFreeFile = async (customUrl?: string, customName?: string) => {
+    if (!canFreeDownload) {
+      showToast('এই প্রোডাক্টটি শুধুমাত্র অনলাইনে পড়ার জন্য — ডাউনলোড বন্ধ রয়েছে');
+      return;
+    }
     if (downloadingFile) return;
     setDownloadingFile(true);
     try {
@@ -316,7 +326,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
         {
           key: 'access',
           label: 'Access',
-          value: 'Lifetime',
+          value: 'Instant',
           icon: <InfinityIcon className="w-4 h-4 text-[var(--red)]" />,
         },
         {
@@ -331,7 +341,14 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
         {
           key: 'format',
           label: 'Format',
-          value: product.type === 'ebook' ? 'PDF / Web Read' : 'ZIP Archive',
+          value:
+            product.type === 'ebook'
+              ? canFreeDownload
+                ? 'PDF / Web Read'
+                : 'Online Reader (PDF)'
+              : canFreeDownload
+                ? 'Digital Download'
+                : 'Online Reader',
           icon: <FileText className="w-4 h-4 text-[var(--red)]" />,
         },
         {
@@ -349,7 +366,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
         {
           key: 'access',
           label: 'Access',
-          value: 'Instant Download',
+          value: 'Instant',
           icon: <InfinityIcon className="w-4 h-4 text-[var(--red)]" />,
         },
         {
@@ -391,7 +408,9 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
               <div className="text-white text-xs sm:text-sm font-medium opacity-95">
                 {isCourse
                   ? 'সকল ডিভাইস থেকে HD রেকর্ডেড ক্লাস ও লাইফটাইম অ্যাক্সেস'
-                  : 'তাৎক্ষণিক ডাউনলোড ও অনলাইন রিডিং সুবিধা'}
+                  : canFreeDownload
+                    ? 'তাৎক্ষণিক ডাউনলোড ও অনলাইন রিডিং সুবিধা'
+                    : 'সুরক্ষিত অনলাইন রিডিং সুবিধা (ডাউনলোড সীমাবদ্ধ)'}
               </div>
 
               {isCourse && firstPreviewLesson && (
@@ -582,7 +601,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
         {!isCourse && hasDigitalContent && isSectionOn('cur') && (
           <Reveal className="space-y-6 min-w-0 lg:col-start-1 lg:row-start-2">
             <h2 className="text-2xl sm:text-3xl font-extrabold text-center text-[#FF4C13]">
-              {product.type === 'ebook' ? 'PDF ও প্রোডাক্ট বিস্তারিত' : 'ডিজিটাল বান্ডেল বিস্তারিত'}
+              {product.type === 'ebook' ? 'PDF ও প্রোডাক্ট বিস্তারিত' : 'ডিজিটাল শপ বিস্তারিত'}
             </h2>
 
             <div className="space-y-4">
@@ -596,10 +615,10 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
                       </span>
                       <div>
                         <h3 className="font-bold text-base text-[var(--ink)]">
-                          {product.type === 'ebook' ? 'এই PDF-এ যা যা থাকছে' : 'এই বান্ডেলে যা যা থাকছে'}
+                          {product.type === 'ebook' ? 'এই PDF-এ যা যা থাকছে' : 'এই প্রোডাক্টে যা যা থাকছে'}
                         </h3>
                         <div className="text-xs text-[var(--mute)]">
-                          {product.type === 'ebook' ? 'বিস্তারিত বিবরণ ও মূল বিষয়বস্তু' : 'বান্ডেল ওভারভিউ ও ফিচারসমূহ'}
+                          {product.type === 'ebook' ? 'বিস্তারিত বিবরণ ও মূল বিষয়বস্তু' : 'প্রোডাক্ট ওভারভিউ ও ফিচারসমূহ'}
                         </div>
                       </div>
                     </div>
@@ -1077,32 +1096,41 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
               )}
 
               <div className="flex flex-wrap items-center gap-2.5">
-                {digitalUrls.downloadUrl && !digitalUrls.isDataUrl && !isCloudStoredFile ? (
-                  <a
-                    href={digitalUrls.downloadUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    download={product.fileName || undefined}
-                    onClick={() => showToast('ফাইল ডাউনলোড শুরু হয়েছে')}
-                    className="lb-btn-shine inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white font-bold text-sm cursor-pointer"
-                  >
-                    <Download className="w-4 h-4" />
-                    <span>ফাইল ডাউনলোড করুন ({product.size || 'PDF / ZIP'})</span>
-                  </a>
+                {canFreeDownload ? (
+                  <>
+                    {digitalUrls.downloadUrl && !digitalUrls.isDataUrl && !isCloudStoredFile ? (
+                      <a
+                        href={digitalUrls.downloadUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        download={product.fileName || undefined}
+                        onClick={() => showToast('ফাইল ডাউনলোড শুরু হয়েছে')}
+                        className="lb-btn-shine inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white font-bold text-sm cursor-pointer"
+                      >
+                        <Download className="w-4 h-4" />
+                        <span>ফাইল ডাউনলোড করুন ({product.size || 'PDF / ZIP'})</span>
+                      </a>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={downloadingFile}
+                        onClick={() => handleDownloadFreeFile()}
+                        className="lb-btn-shine inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white font-bold text-sm cursor-pointer disabled:opacity-70"
+                      >
+                        <Download className="w-4 h-4" />
+                        <span>
+                          {downloadingFile
+                            ? 'ফাইল ডাউনলোড হচ্ছে...'
+                            : `ফাইল ডাউনলোড করুন (${product.size || 'PDF / ZIP'})`}
+                        </span>
+                      </button>
+                    )}
+                  </>
                 ) : (
-                  <button
-                    type="button"
-                    disabled={downloadingFile}
-                    onClick={() => handleDownloadFreeFile()}
-                    className="lb-btn-shine inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white font-bold text-sm cursor-pointer disabled:opacity-70"
-                  >
-                    <Download className="w-4 h-4" />
-                    <span>
-                      {downloadingFile
-                        ? 'ফাইল ডাউনলোড হচ্ছে...'
-                        : `ফাইল ডাউনলোড করুন (${product.size || 'PDF / ZIP'})`}
-                    </span>
-                  </button>
+                  <span className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[var(--soft)] border border-[var(--red)]/20 text-xs font-bold text-[var(--red)]">
+                    <Lock className="w-3.5 h-3.5" />
+                    <span>শুধু অনলাইনে পড়া যাবে (ডাউনলোড বন্ধ)</span>
+                  </span>
                 )}
 
                 {(effectivePreviewUrl || loadingCloudFile) && (
@@ -1116,7 +1144,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
                   </button>
                 )}
 
-                {effectivePreviewUrl && !digitalUrls.isDataUrl && (
+                {canFreeDownload && effectivePreviewUrl && !digitalUrls.isDataUrl && (
                   <a
                     href={effectivePreviewUrl}
                     target="_blank"
@@ -1129,14 +1157,30 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ id }) => {
                 )}
               </div>
 
-              {showFreePdfReader && (loadingCloudFile || effectivePreviewUrl) && (
-                <div className="rounded-xl overflow-hidden border border-[var(--line)] bg-neutral-100 dark:bg-neutral-900 h-[400px] sm:h-[520px]">
-                  {loadingCloudFile && !effectivePreviewUrl ? (
+              {(showFreePdfReader || !canFreeDownload) && (loadingCloudFile || protectedFreePreview) && (
+                <div
+                  onContextMenu={(e) => e.preventDefault()}
+                  className="relative rounded-xl overflow-hidden border border-[var(--line)] bg-neutral-100 dark:bg-neutral-900 h-[400px] sm:h-[520px] select-none"
+                >
+                  {loadingCloudFile && !protectedFreePreview ? (
                     <div className="w-full h-full grid place-items-center text-sm text-[var(--mute)]">
                       PDF রিডার লোড হচ্ছে...
                     </div>
-                  ) : effectivePreviewUrl ? (
-                    <iframe src={effectivePreviewUrl} title={product.title} className="w-full h-full border-0" />
+                  ) : protectedFreePreview ? (
+                    <>
+                      <iframe
+                        src={protectedFreePreview.src}
+                        title={product.title}
+                        className="w-full h-full border-0"
+                      />
+                      {!canFreeDownload && protectedFreePreview.isGoogleDrive && (
+                        <div
+                          aria-hidden="true"
+                          title="Read Online Only"
+                          className="absolute top-1 right-1 w-14 h-14 z-10 bg-transparent cursor-not-allowed"
+                        />
+                      )}
+                    </>
                   ) : null}
                 </div>
               )}

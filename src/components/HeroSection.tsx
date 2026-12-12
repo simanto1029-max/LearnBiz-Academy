@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'motion/react';
-import { ArrowRight, BookOpen, Layers, PlayCircle, ShieldCheck } from 'lucide-react';
+import { ArrowRight, BookOpen, PlayCircle, ShieldCheck, ShoppingBag } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { BRAND_LOGO_IMG } from '../data/defaults';
 import { PREMIUM_EASE } from './MotionPrimitives';
@@ -60,13 +60,13 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
     },
     {
       id: 'shop',
-      label: 'Templates',
+      label: 'Shop',
       href: '/shop',
       pos: 'right-[19%] sm:right-[23%] md:right-[27%] bottom-[20%] sm:bottom-[16%]',
       floatClass: 'lb-hero-float',
       tileClass:
         'bg-[var(--card)] text-[var(--ink)] border border-[var(--line)] shadow-[0_16px_36px_-14px_rgba(15,23,42,0.14)]',
-      icon: <Layers className="w-5 h-5 sm:w-6 sm:h-6 text-[var(--red)]" />,
+      icon: <ShoppingBag className="w-5 h-5 sm:w-6 sm:h-6 text-[var(--red)]" />,
     },
     {
       id: 'access',

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowLeft,
@@ -16,6 +16,7 @@ import {
   GraduationCap,
   HelpCircle,
   LayoutDashboard,
+  Lock,
   LogOut,
   Mail,
   Menu,
@@ -39,6 +40,7 @@ import { useApp } from '../context/AppContext';
 import { BRAND_LOGO_IMG } from '../data/defaults';
 import { CourseLesson, Enrollment, Order, Product } from '../types';
 import {
+  buildProtectedPdfPreviewUrl,
   formatStudentWatermarkId,
   getDigitalFileUrls,
   isFirestoreFileUrl,
@@ -52,7 +54,8 @@ import { ProfileSettingsPanel } from './ProfileSettingsPanel';
 type StudentWorkspaceTab =
   | 'overview'
   | 'courses'
-  | 'resources'
+  | 'ebooks'
+  | 'shop'
   | 'certificates'
   | 'orders'
   | 'reviews'
@@ -99,9 +102,15 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
     fetchCourseVideoMap,
   } = useApp();
 
-  const [tab, setTab] = useState<StudentWorkspaceTab>(() =>
-    initialPlayId ? 'courses' : mapRouteTab(initialTab)
-  );
+  const [tab, setTab] = useState<StudentWorkspaceTab>(() => {
+    if (initialPlayId) {
+      const target = products.find((p) => p.id === initialPlayId);
+      if (target?.type === 'ebook') return 'ebooks';
+      if (target?.type === 'template') return 'shop';
+      return 'courses';
+    }
+    return mapRouteTab(initialTab);
+  });
   const [activeCourseId, setActiveCourseId] = useState<string | null>(initialPlayId || null);
   const [activeLesson, setActiveLesson] = useState<CourseLesson | null>(null);
   const [vaultVideoMap, setVaultVideoMap] = useState<Record<string, string>>({});
@@ -126,6 +135,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   const [headerImgBroken, setHeaderImgBroken] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [expandedModules, setExpandedModules] = useState<Record<number, boolean>>({ 0: true });
+  const prevPlayIdRef = useRef<string | undefined>(initialPlayId);
 
   // Review composer state
   const [reviewItemId, setReviewItemId] = useState('');
@@ -145,13 +155,18 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   }, [headerPhotoUrl]);
 
   useEffect(() => {
+    const prevPlayId = prevPlayIdRef.current;
+    prevPlayIdRef.current = initialPlayId;
     if (initialPlayId) {
       setActiveCourseId(initialPlayId);
-      setTab('courses');
-    } else {
+      const target = products.find((p) => p.id === initialPlayId);
+      if (target?.type === 'ebook') setTab('ebooks');
+      else if (target?.type === 'template') setTab('shop');
+      else setTab('courses');
+    } else if (!prevPlayId) {
       setTab(mapRouteTab(initialTab));
     }
-  }, [initialTab, initialPlayId]);
+  }, [initialTab, initialPlayId, products]);
 
   const myEnrollments = useMemo(
     () => (user ? enrollments.filter((e) => e.userId === user.uid && e.status === 'active') : []),
@@ -172,22 +187,13 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
     [enrolledPairs]
   );
 
-  const digitalResourcePairs = useMemo(
-    () =>
-      enrolledPairs.filter(({ prod }) => {
-        const f = getDigitalFileUrls(prod.fileUrl);
-        return (
-          prod.type === 'ebook' ||
-          prod.type === 'template' ||
-          Boolean(f.downloadUrl || f.isFirestoreFile) ||
-          prod.modules.some((m) =>
-            m.lessons.some((l) => {
-              const lf = getDigitalFileUrls(l.resourceUrl);
-              return Boolean(lf.downloadUrl || lf.isFirestoreFile);
-            })
-          )
-        );
-      }),
+  const ebookPairs = useMemo(
+    () => enrolledPairs.filter(({ prod }) => prod.type === 'ebook'),
+    [enrolledPairs]
+  );
+
+  const shopPairs = useMemo(
+    () => enrolledPairs.filter(({ prod }) => prod.type === 'template'),
     [enrolledPairs]
   );
 
@@ -366,32 +372,37 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
 
     enrolledPairs.forEach(({ prod }) => {
       if (prod.title.toLowerCase().includes(q)) {
+        const targetTab: StudentWorkspaceTab =
+          prod.type === 'ebook' ? 'ebooks' : prod.type === 'template' ? 'shop' : 'courses';
         results.push({
-          kind: prod.type === 'ebook' || prod.type === 'template' ? 'Resource' : 'Course',
+          kind: prod.type === 'ebook' ? 'eBook' : prod.type === 'template' ? 'Shop' : 'Course',
           label: prod.title,
           action: () => {
             setActiveCourseId(prod.id);
-            setTab('courses');
+            if (prod.type === 'ebook' || prod.type === 'template') setShowPdfReader(true);
+            setTab(targetTab);
             setGlobalSearch('');
           },
         });
       }
-      prod.modules.forEach((m) => {
-        m.lessons.forEach((l) => {
-          if (l.title.toLowerCase().includes(q)) {
-            results.push({
-              kind: 'Lesson',
-              label: `${prod.title} · ${l.title}`,
-              action: () => {
-                setActiveCourseId(prod.id);
-                setActiveLesson(l);
-                setTab('courses');
-                setGlobalSearch('');
-              },
-            });
-          }
+      if (prod.type === 'course' || prod.type === 'master') {
+        prod.modules.forEach((m) => {
+          m.lessons.forEach((l) => {
+            if (l.title.toLowerCase().includes(q)) {
+              results.push({
+                kind: 'Lesson',
+                label: `${prod.title} · ${l.title}`,
+                action: () => {
+                  setActiveCourseId(prod.id);
+                  setActiveLesson(l);
+                  setTab('courses');
+                  setGlobalSearch('');
+                },
+              });
+            }
+          });
         });
-      });
+      }
     });
 
     myOrders.forEach((o) => {
@@ -413,13 +424,12 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   }, [globalSearch, enrolledPairs, myOrders]);
 
   const filteredCoursePairs = useMemo(() => {
-    return enrolledPairs.filter(({ enr, prod }) => {
-      const isVideo = prod.type === 'course' || prod.type === 'master';
-      if (courseFilter === 'active') return !isVideo || enr.progressPct < 100;
-      if (courseFilter === 'completed') return isVideo && enr.progressPct >= 100;
+    return videoCoursePairs.filter(({ enr }) => {
+      if (courseFilter === 'active') return enr.progressPct < 100;
+      if (courseFilter === 'completed') return enr.progressPct >= 100;
       return true;
     });
-  }, [enrolledPairs, courseFilter]);
+  }, [videoCoursePairs, courseFilter]);
 
   const filteredOrders = useMemo(() => {
     return myOrders.filter((o) => {
@@ -490,6 +500,10 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   };
 
   const handleDownloadResource = async (prod: Product, customUrl?: string, customName?: string) => {
+    if (prod.type === 'course' || prod.type === 'master' || prod.allowDownload === false) {
+      showToast('এই কনটেন্টটি ডাউনলোডের জন্য অনুমোদিত নয় — শুধুমাত্র অনলাইনে ব্যবহারযোগ্য');
+      return;
+    }
     const targetUrl = customUrl || prod.fileUrl;
     try {
       if (targetUrl && isFirestoreFileUrl(targetUrl)) {
@@ -508,6 +522,26 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
       setLoadingCloudKey((prev) => (prev === `dl:${targetUrl}` ? null : prev));
     }
   };
+
+  useEffect(() => {
+    if (!activePair) return;
+    const isVideo = activePair.prod.type === 'course' || activePair.prod.type === 'master';
+    if (isVideo) return;
+    const fUrl = activePair.prod.fileUrl;
+    const canDownload = activePair.prod.allowDownload !== false;
+    if ((showPdfReader || !canDownload) && fUrl && isFirestoreFileUrl(fUrl) && !resolvedCloudFiles[fUrl] && loadingCloudKey !== fUrl) {
+      resolveFirestoreFileObjectUrl(fUrl)
+        .then((res) => {
+          setResolvedCloudFiles((prev) => ({
+            ...prev,
+            [fUrl]: { objectUrl: res.objectUrl, mimeType: res.mimeType, fileName: res.fileName },
+          }));
+        })
+        .catch(() => {
+          // Handled on explicit retry click if needed
+        });
+    }
+  }, [activePair, showPdfReader, resolvedCloudFiles, loadingCloudKey]);
 
   const handleSubmitNewReview = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -544,10 +578,16 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
           badge: videoCoursePairs.length || undefined,
         },
         {
-          key: 'resources',
-          label: 'eBooks & Library',
-          icon: <FileText className="w-4 h-4" />,
-          badge: digitalResourcePairs.length || undefined,
+          key: 'ebooks',
+          label: 'eBook',
+          icon: <BookOpen className="w-4 h-4" />,
+          badge: ebookPairs.length || undefined,
+        },
+        {
+          key: 'shop',
+          label: 'Shop',
+          icon: <ShoppingBag className="w-4 h-4" />,
+          badge: shopPairs.length || undefined,
         },
         {
           key: 'certificates',
@@ -579,17 +619,25 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   const tabMeta: Record<StudentWorkspaceTab, { title: string; subtitle: string }> = {
     overview: {
       title: `স্বাগতম, ${headerDisplayName}`,
-      subtitle: 'আপনার এনরোল করা কোর্স, প্রোগ্রেস ও রিসোর্স ওভারভিউ',
+      subtitle: 'আপনার এনরোল করা কোর্স, eBook ও শপ প্রোডাক্ট ওভারভিউ',
     },
     courses: {
       title: activePair ? activePair.prod.title : 'আমার কোর্স ও ক্লাসরুম',
       subtitle: activePair
-        ? 'রেকর্ডেড ক্লাস, মডিউল তালিকা ও লেসন রিসোর্স'
+        ? 'রেকর্ডেড ক্লাস ও মডিউল তালিকা'
         : 'আপনার এনরোল করা সব ভিডিও কোর্স ও মাস্টারক্লাস',
     },
-    resources: {
-      title: 'eBooks ও ডাউনলোড লাইব্রেরি',
-      subtitle: 'আপনার সংগৃহীত eBook, টেমপ্লেট ও লেসন PDF ফাইল',
+    ebooks: {
+      title: activePair ? activePair.prod.title : 'আমার eBook',
+      subtitle: activePair
+        ? 'বিস্তারিত বিবরণ ও অনলাইন রিডার'
+        : 'আপনার সংগৃহীত সব eBook ও PDF গাইড',
+    },
+    shop: {
+      title: activePair ? activePair.prod.title : 'ডিজিটাল শপ',
+      subtitle: activePair
+        ? 'প্রোডাক্ট বিস্তারিত ও অ্যাক্সেস'
+        : 'ডিজিটাল শপ থেকে কেনা সব প্রোডাক্ট',
     },
     certificates: {
       title: 'কোর্স সার্টিফিকেট',
@@ -643,6 +691,10 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
       'Student';
 
     const isVideoProd = prod.type === 'course' || prod.type === 'master';
+    const canDownload = !isVideoProd && prod.allowDownload !== false;
+    const rawPreviewUrl =
+      digitalUrls.previewUrl || (prod.fileUrl ? resolvedCloudFiles[prod.fileUrl]?.objectUrl : '') || '';
+    const protectedPreview = rawPreviewUrl ? buildProtectedPdfPreviewUrl(rawPreviewUrl) : null;
     const digitalItems = (prod.digitalItems || []).filter((item) => item.title?.trim());
     const hasSidebar =
       (isVideoProd && prod.modules.length > 0) || (!isVideoProd && digitalItems.length > 0);
@@ -660,12 +712,20 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                 onClick={() => {
                   setActiveCourseId(null);
                   setShowPdfReader(false);
-                  navigate('/dashboard');
+                  if (window.location.search.includes('play=')) {
+                    navigate('/dashboard');
+                  }
                 }}
                 className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--red)] hover:underline cursor-pointer mb-1"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
-                <span>কোর্স তালিকায় ফিরে যান</span>
+                <span>
+                  {isVideoProd
+                    ? 'কোর্স তালিকায় ফিরে যান'
+                    : prod.type === 'ebook'
+                      ? 'eBook তালিকায় ফিরে যান'
+                      : 'Shop তালিকায় ফিরে যান'}
+                </span>
               </button>
               <h2 className="text-lg sm:text-xl font-bold text-[var(--ink)] leading-snug">{prod.title}</h2>
               <div className="text-xs text-[var(--mute)] mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
@@ -779,29 +839,6 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                       </div>
 
                       <div className="flex items-center gap-2 flex-wrap shrink-0">
-                        {lessonResource.downloadUrl && (
-                          <a
-                            href={lessonResource.downloadUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[var(--line)] hover:border-[var(--red)] text-xs font-semibold text-[var(--ink)]"
-                          >
-                            <Download className="w-3.5 h-3.5 text-[var(--red)]" />
-                            <span>লেসন PDF</span>
-                          </a>
-                        )}
-
-                        {(digitalUrls.downloadUrl || digitalUrls.isFirestoreFile) && (
-                          <button
-                            type="button"
-                            onClick={() => handleDownloadResource(prod)}
-                            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[var(--line)] hover:border-[var(--red)] text-xs font-semibold text-[var(--ink)] cursor-pointer"
-                          >
-                            <FileText className="w-3.5 h-3.5 text-[var(--red)]" />
-                            <span>রিসোর্স</span>
-                          </button>
-                        )}
-
                         <button
                           type="button"
                           onClick={() => toggleLessonComplete(enr, activeLesson.id, totalCount)}
@@ -883,33 +920,42 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                   </div>
                 )}
 
-                <div className="flex flex-wrap gap-3">
-                  {digitalUrls.downloadUrl && !digitalUrls.isDataUrl && !digitalUrls.isFirestoreFile ? (
-                    <a
-                      href={digitalUrls.downloadUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      download={prod.fileName || undefined}
-                      onClick={() => showToast('ফাইল ডাউনলোড শুরু হয়েছে')}
-                      className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white font-semibold text-sm cursor-pointer"
-                    >
-                      <Download className="w-4 h-4" />
-                      <span>ফাইল ডাউনলোড করুন ({prod.size || 'PDF / ZIP'})</span>
-                    </a>
+                <div className="flex flex-wrap items-center gap-3">
+                  {canDownload ? (
+                    <>
+                      {digitalUrls.downloadUrl && !digitalUrls.isDataUrl && !digitalUrls.isFirestoreFile ? (
+                        <a
+                          href={digitalUrls.downloadUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          download={prod.fileName || undefined}
+                          onClick={() => showToast('ফাইল ডাউনলোড শুরু হয়েছে')}
+                          className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white font-semibold text-sm cursor-pointer"
+                        >
+                          <Download className="w-4 h-4" />
+                          <span>ফাইল ডাউনলোড করুন ({prod.size || 'PDF / ZIP'})</span>
+                        </a>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={loadingCloudKey === `dl:${prod.fileUrl}`}
+                          onClick={() => handleDownloadResource(prod)}
+                          className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white font-semibold text-sm cursor-pointer disabled:opacity-70"
+                        >
+                          <Download className="w-4 h-4" />
+                          <span>
+                            {loadingCloudKey === `dl:${prod.fileUrl}`
+                              ? 'ডাউনলোড হচ্ছে...'
+                              : `ফাইল ডাউনলোড করুন (${prod.size || 'PDF / ZIP'})`}
+                          </span>
+                        </button>
+                      )}
+                    </>
                   ) : (
-                    <button
-                      type="button"
-                      disabled={loadingCloudKey === `dl:${prod.fileUrl}`}
-                      onClick={() => handleDownloadResource(prod)}
-                      className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white font-semibold text-sm cursor-pointer disabled:opacity-70"
-                    >
-                      <Download className="w-4 h-4" />
-                      <span>
-                        {loadingCloudKey === `dl:${prod.fileUrl}`
-                          ? 'ডাউনলোড হচ্ছে...'
-                          : `ফাইল ডাউনলোড করুন (${prod.size || 'PDF / ZIP'})`}
-                      </span>
-                    </button>
+                    <span className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[var(--soft)] border border-[var(--red)]/20 text-xs font-bold text-[var(--red)]">
+                      <Lock className="w-3.5 h-3.5" />
+                      <span>শুধু অনলাইনে পড়া যাবে (ডাউনলোড বন্ধ)</span>
+                    </span>
                   )}
 
                   {(digitalUrls.previewUrl || digitalUrls.isFirestoreFile) && (
@@ -929,11 +975,12 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                       className="inline-flex items-center gap-2 px-5 py-3 rounded-xl border border-[var(--line)] hover:border-[var(--red)] text-[var(--ink)] font-semibold text-sm cursor-pointer"
                     >
                       <Eye className="w-4 h-4 text-[var(--red)]" />
-                      <span>{showPdfReader ? 'রিডার বন্ধ করুন' : 'অনলাইনে পড়ুন'}</span>
+                      <span>{showPdfReader || !canDownload ? 'রিডার খোলা আছে' : 'অনলাইনে পড়ুন'}</span>
                     </button>
                   )}
 
-                  {(digitalUrls.previewUrl || (prod.fileUrl && resolvedCloudFiles[prod.fileUrl]?.objectUrl)) &&
+                  {canDownload &&
+                    (digitalUrls.previewUrl || (prod.fileUrl && resolvedCloudFiles[prod.fileUrl]?.objectUrl)) &&
                     !digitalUrls.isDataUrl && (
                       <a
                         href={digitalUrls.previewUrl || resolvedCloudFiles[prod.fileUrl!]?.objectUrl}
@@ -947,20 +994,36 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                     )}
                 </div>
 
-                {showPdfReader &&
-                  (digitalUrls.previewUrl ||
+                {(showPdfReader || !canDownload) &&
+                  (protectedPreview ||
                     (prod.fileUrl && (loadingCloudKey === prod.fileUrl || resolvedCloudFiles[prod.fileUrl]))) && (
-                    <div className="rounded-xl overflow-hidden border border-[var(--line)] bg-neutral-100 dark:bg-neutral-900 h-[380px] sm:h-[540px]">
+                    <div
+                      onContextMenu={(e) => e.preventDefault()}
+                      className="relative rounded-xl overflow-hidden border border-[var(--line)] bg-neutral-100 dark:bg-neutral-900 h-[380px] sm:h-[540px] select-none"
+                    >
                       {prod.fileUrl && loadingCloudKey === prod.fileUrl && !resolvedCloudFiles[prod.fileUrl] ? (
                         <div className="w-full h-full grid place-items-center text-sm text-[var(--mute)]">
                           PDF লোড হচ্ছে...
                         </div>
+                      ) : protectedPreview ? (
+                        <>
+                          <iframe
+                            src={protectedPreview.src}
+                            title={prod.title}
+                            className="w-full h-full border-0"
+                          />
+                          {!canDownload && protectedPreview.isGoogleDrive && (
+                            <div
+                              aria-hidden="true"
+                              title="Read Online Only"
+                              className="absolute top-1 right-1 w-14 h-14 z-10 bg-transparent cursor-not-allowed"
+                            />
+                          )}
+                        </>
                       ) : (
-                        <iframe
-                          src={digitalUrls.previewUrl || (prod.fileUrl ? resolvedCloudFiles[prod.fileUrl]?.objectUrl : '')}
-                          title={prod.title}
-                          className="w-full h-full border-0"
-                        />
+                        <div className="w-full h-full grid place-items-center text-sm text-[var(--mute)]">
+                          PDF রিডার লোড হচ্ছে...
+                        </div>
                       )}
                     </div>
                   )}
@@ -1232,9 +1295,9 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                   type="button"
                   onClick={() => {
                     setTab(item.key);
-                    if (item.key !== 'courses') {
-                      setActiveCourseId(null);
-                    }
+                    setActiveCourseId(null);
+                    setShowPdfReader(false);
+                    setInlineReaderId(null);
                     setMobileMenuOpen(false);
                   }}
                   className={`min-h-[38px] flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-[13.5px] whitespace-nowrap transition-colors cursor-pointer shrink-0 border ${
@@ -1504,7 +1567,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                 {
                   label: 'এনরোল করা প্রোগ্রাম',
                   val: myEnrollments.length,
-                  sub: `${videoCoursePairs.length} কোর্স · ${digitalResourcePairs.length} রিসোর্স`,
+                  sub: `${videoCoursePairs.length} কোর্স · ${ebookPairs.length} eBook · ${shopPairs.length} শপ`,
                   icon: <BookOpen className="w-4 h-4 text-[var(--red)]" />,
                 },
                 {
@@ -1641,6 +1704,12 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                   <div className="divide-y divide-[var(--line)]">
                     {enrolledPairs.slice(0, 5).map(({ enr, prod }) => {
                       const isCourse = prod.type === 'course' || prod.type === 'master';
+                      const canDl = !isCourse && prod.allowDownload !== false;
+                      const targetTab: StudentWorkspaceTab = isCourse
+                        ? 'courses'
+                        : prod.type === 'ebook'
+                          ? 'ebooks'
+                          : 'shop';
                       return (
                         <div key={enr.id} className="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-3">
                           <div className="flex items-center gap-3 min-w-0">
@@ -1653,7 +1722,15 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                             <div className="min-w-0">
                               <div className="font-semibold text-sm text-[var(--ink)] truncate">{prod.title}</div>
                               <div className="text-xs text-[var(--mute)] tabular-nums">
-                                {isCourse ? `${enr.progressPct}% সম্পন্ন` : 'eBook / ডাউনলোড'}
+                                {isCourse
+                                  ? `${enr.progressPct}% সম্পন্ন`
+                                  : prod.type === 'ebook'
+                                    ? canDl
+                                      ? 'eBook · ডাউনলোড ও রিডিং'
+                                      : 'eBook · শুধু অনলাইনে পড়ুন'
+                                    : canDl
+                                      ? 'Shop · ডাউনলোড প্রস্তুত'
+                                      : 'Shop · শুধু অনলাইনে পড়ুন'}
                               </div>
                             </div>
                           </div>
@@ -1661,11 +1738,12 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                             type="button"
                             onClick={() => {
                               setActiveCourseId(prod.id);
-                              setTab('courses');
+                              if (!isCourse) setShowPdfReader(true);
+                              setTab(targetTab);
                             }}
                             className="px-3 py-1.5 rounded-lg border border-[var(--line)] hover:border-[var(--red)] text-xs font-semibold text-[var(--ink)] shrink-0 cursor-pointer"
                           >
-                            {isCourse ? 'খুলুন' : 'ডাউনলোড'}
+                            {isCourse ? 'খুলুন' : canDl ? 'পড়ুন / ডাউনলোড' : 'অনলাইনে পড়ুন'}
                           </button>
                         </div>
                       );
@@ -1740,9 +1818,9 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
           </div>
         )}
 
-        {/* TAB 2: MY COURSES & CLASSROOM PLAYER */}
+        {/* TAB 2: MY COURSES & CLASSROOM PLAYER (Video Courses Only) */}
         {tab === 'courses' && (
-          activePair ? (
+          activePair && (activePair.prod.type === 'course' || activePair.prod.type === 'master') ? (
             renderClassroomPlayer(activePair.enr, activePair.prod)
           ) : unpurchasedPlayProd ? (
             <div className="space-y-4">
@@ -1777,7 +1855,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
               <div className="flex flex-wrap items-center gap-2">
                 {(
                   [
-                    ['all', `সব (${enrolledPairs.length})`],
+                    ['all', `সব (${videoCoursePairs.length})`],
                     ['active', 'চলমান'],
                     ['completed', `সম্পন্ন (${completedCourses.length})`],
                   ] as const
@@ -1811,9 +1889,8 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
                   {filteredCoursePairs.map(({ enr, prod }) => {
-                    const isCourse = prod.type === 'course' || prod.type === 'master';
                     const totalLessons = prod.modules.reduce((acc, m) => acc + m.lessons.length, 0);
-                    const isDoneCourse = isCourse && enr.progressPct >= 100;
+                    const isDoneCourse = enr.progressPct >= 100;
                     return (
                       <div
                         key={enr.id}
@@ -1830,51 +1907,40 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                         <div className="p-5 flex-1 flex flex-col gap-3">
                           <div className="flex items-center justify-between gap-2 text-xs font-semibold tabular-nums">
                             <span className={isDoneCourse ? 'text-emerald-600' : 'text-[var(--red)]'}>
-                              {isCourse
-                                ? isDoneCourse
-                                  ? 'কোর্স সম্পন্ন'
-                                  : 'চলমান কোর্স'
-                                : 'ডিজিটাল রিসোর্স'}
+                              {isDoneCourse ? 'কোর্স সম্পন্ন' : 'চলমান কোর্স'}
                             </span>
                             <span className="text-[var(--mute)]">
-                              {isCourse
-                                ? `${prod.modules.length} মডিউল · ${enr.completedLessons.length}/${totalLessons} লেসন`
-                                : 'ডাউনলোড প্রস্তুত'}
+                              {`${prod.modules.length} মডিউল · ${enr.completedLessons.length}/${totalLessons} লেসন`}
                             </span>
                           </div>
                           <h3 className="font-bold text-lg text-[var(--ink)] leading-snug">{prod.title}</h3>
 
-                          {isCourse && (
-                            <div className="space-y-1.5">
-                              <div className="w-full h-2 bg-[var(--bg)] rounded-full overflow-hidden border border-[var(--line)]">
-                                <div
-                                  className={`h-full transition-all duration-300 ${
-                                    isDoneCourse ? 'bg-emerald-500' : 'bg-[var(--red)]'
-                                  }`}
-                                  style={{ width: `${enr.progressPct}%` }}
-                                />
-                              </div>
-                              <div className="text-[11px] font-semibold text-[var(--mute)] text-right tabular-nums">
-                                {enr.progressPct}% সম্পন্ন
-                              </div>
+                          <div className="space-y-1.5">
+                            <div className="w-full h-2 bg-[var(--bg)] rounded-full overflow-hidden border border-[var(--line)]">
+                              <div
+                                className={`h-full transition-all duration-300 ${
+                                  isDoneCourse ? 'bg-emerald-500' : 'bg-[var(--red)]'
+                                }`}
+                                style={{ width: `${enr.progressPct}%` }}
+                              />
                             </div>
-                          )}
+                            <div className="text-[11px] font-semibold text-[var(--mute)] text-right tabular-nums">
+                              {enr.progressPct}% সম্পন্ন
+                            </div>
+                          </div>
 
                           <div className="mt-auto pt-3 flex items-center gap-2">
                             <button
                               type="button"
-                              onClick={() => {
-                                setActiveCourseId(prod.id);
-                                if (!isCourse) setShowPdfReader(true);
-                              }}
+                              onClick={() => setActiveCourseId(prod.id)}
                               className="flex-1 py-2.5 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white text-sm font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                             >
-                              {isCourse ? <PlayCircle className="w-4 h-4" /> : <Download className="w-4 h-4" />}
-                              <span>{isCourse ? 'ক্লাস শুরু করুন' : 'পড়ুন ও ডাউনলোড'}</span>
+                              <PlayCircle className="w-4 h-4" />
+                              <span>ক্লাস শুরু করুন</span>
                             </button>
                             <button
                               type="button"
-                              onClick={() => navigate(prod.type === 'ebook' ? `/ebook/${prod.id}` : `/course/${prod.id}`)}
+                              onClick={() => navigate(`/course/${prod.id}`)}
                               className="px-3.5 py-2.5 rounded-xl border border-[var(--line)] hover:border-[var(--red)] text-sm font-medium text-[var(--ink)] cursor-pointer transition-colors"
                             >
                               বিবরণ
@@ -1890,145 +1956,188 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
           )
         )}
 
-        {/* TAB 3: EBOOKS & RESOURCES LIBRARY */}
-        {tab === 'resources' && (
-          <div className="space-y-6">
-            {digitalResourcePairs.length === 0 ? (
-              <div className="bg-[var(--card)] border border-dashed border-[var(--line)] rounded-2xl p-10 text-center space-y-3">
-                <FileText className="w-8 h-8 text-[var(--red)] mx-auto" />
-                <h3 className="text-lg font-bold text-[var(--ink)]">কোনো eBook বা PDF ফাইল নেই</h3>
-                <p className="text-sm text-[var(--mute)]">
-                  আপনি কোনো eBook বা টেমপ্লেট সংগ্রহ করলে সেগুলো এখান থেকে পড়তে ও ডাউনলোড করতে পারবেন।
-                </p>
-                <button
-                  type="button"
-                  onClick={() => navigate('/ebooks')}
-                  className="px-5 py-2.5 rounded-xl bg-[var(--red)] text-white text-sm font-semibold cursor-pointer"
-                >
-                  eBooks দেখুন
-                </button>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {digitalResourcePairs.map(({ enr, prod }) => {
-                  const urls = getDigitalFileUrls(prod.fileUrl);
-                  const lessonPdfs = prod.modules.flatMap((m) =>
-                    m.lessons.filter((l) => Boolean(getDigitalFileUrls(l.resourceUrl).downloadUrl))
-                  );
-                  const isOpen = inlineReaderId === prod.id;
+        {/* TAB 3 & 4: DEDICATED EBOOK & SHOP SECTIONS */}
+        {(tab === 'ebooks' || tab === 'shop') && (() => {
+          const isEbookTab = tab === 'ebooks';
+          if (
+            activePair &&
+            ((isEbookTab && activePair.prod.type === 'ebook') ||
+              (!isEbookTab && activePair.prod.type === 'template'))
+          ) {
+            return renderClassroomPlayer(activePair.enr, activePair.prod);
+          }
 
-                  return (
-                    <div
-                      key={enr.id}
-                      className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-5 space-y-4"
-                    >
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                        <div className="flex items-start gap-4 min-w-0">
-                          <img
-                            src={prod.img}
-                            alt={prod.title}
-                            referrerPolicy="no-referrer"
-                            className="w-16 h-16 rounded-xl object-cover border border-[var(--line)] shrink-0"
-                          />
-                          <div className="min-w-0">
-                            <div className="text-xs font-semibold text-[var(--red)] uppercase">
-                              {prod.type} {prod.size ? `· ${prod.size}` : ''}
+          const listPairs = isEbookTab ? ebookPairs : shopPairs;
+
+          return (
+            <div className="space-y-6">
+              {listPairs.length === 0 ? (
+                <div className="bg-[var(--card)] border border-dashed border-[var(--line)] rounded-2xl p-10 text-center space-y-3">
+                  {isEbookTab ? (
+                    <BookOpen className="w-8 h-8 text-[var(--red)] mx-auto" />
+                  ) : (
+                    <ShoppingBag className="w-8 h-8 text-[var(--red)] mx-auto" />
+                  )}
+                  <h3 className="text-lg font-bold text-[var(--ink)]">
+                    {isEbookTab ? 'কোনো eBook এখনো কেনা হয়নি' : 'কোনো Shop প্রোডাক্ট এখনো কেনা হয়নি'}
+                  </h3>
+                  <p className="text-sm text-[var(--mute)]">
+                    {isEbookTab
+                      ? 'আপনি কোনো eBook বা PDF গাইড সংগ্রহ করলে সেগুলো এই সেকশনে দেখতে পাবেন।'
+                      : 'আমাদের ডিজিটাল শপ থেকে কোনো প্রোডাক্ট কিনলে সেগুলো এখানে পেয়ে যাবেন।'}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => navigate(isEbookTab ? '/ebooks' : '/shop')}
+                    className="px-5 py-2.5 rounded-xl bg-[var(--red)] text-white text-sm font-semibold cursor-pointer"
+                  >
+                    {isEbookTab ? 'eBooks দেখুন' : 'Shop দেখুন'}
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {listPairs.map(({ enr, prod }) => {
+                    const urls = getDigitalFileUrls(prod.fileUrl);
+                    const canDownload = prod.allowDownload !== false;
+                    const isOpen = inlineReaderId === prod.id;
+                    const rawInlineUrl =
+                      urls.previewUrl || (prod.fileUrl ? resolvedCloudFiles[prod.fileUrl]?.objectUrl : '') || '';
+                    const protectedInline = rawInlineUrl ? buildProtectedPdfPreviewUrl(rawInlineUrl) : null;
+
+                    return (
+                      <div
+                        key={enr.id}
+                        className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-5 space-y-4"
+                      >
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                          <div className="flex items-start gap-4 min-w-0">
+                            <img
+                              src={prod.img}
+                              alt={prod.title}
+                              referrerPolicy="no-referrer"
+                              className="w-16 h-16 rounded-xl object-cover border border-[var(--line)] shrink-0"
+                            />
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+                                <span className="text-[var(--red)] uppercase">
+                                  {prod.type === 'ebook' ? 'eBook' : 'Shop'} {prod.size ? `· ${prod.size}` : ''}
+                                </span>
+                                {!canDownload && (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--soft)] text-[11px] font-semibold text-[var(--red)]">
+                                    <Lock className="w-3 h-3" />
+                                    <span>শুধু অনলাইনে পড়া যাবে</span>
+                                  </span>
+                                )}
+                              </div>
+                              <h3 className="font-bold text-lg text-[var(--ink)] truncate mt-0.5">{prod.title}</h3>
+                              {prod.fileName && (
+                                <div className="text-xs font-mono-num text-[var(--mute)] truncate">{prod.fileName}</div>
+                              )}
                             </div>
-                            <h3 className="font-bold text-lg text-[var(--ink)] truncate">{prod.title}</h3>
-                            {prod.fileName && (
-                              <div className="text-xs font-mono-num text-[var(--mute)] truncate">{prod.fileName}</div>
-                            )}
                           </div>
-                        </div>
 
-                        <div className="flex flex-wrap items-center gap-2">
-                          {urls.downloadUrl && !urls.isDataUrl && !urls.isFirestoreFile ? (
-                            <a
-                              href={urls.downloadUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              download={prod.fileName || undefined}
-                              onClick={() => showToast('ফাইল ডাউনলোড শুরু হয়েছে')}
-                              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white text-xs font-semibold cursor-pointer"
-                            >
-                              <Download className="w-4 h-4" />
-                              <span>ডাউনলোড</span>
-                            </a>
-                          ) : (
-                            <button
-                              type="button"
-                              disabled={loadingCloudKey === `dl:${prod.fileUrl}`}
-                              onClick={() => handleDownloadResource(prod)}
-                              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white text-xs font-semibold cursor-pointer disabled:opacity-70"
-                            >
-                              <Download className="w-4 h-4" />
-                              <span>{loadingCloudKey === `dl:${prod.fileUrl}` ? 'ডাউনলোড হচ্ছে...' : 'ডাউনলোড'}</span>
-                            </button>
-                          )}
+                          <div className="flex flex-wrap items-center gap-2">
+                            {canDownload && (
+                              urls.downloadUrl && !urls.isDataUrl && !urls.isFirestoreFile ? (
+                                <a
+                                  href={urls.downloadUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  download={prod.fileName || undefined}
+                                  onClick={() => showToast('ফাইল ডাউনলোড শুরু হয়েছে')}
+                                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white text-xs font-semibold cursor-pointer"
+                                >
+                                  <Download className="w-4 h-4" />
+                                  <span>ডাউনলোড</span>
+                                </a>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled={loadingCloudKey === `dl:${prod.fileUrl}`}
+                                  onClick={() => handleDownloadResource(prod)}
+                                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[var(--red)] hover:bg-[var(--red-d)] text-white text-xs font-semibold cursor-pointer disabled:opacity-70"
+                                >
+                                  <Download className="w-4 h-4" />
+                                  <span>{loadingCloudKey === `dl:${prod.fileUrl}` ? 'ডাউনলোড হচ্ছে...' : 'ডাউনলোড'}</span>
+                                </button>
+                              )
+                            )}
 
-                          {(urls.previewUrl || urls.isFirestoreFile) && (
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                const nextOpen = isOpen ? null : prod.id;
-                                setInlineReaderId(nextOpen);
-                                if (nextOpen && urls.isFirestoreFile && prod.fileUrl) {
-                                  try {
-                                    await ensureResolvedCloudFile(prod.fileUrl);
-                                  } catch (err) {
-                                    showToast(err instanceof Error ? err.message : 'রিডার লোড করা যায়নি');
+                            {(urls.previewUrl || urls.isFirestoreFile) && (
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const nextOpen = isOpen ? null : prod.id;
+                                  setInlineReaderId(nextOpen);
+                                  if (nextOpen && urls.isFirestoreFile && prod.fileUrl) {
+                                    try {
+                                      await ensureResolvedCloudFile(prod.fileUrl);
+                                    } catch (err) {
+                                      showToast(err instanceof Error ? err.message : 'রিডার লোড করা যায়নি');
+                                    }
                                   }
-                                }
+                                }}
+                                className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-semibold cursor-pointer ${
+                                  !canDownload
+                                    ? 'bg-[var(--red)] hover:bg-[var(--red-d)] text-white'
+                                    : 'border border-[var(--line)] hover:border-[var(--red)] text-[var(--ink)]'
+                                }`}
+                              >
+                                <Eye className="w-4 h-4" />
+                                <span>{isOpen ? 'রিডার বন্ধ' : 'অনলাইনে পড়ুন'}</span>
+                              </button>
+                            )}
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setActiveCourseId(prod.id);
+                                setShowPdfReader(true);
                               }}
                               className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-[var(--line)] hover:border-[var(--red)] text-xs font-semibold text-[var(--ink)] cursor-pointer"
                             >
-                              <Eye className="w-4 h-4 text-[var(--red)]" />
-                              <span>{isOpen ? 'রিডার বন্ধ' : 'অনলাইনে পড়ুন'}</span>
+                              <span>বিস্তারিত</span>
                             </button>
-                          )}
-                        </div>
-                      </div>
-
-                      {lessonPdfs.length > 0 && (
-                        <div className="pt-3 border-t border-[var(--line)] flex flex-wrap gap-2">
-                          {lessonPdfs.map((l) => (
-                            <button
-                              key={l.id}
-                              type="button"
-                              onClick={() => handleDownloadResource(prod, l.resourceUrl, `${l.title}.pdf`)}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bg)] border border-[var(--line)] hover:border-[var(--red)] text-xs font-medium text-[var(--ink)] cursor-pointer"
-                            >
-                              <Download className="w-3.5 h-3.5 text-[var(--red)]" />
-                              <span>{l.title}</span>
-                            </button>
-                          ))}
-                        </div>
-                      )}
-
-                      {isOpen &&
-                        (urls.previewUrl ||
-                          (prod.fileUrl && (loadingCloudKey === prod.fileUrl || resolvedCloudFiles[prod.fileUrl]))) && (
-                          <div className="rounded-xl overflow-hidden border border-[var(--line)] bg-neutral-100 dark:bg-neutral-900 h-[420px]">
-                            {prod.fileUrl && loadingCloudKey === prod.fileUrl && !resolvedCloudFiles[prod.fileUrl] ? (
-                              <div className="w-full h-full grid place-items-center text-sm text-[var(--mute)]">
-                                PDF লোড হচ্ছে...
-                              </div>
-                            ) : (
-                              <iframe
-                                src={urls.previewUrl || (prod.fileUrl ? resolvedCloudFiles[prod.fileUrl]?.objectUrl : '')}
-                                title={prod.title}
-                                className="w-full h-full border-0"
-                              />
-                            )}
                           </div>
-                        )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        )}
+                        </div>
+
+                        {isOpen &&
+                          (protectedInline ||
+                            (prod.fileUrl && (loadingCloudKey === prod.fileUrl || resolvedCloudFiles[prod.fileUrl]))) && (
+                            <div
+                              onContextMenu={(e) => e.preventDefault()}
+                              className="relative rounded-xl overflow-hidden border border-[var(--line)] bg-neutral-100 dark:bg-neutral-900 h-[440px] select-none"
+                            >
+                              {prod.fileUrl && loadingCloudKey === prod.fileUrl && !resolvedCloudFiles[prod.fileUrl] ? (
+                                <div className="w-full h-full grid place-items-center text-sm text-[var(--mute)]">
+                                  PDF লোড হচ্ছে...
+                                </div>
+                              ) : protectedInline ? (
+                                <>
+                                  <iframe
+                                    src={protectedInline.src}
+                                    title={prod.title}
+                                    className="w-full h-full border-0"
+                                  />
+                                  {!canDownload && protectedInline.isGoogleDrive && (
+                                    <div
+                                      aria-hidden="true"
+                                      title="Read Online Only"
+                                      className="absolute top-1 right-1 w-14 h-14 z-10 bg-transparent cursor-not-allowed"
+                                    />
+                                  )}
+                                </>
+                              ) : null}
+                            </div>
+                          )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          );
+        })()}
 
         {/* TAB 4: CERTIFICATES */}
         {tab === 'certificates' && (
